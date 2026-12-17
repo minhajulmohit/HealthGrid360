@@ -1,0 +1,19 @@
+git add .
+git commit -m "Initial HealthGrid360 monorepo setup"
+git branch -M main
+git remote add origin <YOUR_GITHUB_REPOSITORY_URL>
+git push -u origin main{
+  "name": "healthgrid360",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "healthgrid360_client",
+    "healthgrid360_server"
+  ],
+  "scripts": {
+    "dev:client": "npm run dev --workspace=healthgrid360_client",
+    "dev:server": "npm run dev --workspace=healthgrid360_server",
+    "build": "npm run build --workspace=healthgrid360_client",
+    "start:server": "npm run start --workspace=healthgrid360_server"
+  }
+}
