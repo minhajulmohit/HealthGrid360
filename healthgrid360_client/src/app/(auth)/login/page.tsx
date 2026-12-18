@@ -44,11 +44,11 @@ const platformHighlights = [
 function getDashboardPath(role: string) {
   switch (role) {
     case "PATIENT":
-      return "/patient";
+      return "/dashboard/patient";
     case "OPERATOR":
-      return "/operator";
+      return "/dashboard/operator";
     case "ADMIN":
-      return "/admin";
+      return "/dashboard/admin";
     default:
       return null;
   }

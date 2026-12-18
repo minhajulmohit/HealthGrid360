@@ -54,6 +54,7 @@ import { HeartbeatLogo } from "@/components/shared/HeartbeatLogo";
 import { NavWaterRipple } from "@/components/shared/NavWaterRipple";
 import { signOut, useSession } from "@/lib/auth-client";
 import {
+  getRoleForDashboardPath,
   isDashboardRole,
   type DashboardRole,
 } from "@/lib/dashboard-routes";
@@ -74,21 +75,21 @@ const NAV_LINKS = [
 
 const ROLE_MENU_ITEMS = {
   PATIENT: [
-    { label: "Dashboard", href: "/patient", Icon: LayoutDashboard },
-    { label: "My Appointments", href: "/patient/appointments", Icon: CalendarDays },
+    { label: "Dashboard", href: "/dashboard/patient", Icon: LayoutDashboard },
+    { label: "My Appointments", href: "/dashboard/patient/appointments", Icon: CalendarDays },
     { label: "Profile Settings", href: "/profile", Icon: Settings },
   ],
   OPERATOR: [
-    { label: "Dashboard", href: "/operator", Icon: LayoutDashboard },
-    { label: "Patient Queue", href: "/operator/patients", Icon: Users },
-    { label: "Slot Management", href: "/operator/slots", Icon: CalendarDays },
+    { label: "Dashboard", href: "/dashboard/operator", Icon: LayoutDashboard },
+    { label: "Patient Queue", href: "/dashboard/operator/queue", Icon: Users },
+    { label: "Slot Management", href: "/dashboard/operator/slots", Icon: CalendarDays },
     { label: "Profile Settings", href: "/profile", Icon: Settings },
   ],
   ADMIN: [
-    { label: "Dashboard", href: "/admin", Icon: LayoutDashboard },
-    { label: "Doctor Verification", href: "/admin/doctors", Icon: ShieldCheck },
-    { label: "Global Analytics", href: "/admin/analytics", Icon: ListChecks },
-    { label: "Transaction Audit", href: "/admin/transactions", Icon: CreditCard },
+    { label: "Dashboard", href: "/dashboard/admin", Icon: LayoutDashboard },
+    { label: "Doctor Verification", href: "/dashboard/admin/doctors", Icon: ShieldCheck },
+    { label: "Global Analytics", href: "/dashboard/admin/analytics", Icon: ListChecks },
+    { label: "Transaction Audit", href: "/dashboard/admin/transactions", Icon: CreditCard },
     { label: "Profile Settings", href: "/profile", Icon: Settings },
   ],
 } satisfies Record<
@@ -182,14 +183,7 @@ export function Navbar() {
   const isDark = resolvedTheme === "dark";
   const menuItems = role ? ROLE_MENU_ITEMS[role] : [];
 
-  if (
-    pathname === "/patient" ||
-    pathname.startsWith("/patient/") ||
-    pathname === "/operator" ||
-    pathname.startsWith("/operator/") ||
-    pathname === "/admin" ||
-    pathname.startsWith("/admin/")
-  ) {
+  if (getRoleForDashboardPath(pathname)) {
     return null;
   }
 

@@ -1,5 +1,6 @@
 const cors = require("cors");
 const express = require("express");
+const mongoose = require("mongoose");
 
 const app = express();
 
@@ -11,9 +12,12 @@ app.use(
 app.use(express.json());
 
 app.get("/api/health", (request, response) => {
-  response.json({
-    status: "ok",
+  const isDatabaseConnected = mongoose.connection.readyState === 1;
+
+  response.status(isDatabaseConnected ? 200 : 503).json({
+    status: isDatabaseConnected ? "ok" : "unavailable",
     service: "healthgrid360-server",
+    database: isDatabaseConnected ? "connected" : "disconnected",
   });
 });
 

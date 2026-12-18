@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { HeartbeatLogo } from "@/components/shared/HeartbeatLogo";
 import {
+  getCanonicalDashboardPath,
   DASHBOARD_HOME_PATHS,
   type DashboardRole,
 } from "@/lib/dashboard-routes";
@@ -37,21 +38,21 @@ type SidebarProps = {
 
 const navigation = {
   PATIENT: [
-    { label: "Overview", href: "/patient", Icon: LayoutDashboard },
-    { label: "My Appointments", href: "/patient/appointments", Icon: CalendarDays },
-    { label: "Payment History", href: "/patient/history", Icon: WalletCards },
-    { label: "AI Health Triage", href: "/ai-assistant", Icon: Activity },
+    { label: "Overview", href: "/dashboard/patient", Icon: LayoutDashboard },
+    { label: "My Appointments", href: "/dashboard/patient/appointments", Icon: CalendarDays },
+    { label: "Payment History", href: "/dashboard/patient/payments", Icon: WalletCards },
+    { label: "AI Health Triage", href: "/dashboard/patient/ai-triage", Icon: Activity },
   ],
   OPERATOR: [
-    { label: "Overview", href: "/operator", Icon: LayoutDashboard },
-    { label: "Patient Queue", href: "/operator/patients", Icon: Users },
-    { label: "Slot Management", href: "/operator/slots", Icon: CalendarDays },
+    { label: "Overview", href: "/dashboard/operator", Icon: LayoutDashboard },
+    { label: "Patient Queue", href: "/dashboard/operator/queue", Icon: Users },
+    { label: "Slot Management", href: "/dashboard/operator/slots", Icon: CalendarDays },
   ],
   ADMIN: [
-    { label: "Overview", href: "/admin", Icon: LayoutDashboard },
-    { label: "Analytics & Revenue", href: "/admin/analytics", Icon: Activity },
-    { label: "Doctor Verification", href: "/admin/doctors", Icon: ShieldCheck },
-    { label: "Transaction Audit", href: "/admin/transactions", Icon: CreditCard },
+    { label: "Overview", href: "/dashboard/admin", Icon: LayoutDashboard },
+    { label: "Analytics & Revenue", href: "/dashboard/admin/analytics", Icon: Activity },
+    { label: "Doctor Verification", href: "/dashboard/admin/doctors", Icon: ShieldCheck },
+    { label: "Transaction Audit", href: "/dashboard/admin/transactions", Icon: CreditCard },
   ],
 } satisfies Record<
   DashboardRole,
@@ -85,23 +86,23 @@ export function Sidebar({
   const pathname = usePathname() ?? "/";
 
   return (
-    <aside className="flex h-full flex-col border-r border-slate-200 bg-white/95 text-slate-900 backdrop-blur-xl">
-      <div className="border-b border-slate-200 px-5 py-5">
+    <aside className="flex h-full flex-col border-r border-slate-800/80 bg-slate-900/80 text-slate-100 backdrop-blur-xl">
+      <div className="border-b border-slate-800/80 px-5 py-5">
         <Link
           href="/"
           onClick={onNavigate}
           aria-label="HealthGrid 360 home"
           className="inline-flex items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400"
         >
-          <HeartbeatLogo className="size-8 text-teal-600" />
+          <HeartbeatLogo className="size-8 text-teal-300" />
           <span className="text-base font-bold tracking-tight">
-            HealthGrid <span className="text-teal-700">360</span>
+            HealthGrid <span className="text-teal-300">360</span>
           </span>
         </Link>
         <div className="mt-4">
           <Badge
             variant="outline"
-            className="border-teal-200 bg-teal-50 text-[10px] font-semibold tracking-[0.12em] text-teal-800"
+            className="border-teal-400/30 bg-teal-400/10 text-[10px] font-semibold tracking-[0.12em] text-teal-200"
           >
             {role}
           </Badge>
@@ -114,7 +115,7 @@ export function Sidebar({
       >
         {navigation[role].map(({ label, href, Icon }) => {
           const active = isActivePath(
-            pathname,
+            getCanonicalDashboardPath(pathname),
             href,
             DASHBOARD_HOME_PATHS[role],
           );
@@ -127,15 +128,15 @@ export function Sidebar({
               aria-current={active ? "page" : undefined}
               className={`group flex items-center gap-3 rounded-xl border px-3 py-2.5 text-sm font-medium transition duration-200 ${
                 active
-                  ? "border-teal-200 bg-teal-50 text-teal-800 shadow-[inset_0_0_18px_rgba(13,148,136,0.05)]"
-                  : "border-transparent text-slate-600 hover:border-slate-200 hover:bg-slate-50 hover:text-slate-900"
+                  ? "border-teal-400/20 bg-teal-400/10 text-teal-100 shadow-[inset_0_0_18px_rgba(45,212,191,0.06)]"
+                  : "border-transparent text-slate-400 hover:border-slate-700 hover:bg-slate-800/70 hover:text-slate-100"
               }`}
             >
               <Icon
                 className={`size-4 transition-colors ${
                   active
-                    ? "text-teal-700"
-                    : "text-slate-400 group-hover:text-teal-700"
+                    ? "text-teal-300"
+                    : "text-slate-500 group-hover:text-teal-300"
                 }`}
                 aria-hidden="true"
               />
@@ -145,19 +146,19 @@ export function Sidebar({
         })}
       </nav>
 
-      <div className="border-t border-slate-200 p-3">
+      <div className="border-t border-slate-800/80 p-3">
         <Link
           href="/profile"
           onClick={onNavigate}
-          className="mb-2 flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 transition hover:border-teal-300 hover:bg-teal-50/50"
+          className="mb-2 flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-950/60 p-3 transition hover:border-teal-500/30 hover:bg-slate-950"
         >
-          <Avatar className="size-9 ring-1 ring-teal-200">
-            <AvatarFallback className="bg-teal-50 text-xs font-semibold text-teal-800">
+          <Avatar className="size-9 ring-1 ring-teal-500/30">
+            <AvatarFallback className="bg-teal-950 text-xs font-semibold text-teal-200">
               {getInitials(user.name)}
             </AvatarFallback>
           </Avatar>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-medium text-slate-900">
+            <span className="block truncate text-sm font-medium text-slate-100">
               {user.name}
             </span>
             <span className="block truncate text-xs text-slate-500">
@@ -171,7 +172,7 @@ export function Sidebar({
           variant="ghost"
           disabled={isSigningOut}
           onClick={onSignOut}
-          className="h-10 w-full justify-start gap-3 rounded-xl px-3 text-slate-600 hover:bg-rose-50 hover:text-rose-700"
+          className="h-10 w-full justify-start gap-3 rounded-xl px-3 text-slate-400 hover:bg-rose-500/10 hover:text-rose-300"
         >
           <LogOut className="size-4" aria-hidden="true" />
           {isSigningOut ? "Signing out..." : "Sign out"}

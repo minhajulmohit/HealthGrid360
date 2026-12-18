@@ -11,8 +11,8 @@ const platformLinks = [
 ];
 
 const accessLinks = [
-  { label: "Patient Dashboard", href: "/patient" },
-  { label: "Doctor Portal", href: "/operator" },
+  { label: "Patient Dashboard", href: "/dashboard/patient" },
+  { label: "Doctor Portal", href: "/dashboard/operator" },
   { label: "Login", href: "/login" },
   { label: "Register", href: "/register" },
 ];

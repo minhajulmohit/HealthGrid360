@@ -109,7 +109,9 @@ export default function RegisterPage() {
       }
 
       toast.success("Your HealthGrid 360 account is ready.");
-      router.push(values.role === "PATIENT" ? "/patient" : "/operator");
+      router.push(
+        values.role === "PATIENT" ? "/dashboard/patient" : "/dashboard/operator",
+      );
     } catch (error) {
       console.error("Registration failed", error);
       toast.error("Unable to create your account. Please try again.");
