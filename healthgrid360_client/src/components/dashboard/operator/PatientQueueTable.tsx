@@ -144,7 +144,10 @@ export function PatientQueueTable({
           const isUpdating = updatingAppointmentId === appointment.id;
 
           return (
-            <TableRow key={appointment.id}>
+            <TableRow
+              key={appointment.id}
+              data-speech-label={`Patient ${patientName}. ${getStatusLabel(appointment.status)} consultation, ${formatTime(appointment.startTime)}.`}
+            >
               <TableCell>
                 <div className="flex items-start gap-3">
                   <Avatar className="mt-0.5 border border-slate-200 dark:border-slate-700">

@@ -8,6 +8,7 @@ import {
   listDoctorSlots,
   setSlotAvailability,
 } from "./slot.service.js";
+import { getOperatorSlotAccess } from "./slotAccess.service.js";
 
 function authenticated(request: Parameters<RequestHandler>[0]) {
   if (!request.auth) throw new AppError("Authentication required.", 401);
@@ -23,6 +24,17 @@ export const getDoctorSlots: RequestHandler = catchAsync(
   async (request, response) => {
     const slots = await listDoctorSlots(routeParam(request, "doctorId"));
     return sendResponse(response, 200, { slots });
+  },
+);
+
+export const getSlotAccessStatus: RequestHandler = catchAsync(
+  async (request, response) => {
+    const auth = authenticated(request);
+    return sendResponse(
+      response,
+      200,
+      await getOperatorSlotAccess(auth.userId),
+    );
   },
 );
 

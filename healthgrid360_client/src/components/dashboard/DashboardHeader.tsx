@@ -4,12 +4,11 @@ import { useState, type FormEvent } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  Bell,
   ChevronDown,
   Menu,
   Search,
+  UserRound,
 } from "lucide-react";
-import { toast } from "sonner";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,8 +28,8 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { HeartbeatLogo } from "@/components/shared/HeartbeatLogo";
 import { Sidebar } from "@/components/dashboard/Sidebar";
+import { NotificationBell } from "@/components/dashboard/NotificationBell";
 import {
   getCanonicalDashboardPath,
   type DashboardRole,
@@ -57,6 +56,7 @@ const pageTitles: Record<string, string> = {
   "/dashboard/operator/analytics": "Operator analytics",
   "/dashboard/operator/queue": "Patient queue",
   "/dashboard/operator/slots": "Slot management",
+  "/dashboard/operator/profile": "Profile settings",
   "/dashboard/admin": "Admin overview",
   "/dashboard/admin/analytics": "Analytics & revenue",
   "/dashboard/admin/doctors": "Doctor verification",
@@ -166,17 +166,7 @@ export function DashboardHeader({
           <Search className="size-5" aria-hidden="true" />
         </Button>
 
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label="Notifications"
-          onClick={() => toast.info("You are all caught up.")}
-          className="relative size-10 shrink-0 rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
-        >
-          <Bell className="size-5" aria-hidden="true" />
-          <span className="absolute right-2 top-2 size-1.5 rounded-full bg-teal-500 ring-2 ring-white dark:bg-teal-400 dark:ring-slate-950" />
-        </Button>
+        <NotificationBell />
 
         <DropdownMenu>
           <DropdownMenuTrigger className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-white p-1.5 pr-2 text-left transition hover:border-teal-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:border-slate-800 dark:bg-slate-900/80 dark:hover:border-slate-700 dark:focus-visible:ring-teal-400">
@@ -206,10 +196,18 @@ export function DashboardHeader({
             </DropdownMenuGroup>
             <DropdownMenuSeparator className="bg-slate-200 dark:bg-slate-800" />
             <DropdownMenuItem
-              render={<Link href="/profile" />}
+              render={
+                <Link
+                  href={
+                    role === "OPERATOR"
+                      ? "/dashboard/operator/profile"
+                      : "/profile"
+                  }
+                />
+              }
               className="cursor-pointer text-slate-700 focus:bg-slate-100 focus:text-slate-900 dark:text-slate-300 dark:focus:bg-slate-800 dark:focus:text-white"
             >
-              <HeartbeatLogo className="size-4 text-teal-300" />
+              <UserRound className="size-4 text-teal-600 dark:text-teal-300" />
               Account settings
             </DropdownMenuItem>
             <DropdownMenuSeparator className="bg-slate-200 dark:bg-slate-800" />

@@ -1,5 +1,6 @@
 import type { ErrorRequestHandler } from "express";
 import mongoose from "mongoose";
+import { MulterError } from "multer";
 import { AppError } from "../utils/AppError.js";
 
 export const errorHandler: ErrorRequestHandler = (
@@ -15,6 +16,16 @@ export const errorHandler: ErrorRequestHandler = (
     error.type === "entity.parse.failed"
   ) {
     response.status(400).json({ message: "Request body contains invalid JSON." });
+    return;
+  }
+
+  if (error instanceof MulterError) {
+    const isFileTooLarge = error.code === "LIMIT_FILE_SIZE";
+    response.status(isFileTooLarge ? 413 : 400).json({
+      message: isFileTooLarge
+        ? "Image must be 5 MB or smaller."
+        : "The image upload could not be processed.",
+    });
     return;
   }
 

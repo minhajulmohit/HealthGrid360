@@ -1,23 +1,67 @@
 import { AppError } from "../../utils/AppError.js";
+import mongoose from "mongoose";
 import type {
   UpdateUserProfileInput,
   UserListQuery,
   UserListResponse,
   UserProfile,
+  UserSummary,
 } from "./user.interface.js";
 import { UserModel } from "./user.model.js";
+import { syncOperatorDoctorProfile } from "../doctor/doctor.service.js";
 
 function toUserProfile(user: {
-  _id: string;
+  _id: mongoose.Types.ObjectId;
   name: string;
   email: string;
   role: UserProfile["role"];
   image?: string | null;
   clinicAffiliation?: string;
   emailVerified: boolean;
+  phoneNumber?: string;
+  bio?: string;
+  medicalRegistrationNumber?: string;
+  specialty?: string;
+  degrees?: string;
+  yearsExperience?: number | null;
+  defaultConsultationFee?: number | null;
+  accessibilityPreferences?: UserProfile["accessibilityPreferences"];
 }): UserProfile {
   return {
-    id: user._id,
+    id: user._id.toString(),
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    image: user.image ?? null,
+    clinicAffiliation: user.clinicAffiliation || null,
+    emailVerified: user.emailVerified,
+    phoneNumber: user.phoneNumber ?? "",
+    bio: user.bio ?? "",
+    medicalRegistrationNumber: user.medicalRegistrationNumber ?? "",
+    specialty: user.specialty ?? "",
+    degrees: user.degrees ?? "",
+    yearsExperience: user.yearsExperience ?? null,
+    defaultConsultationFee: user.defaultConsultationFee ?? null,
+    accessibilityPreferences: {
+      isSoundEnabled: user.accessibilityPreferences?.isSoundEnabled ?? false,
+      isSpeechEnabled: user.accessibilityPreferences?.isSpeechEnabled ?? false,
+      highContrast: user.accessibilityPreferences?.highContrast ?? false,
+      reducedMotion: user.accessibilityPreferences?.reducedMotion ?? false,
+    },
+  };
+}
+
+function toUserSummary(user: {
+  _id: mongoose.Types.ObjectId;
+  name: string;
+  email: string;
+  role: UserSummary["role"];
+  image?: string | null;
+  clinicAffiliation?: string;
+  emailVerified: boolean;
+}): UserSummary {
+  return {
+    id: user._id.toString(),
     name: user.name,
     email: user.email,
     role: user.role,
@@ -40,18 +84,36 @@ export async function updateUserProfile(
   role: UserProfile["role"],
   input: UpdateUserProfileInput,
 ) {
-  if (input.clinicAffiliation !== undefined && role !== "OPERATOR") {
-    throw new AppError("Only operators can update a clinic affiliation.", 403);
+  const operatorFields: (keyof UpdateUserProfileInput)[] = [
+    "clinicAffiliation",
+    "phoneNumber",
+    "bio",
+    "medicalRegistrationNumber",
+    "specialty",
+    "degrees",
+    "yearsExperience",
+    "defaultConsultationFee",
+    "accessibilityPreferences",
+  ];
+  if (
+    role !== "OPERATOR" &&
+    operatorFields.some((field) => input[field] !== undefined)
+  ) {
+    throw new AppError("Only operators can update these profile fields.", 403);
   }
 
-  const update: UpdateUserProfileInput = {
-    name: input.name,
-    image: input.image,
-  };
-  if (role === "OPERATOR" && input.clinicAffiliation !== undefined) {
-    update.clinicAffiliation = input.clinicAffiliation;
+  const update: UpdateUserProfileInput = {};
+  for (const field of ["name", "image", ...operatorFields] as const) {
+    const value = input[field];
+    if (value !== undefined) {
+      Object.assign(update, { [field]: value });
+    }
   }
 
+  const previousUser =
+    role === "OPERATOR"
+      ? await UserModel.findById(userId).lean()
+      : null;
   const user = await UserModel.findOneAndUpdate(
     { _id: userId, banned: { $ne: true } },
     { $set: update },
@@ -60,6 +122,25 @@ export async function updateUserProfile(
   if (!user) {
     throw new AppError("User not found.", 404);
   }
+
+  if (role === "OPERATOR") {
+    const verificationFields = [
+      "medicalRegistrationNumber",
+      "specialty",
+      "degrees",
+      "yearsExperience",
+      "defaultConsultationFee",
+      "image",
+    ] as const;
+    const verificationDetailsChanged = verificationFields.some((field) => {
+      if (input[field] === undefined) return false;
+      const previousValue = previousUser?.[field];
+      const nextValue = user[field];
+      return String(previousValue ?? "").trim() !== String(nextValue ?? "").trim();
+    });
+    await syncOperatorDoctorProfile(user, verificationDetailsChanged);
+  }
+
   return toUserProfile(user);
 }
 
@@ -75,7 +156,7 @@ export async function listUsers(query: UserListQuery): Promise<UserListResponse>
   ]);
 
   return {
-    users: users.map(toUserProfile),
+    users: users.map(toUserSummary),
     pagination: {
       page: query.page,
       limit: query.limit,

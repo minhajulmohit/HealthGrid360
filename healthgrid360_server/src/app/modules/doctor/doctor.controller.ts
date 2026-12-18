@@ -9,7 +9,7 @@ import {
   listDoctorsPendingVerification,
   getTopRatedDoctors,
   searchDoctors,
-  toggleDoctorVerification,
+  approveDoctor,
 } from "./doctor.service.js";
 
 export const searchDoctorsController: RequestHandler = catchAsync(
@@ -60,10 +60,10 @@ export const createDoctorController: RequestHandler = catchAsync(
   },
 );
 
-export const toggleDoctorVerificationController: RequestHandler = catchAsync(
+export const approveDoctorController: RequestHandler = catchAsync(
   async (request, response) => {
     const id = request.params.id;
-    const doctor = await toggleDoctorVerification(typeof id === "string" ? id : "");
+    const doctor = await approveDoctor(typeof id === "string" ? id : "");
     return sendResponse(response, 200, { doctor });
   },
 );

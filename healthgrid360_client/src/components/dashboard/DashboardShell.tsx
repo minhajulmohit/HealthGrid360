@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { HeartPulse } from "lucide-react";
 import { toast } from "sonner";
+import { AccessibilityFeedback } from "@/components/dashboard/AccessibilityFeedback";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
 import { Sidebar } from "@/components/dashboard/Sidebar";
 import {
@@ -87,24 +88,26 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="min-h-dvh flex-1 bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 lg:block">
-        <Sidebar
-          role={validRole}
-          user={user}
-          onSignOut={handleSignOut}
-          isSigningOut={isSigningOut}
-        />
-      </aside>
-      <div className="min-w-0 lg:pl-64">
-        <DashboardHeader
-          role={validRole}
-          user={user}
-          onSignOut={handleSignOut}
-          isSigningOut={isSigningOut}
-        />
-        <main className="min-w-0 p-6 md:p-8">{children}</main>
+    <AccessibilityFeedback>
+      <div className="min-h-dvh flex-1 bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+        <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 lg:block">
+          <Sidebar
+            role={validRole}
+            user={user}
+            onSignOut={handleSignOut}
+            isSigningOut={isSigningOut}
+          />
+        </aside>
+        <div className="min-w-0 lg:pl-64">
+          <DashboardHeader
+            role={validRole}
+            user={user}
+            onSignOut={handleSignOut}
+            isSigningOut={isSigningOut}
+          />
+          <main className="min-w-0 p-6 md:p-8">{children}</main>
+        </div>
       </div>
-    </div>
+    </AccessibilityFeedback>
   );
 }

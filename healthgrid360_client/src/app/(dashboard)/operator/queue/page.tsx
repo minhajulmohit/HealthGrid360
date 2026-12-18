@@ -441,19 +441,21 @@ export default function PatientQueuePage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4">
-          <label className="relative block space-y-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
+          <label className="block space-y-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
             Search patient
-            <Search
-              className="pointer-events-none absolute bottom-3 left-3 size-4 text-slate-400"
-              aria-hidden="true"
-            />
-            <Input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Name or phone number"
-              aria-label="Search patients by name or phone number"
-              className="pl-9"
-            />
+            <span className="relative block">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400"
+                aria-hidden="true"
+              />
+              <Input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Name or phone number"
+                aria-label="Search patients by name or phone number"
+                className="pl-9"
+              />
+            </span>
           </label>
           <label className="space-y-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
             Appointment date

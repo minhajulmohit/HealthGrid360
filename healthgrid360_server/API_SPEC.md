@@ -24,8 +24,9 @@ implementation status is described alongside each feature.
   (`healthgrid360_client/.env.local`). Keep secrets unprefixed so Next.js does
   not expose them to the browser.
 - Store `MONGODB_URI`, `MONGODB_DATABASE`, `PORT`, `CLIENT_URL`, and payment/AI
-  provider credentials in `healthgrid360_server/.env`. Never copy secret
-  values into source or documentation.
+  provider credentials in `healthgrid360_server/.env`. Configure `IMGBB_API_KEY`
+  there for operator profile image uploads. Never copy secret values into
+  source or documentation.
 - Use the same `MONGODB_DATABASE` value in the Next.js auth runtime and Express
   server. Both default to `HealthGrid360` so Better Auth accounts and feature
   collections are stored in the same database.
@@ -69,7 +70,8 @@ implementation status is described alongside each feature.
 
 All backend features belong under
 `healthgrid360_server/src/app/modules/`, with the modules `auth`, `user`,
-`doctor`, `slot`, `appointment`, `department`, `payment`, `ai`, and `admin`.
+`doctor`, `slot`, `appointment`, `department`, `payment`, `ai`, `admin`, and
+`notification`, `operatorAnalytics`, and `upload`.
 Each module uses the applicable files from these layers:
 
 - `*.interface.ts`: TypeScript contracts and domain types.
@@ -132,8 +134,9 @@ auth handler. Express implements `/api/auth/me` for the verified API token.
 | Method | Path | Access | Behavior |
 | --- | --- | --- | --- |
 | GET | `/api/users/me` | Authenticated | Return the active user's persisted profile. |
-| PATCH | `/api/users/me` | Authenticated | Update permitted profile fields; clinic affiliation is operator-only. |
+| PATCH | `/api/users/me` | Authenticated | Update name and image; operators may also save contact details, bio, BMDC registration, specialty, qualifications, experience, consultation fee, and accessibility preferences. |
 | GET | `/api/users` | Admin | Return paginated user records without credential data. |
+| POST | `/api/upload` | Operator | Validate a JPEG, PNG, or WebP image up to 5 MB and forward it to ImgBB; requires server-side `IMGBB_API_KEY`. |
 
 These user routes use the Better Auth `user` collection in the shared
 `MONGODB_DATABASE`.
@@ -147,8 +150,9 @@ These user routes use the Better Auth `user` collection in the shared
 | GET | `/api/doctors/:id` | Public | Return a doctor profile and available slots. |
 | POST | `/api/doctors` | Admin or Operator | Create a doctor profile. |
 | GET | `/api/doctors/verification/pending` | Admin | List paginated doctor profiles awaiting verification. |
-| PATCH | `/api/doctors/:id/verify` | Admin | Toggle a doctor's BMDC verification badge. |
+| PATCH | `/api/doctors/:id/verify` | Admin | Approve a complete doctor's BMDC credentials and create an idempotent verification notification. |
 
+Doctor records carry `PENDING`, `APPROVED`, or `REJECTED` verification status.
 Public doctor discovery and profile reads include verified doctors only.
 
 ## Departments — `/api/departments`
@@ -163,14 +167,28 @@ Public doctor discovery and profile reads include verified doctors only.
 | Method | Path | Access | Behavior |
 | --- | --- | --- | --- |
 | GET | `/api/slots/doctor/:doctorId` | Public | Return a doctor's slots for schedule management. |
-| POST | `/api/slots` | Operator or Doctor | Create appointment slots with collision prevention. |
-| PATCH | `/api/slots/:id` | Operator or Doctor | Update slot availability when no existing bookings would be affected. |
-| DELETE | `/api/slots/:id` | Operator or Doctor | Remove a slot. |
+| GET | `/api/slots/access` | Operator | Return profile completeness and verification status before slot creation. |
+| POST | `/api/slots` | Operator | Create appointment slots with collision prevention. |
+| PATCH | `/api/slots/:id` | Operator | Update slot availability when no existing bookings would be affected. |
+| DELETE | `/api/slots/:id` | Operator | Remove a slot. |
 
 These slot endpoints are implemented in the Express server. Slot creation uses
 the authenticated operator identity from the verified JWT, validates the
 requested time window, and rejects overlaps with active slots. The API also
-prevents pausing or deleting slots that already have bookings.
+prevents pausing or deleting slots that already have bookings. Creation requires
+a complete operator profile and approved doctor verification on the server,
+even when the frontend guard is bypassed.
+
+## Notifications — `/api/notifications`
+
+| Method | Path | Access | Behavior |
+| --- | --- | --- | --- |
+| GET | `/api/notifications` | Authenticated | Return the signed-in user's recent notifications and unread count. |
+| PATCH | `/api/notifications/:id/read` | Authenticated | Mark one of the signed-in user's notifications as read. |
+
+Doctor approval creates a recipient-scoped success notification. Notification
+reads are restricted to the authenticated recipient; approval event keys
+prevent duplicate notifications when an approval request is retried.
 
 ## Appointments — `/api/appointments`
 
@@ -212,6 +230,12 @@ until credentials and callback URLs for the selected provider are configured.
 | --- | --- | --- | --- |
 | GET | `/api/admin/analytics` | Admin | Use a MongoDB aggregation pipeline (`$match`, `$group`, `$project`) for revenue and doctor-performance analytics. |
 | GET | `/api/admin/transactions` | Admin | Return an audit log of all payments. |
+
+## Operator Analytics — `/api/operator-analytics`
+
+| Method | Path | Access | Behavior |
+| --- | --- | --- | --- |
+| GET | `/api/operator-analytics?fromDate=YYYY-MM-DD&toDate=YYYY-MM-DD` | Operator | Return the authenticated operator's paid revenue, consultation trends, mode split, slot efficiency, payout estimates, retention, and five latest transactions. |
 
 ## Implementation Requirements
 

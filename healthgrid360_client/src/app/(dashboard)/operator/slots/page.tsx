@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { motion } from "framer-motion";
 import {
@@ -49,6 +50,7 @@ import {
 } from "@/components/ui/table";
 import { ApiFetchError, apiFetch } from "@/lib/api-client";
 import { useSession } from "@/lib/auth-client";
+import { checkProfileCompleteness } from "@/lib/operator-profile";
 
 const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
@@ -337,6 +339,7 @@ function FieldError({ children }: { children?: string }) {
 }
 
 export default function SpecialistSlotManagementPage() {
+  const router = useRouter();
   const { data: session, isPending: sessionPending } = useSession();
   const sessionUser = session?.user;
   const doctorId = sessionUser?.role === "OPERATOR" ? sessionUser.id : "";
@@ -356,6 +359,7 @@ export default function SpecialistSlotManagementPage() {
   });
   const [loadError, setLoadError] = useState<SlotLoadError | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isCheckingSlotAccess, setIsCheckingSlotAccess] = useState(false);
   const [slotToDelete, setSlotToDelete] = useState<ConsultationSlot | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [updatingSlotId, setUpdatingSlotId] = useState("");
@@ -481,6 +485,71 @@ export default function SpecialistSlotManagementPage() {
       setSlots([]);
       setLoadError(getSlotLoadError(error));
       throw error;
+    }
+  }
+
+  async function openCreateSlotDialog() {
+    setIsCheckingSlotAccess(true);
+    try {
+      const profileResponse = await apiFetch("/api/users/me");
+      const profile: unknown = await profileResponse.json();
+      if (!profileResponse.ok) {
+        const message =
+          isRecord(profile) && typeof profile.message === "string"
+            ? profile.message
+            : `Could not verify your profile (HTTP ${profileResponse.status}).`;
+        throw new Error(message);
+      }
+
+      const completeness = checkProfileCompleteness(profile);
+      if (!completeness.isComplete) {
+        toast.warning(
+          "Profile Incomplete! Please complete your medical bio and BMDC registration before creating slots.",
+          {
+            description: `Missing: ${completeness.missingFields.join(", ")}`,
+            action: {
+              label: "Complete profile",
+              onClick: () => router.push("/dashboard/operator/profile"),
+            },
+          },
+        );
+        return;
+      }
+
+      const accessResponse = await apiFetch("/api/slots/access");
+      const accessPayload: unknown = await accessResponse.json();
+      if (!accessResponse.ok) {
+        const message =
+          isRecord(accessPayload) && typeof accessPayload.message === "string"
+            ? accessPayload.message
+            : `Could not verify your slot access (HTTP ${accessResponse.status}).`;
+        throw new Error(
+          message,
+        );
+      }
+      if (
+        !accessPayload ||
+        typeof accessPayload !== "object" ||
+        !("verificationStatus" in accessPayload)
+      ) {
+        throw new Error("Slot access service returned an invalid response.");
+      }
+      if (accessPayload.verificationStatus !== "APPROVED") {
+        toast.info(
+          "Account Under Review! Your BMDC credentials are being verified by Admin. You will receive a notification once approved.",
+        );
+        return;
+      }
+
+      setIsCreateOpen(true);
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Could not verify your profile and slot access.",
+      );
+    } finally {
+      setIsCheckingSlotAccess(false);
     }
   }
 
@@ -639,12 +708,21 @@ export default function SpecialistSlotManagementPage() {
         <Button
           type="button"
           size="lg"
-          disabled={!doctorMetadata.id || showInitialSkeleton || Boolean(loadError)}
-          onClick={() => setIsCreateOpen(true)}
+          disabled={
+            !doctorMetadata.id ||
+            showInitialSkeleton ||
+            Boolean(loadError) ||
+            isCheckingSlotAccess
+          }
+          onClick={() => void openCreateSlotDialog()}
           className="h-11 gap-2 rounded-xl bg-teal-700 px-4 text-white shadow-lg shadow-teal-900/10 hover:bg-teal-600 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
         >
-          <Plus className="size-4" aria-hidden="true" />
-          Create Consultation Slot
+          {isCheckingSlotAccess ? (
+            <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <Plus className="size-4" aria-hidden="true" />
+          )}
+          {isCheckingSlotAccess ? "Checking profile..." : "Create Consultation Slot"}
         </Button>
       </motion.header>
 

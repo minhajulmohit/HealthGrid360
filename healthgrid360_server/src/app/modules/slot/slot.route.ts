@@ -3,6 +3,7 @@ import { requireAuth, requireRole } from "../../middlewares/auth.js";
 import { validateRequest } from "../../middlewares/validateRequest.js";
 import {
   getDoctorSlots,
+  getSlotAccessStatus,
   patchSlot,
   postSlot,
   removeSlot,
@@ -16,6 +17,12 @@ import {
 
 export const slotRouter = Router();
 
+slotRouter.get(
+  "/access",
+  requireAuth,
+  requireRole("OPERATOR"),
+  getSlotAccessStatus,
+);
 slotRouter.get(
   "/doctor/:doctorId",
   validateRequest(getDoctorSlotsValidation),

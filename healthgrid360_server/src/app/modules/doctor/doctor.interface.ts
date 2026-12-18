@@ -15,6 +15,7 @@ export interface Doctor {
   rating: number;
   reviewCount: number;
   isVerified: boolean;
+  verificationStatus: "PENDING" | "APPROVED" | "REJECTED";
   createdAt: Date;
   updatedAt: Date;
 }

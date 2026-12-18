@@ -6,7 +6,7 @@ import {
   doctorProfileController,
   pendingDoctorsController,
   searchDoctorsController,
-  toggleDoctorVerificationController,
+  approveDoctorController,
   topRatedDoctorsController,
 } from "./doctor.controller.js";
 import {
@@ -48,5 +48,5 @@ doctorRouter.patch(
   requireAuth,
   requireRole("ADMIN"),
   validateRequest(doctorIdValidation),
-  toggleDoctorVerificationController,
+  approveDoctorController,
 );

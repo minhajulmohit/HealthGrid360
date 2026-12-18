@@ -47,6 +47,7 @@ const navigation = {
     { label: "Overview", href: "/dashboard/operator", Icon: LayoutDashboard },
     { label: "Patient Queue", href: "/dashboard/operator/queue", Icon: Users },
     { label: "Slot Management", href: "/dashboard/operator/slots", Icon: CalendarDays },
+    { label: "Profile Settings", href: "/dashboard/operator/profile", Icon: Settings },
   ],
   ADMIN: [
     { label: "Overview", href: "/dashboard/admin", Icon: LayoutDashboard },
@@ -147,11 +148,7 @@ export function Sidebar({
       </nav>
 
       <div className="border-t border-slate-200 p-3 dark:border-slate-800/80">
-        <Link
-          href="/profile"
-          onClick={onNavigate}
-          className="mb-2 flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 transition hover:border-teal-300 hover:bg-teal-50/50 dark:border-slate-800 dark:bg-slate-950/60 dark:hover:border-teal-500/30 dark:hover:bg-slate-950"
-        >
+        <div className="mb-2 flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950/60">
           <Avatar className="size-9 ring-1 ring-teal-200 dark:ring-teal-500/30">
             <AvatarFallback className="bg-teal-50 text-xs font-semibold text-teal-800 dark:bg-teal-950 dark:text-teal-200">
               {getInitials(user.name)}
@@ -165,8 +162,7 @@ export function Sidebar({
               {user.email}
             </span>
           </span>
-          <Settings className="size-4 text-slate-500" aria-hidden="true" />
-        </Link>
+        </div>
         <Button
           type="button"
           variant="ghost"

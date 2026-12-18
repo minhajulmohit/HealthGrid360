@@ -29,6 +29,12 @@ const doctorSchema = new Schema<Doctor>(
     rating: { type: Number, min: 0, max: 5, default: 0 },
     reviewCount: { type: Number, min: 0, default: 0 },
     isVerified: { type: Boolean, default: false, index: true },
+    verificationStatus: {
+      type: String,
+      enum: ["PENDING", "APPROVED", "REJECTED"],
+      default: "PENDING",
+      index: true,
+    },
   },
   { timestamps: true },
 );

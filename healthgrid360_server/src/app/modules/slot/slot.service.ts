@@ -3,12 +3,15 @@ import type { AuthContext } from "../../interfaces/auth.js";
 import { AppError } from "../../utils/AppError.js";
 import type { CreateSlotInput } from "./slot.interface.js";
 import { Slot } from "./slot.model.js";
+import { assertOperatorCanCreateSlots } from "./slotAccess.service.js";
 
 export async function listDoctorSlots(doctorId: string) {
   return Slot.find({ doctorId }).sort({ date: 1, startTime: 1 }).lean();
 }
 
 export async function createSlot(input: CreateSlotInput, auth: AuthContext) {
+  await assertOperatorCanCreateSlots(auth.userId);
+
   if (input.date < new Date().toISOString().slice(0, 10)) {
     throw new AppError("Consultation date cannot be in the past.", 400);
   }
