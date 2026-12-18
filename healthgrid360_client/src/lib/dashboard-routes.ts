@@ -11,6 +11,7 @@ const legacyPathMappings = [
   { legacy: "/patient/history", canonical: "/dashboard/patient/payments" },
   { legacy: "/patient/ai-triage", canonical: "/dashboard/patient/ai-triage" },
   { legacy: "/operator/patients", canonical: "/dashboard/operator/queue" },
+  { legacy: "/operator/queue", canonical: "/dashboard/operator/queue" },
   { legacy: "/operator/slots", canonical: "/dashboard/operator/slots" },
   { legacy: "/operator/analytics", canonical: "/dashboard/operator/analytics" },
   { legacy: "/admin/analytics", canonical: "/dashboard/admin/analytics" },

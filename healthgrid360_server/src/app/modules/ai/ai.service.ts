@@ -112,6 +112,7 @@ export async function triageSymptoms(
     age: input.age,
     gender: input.gender,
     suggestedDepartment,
+    reason,
     disclaimer: `${TRIAGE_DISCLAIMER} ${EMERGENCY_DISCLAIMER}`,
     aiModel: model,
   });

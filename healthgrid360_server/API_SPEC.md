@@ -178,8 +178,9 @@ prevents pausing or deleting slots that already have bookings.
 | --- | --- | --- | --- |
 | POST | `/api/appointments` | Patient | Create a booking after checking for double-booking. |
 | GET | `/api/appointments/my-appointments` | Patient | Return the patient's booking history, including statuses for status pills. |
-| GET | `/api/appointments/operator-queue` | Operator or Doctor | Return the patient consultation queue. |
-| PATCH | `/api/appointments/:id/status` | Operator | Transition appointment status through `PENDING` → `CONFIRMED` → `COMPLETED`. |
+| GET | `/api/appointments/operator-queue` | Operator | Return the operator's queue with patient profile and latest triage details. |
+| PATCH | `/api/appointments/:id/status` | Operator | Transition appointment status through `PENDING` → `CONFIRMED` → `IN_PROGRESS` → `COMPLETED`. |
+| PATCH | `/api/appointments/:id/prescription` | Operator | Issue or update a prescription during an active consultation. |
 | PATCH | `/api/appointments/:id/cancel` | Patient | Cancel a pending booking. |
 
 ## Payments — `/api/payments`

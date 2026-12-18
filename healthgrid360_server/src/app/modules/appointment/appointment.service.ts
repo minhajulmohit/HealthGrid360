@@ -4,9 +4,12 @@ import { AppError } from "../../utils/AppError.js";
 import type {
   AppointmentStatus,
   CreateAppointmentInput,
+  CreateAppointmentPrescriptionInput,
 } from "./appointment.interface.js";
 import { AppointmentModel } from "./appointment.model.js";
 import { Slot } from "../slot/slot.model.js";
+import { UserModel } from "../user/user.model.js";
+import { AITriage } from "../ai/ai.model.js";
 
 function isDuplicateKeyError(error: unknown) {
   return (
@@ -82,14 +85,65 @@ export async function listPatientAppointments(patientId: string) {
 }
 
 export async function listOperatorQueue(doctorId: string) {
-  return AppointmentModel.find({ doctorId, status: { $ne: "CANCELLED" } })
+  const appointments = await AppointmentModel.find({ doctorId })
     .sort({ date: 1, startTime: 1 })
     .lean();
+  if (appointments.length === 0) return [];
+
+  const patientIds = [...new Set(appointments.map(({ patientId }) => patientId))];
+  const [patients, triageRecords] = await Promise.all([
+    UserModel.find({ _id: { $in: patientIds } })
+      .select("_id name email image phoneNumber")
+      .lean(),
+    AITriage.aggregate([
+      { $match: { patientId: { $in: patientIds } } },
+      { $sort: { createdAt: -1 } },
+      { $group: { _id: "$patientId", record: { $first: "$$ROOT" } } },
+    ]),
+  ]);
+  const patientsById = new Map(
+    patients.map((patient) => [String(patient._id), patient]),
+  );
+  const triageByPatientId = new Map(
+    triageRecords.map(({ _id, record }) => [String(_id), record]),
+  );
+
+  return appointments.map((appointment) => {
+    const patient = patientsById.get(appointment.patientId);
+    const triage = triageByPatientId.get(appointment.patientId);
+
+    return {
+      ...appointment,
+      patient: patient
+        ? {
+            id: String(patient._id),
+            name: patient.name,
+            email: patient.email,
+            image: patient.image ?? null,
+            phoneNumber:
+              typeof patient.phoneNumber === "string"
+                ? patient.phoneNumber
+                : null,
+          }
+        : null,
+      healthLog: triage
+        ? {
+            symptoms: triage.symptoms,
+            age: triage.age,
+            gender: triage.gender,
+            suggestedDepartment: triage.suggestedDepartment,
+            reason: triage.reason ?? "",
+            disclaimer: triage.disclaimer,
+            createdAt: triage.createdAt,
+          }
+        : null,
+    };
+  });
 }
 
 export async function updateAppointmentStatus(
   id: string,
-  nextStatus: "CONFIRMED" | "COMPLETED",
+  nextStatus: "CONFIRMED" | "IN_PROGRESS" | "COMPLETED",
   auth: AuthContext,
 ) {
   const appointment = await AppointmentModel.findOne({
@@ -99,8 +153,9 @@ export async function updateAppointmentStatus(
   if (!appointment) throw new AppError("Appointment not found.", 404);
 
   const allowedNextStatus: Record<string, AppointmentStatus[]> = {
-    PENDING: ["CONFIRMED"],
-    CONFIRMED: ["COMPLETED"],
+    PENDING: ["CONFIRMED", "IN_PROGRESS"],
+    CONFIRMED: ["IN_PROGRESS", "COMPLETED"],
+    IN_PROGRESS: ["COMPLETED"],
   };
   if (!allowedNextStatus[appointment.status]?.includes(nextStatus)) {
     throw new AppError(
@@ -122,6 +177,32 @@ export async function updateAppointmentStatus(
     throw new AppError("Appointment status changed; reload and try again.", 409);
   }
   return updated;
+}
+
+export async function issueAppointmentPrescription(
+  id: string,
+  input: CreateAppointmentPrescriptionInput,
+  auth: AuthContext,
+) {
+  const appointment = await AppointmentModel.findOne({
+    _id: new mongoose.Types.ObjectId(id),
+    doctorId: auth.doctorId,
+  });
+  if (!appointment) throw new AppError("Appointment not found.", 404);
+  if (appointment.status !== "IN_PROGRESS") {
+    throw new AppError(
+      "A prescription can only be issued during an active consultation.",
+      409,
+    );
+  }
+
+  appointment.prescription = {
+    ...input,
+    issuedBy: auth.doctorId,
+    issuedAt: new Date(),
+  };
+  await appointment.save();
+  return appointment;
 }
 
 export async function cancelAppointment(id: string, patientId: string) {

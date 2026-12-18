@@ -3,6 +3,10 @@ import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
 import { app } from "../src/app.js";
+import {
+  appointmentPrescriptionValidation,
+  updateAppointmentStatusValidation,
+} from "../src/app/modules/appointment/appointment.validation.js";
 import { createSlotValidation } from "../src/app/modules/slot/slot.validation.js";
 
 let server: ReturnType<typeof app.listen>;
@@ -87,4 +91,36 @@ test("slot validation accepts a valid consultation time window", () => {
   });
 
   assert.equal(result.success, true);
+});
+
+test("appointment status validation accepts consultation progress", () => {
+  const result = updateAppointmentStatusValidation.safeParse({
+    params: { id: "507f1f77bcf86cd799439011" },
+    body: { status: "IN_PROGRESS" },
+  });
+
+  assert.equal(result.success, true);
+});
+
+test("prescription validation rejects invalid duration and calendar dates", () => {
+  const result = appointmentPrescriptionValidation.safeParse({
+    params: { id: "507f1f77bcf86cd799439011" },
+    body: {
+      diagnosis: "Seasonal allergy",
+      notes: "",
+      medications: [
+        {
+          name: "Example medicine",
+          dosage: "1-0-1",
+          timing: "AFTER_MEAL",
+          durationDays: 0,
+        },
+      ],
+      recommendedTests: ["Blood test"],
+      advice: "",
+      followUpDate: "2026-02-31",
+    },
+  });
+
+  assert.equal(result.success, false);
 });

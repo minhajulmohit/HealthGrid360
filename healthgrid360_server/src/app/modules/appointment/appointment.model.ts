@@ -1,6 +1,37 @@
 import mongoose, { Schema } from "mongoose";
 import type { AppointmentDocument } from "./appointment.interface.js";
 
+const prescriptionMedicationSchema = new Schema(
+  {
+    name: { type: String, required: true, trim: true, maxlength: 120 },
+    dosage: { type: String, required: true, trim: true, maxlength: 80 },
+    timing: {
+      type: String,
+      enum: ["BEFORE_MEAL", "AFTER_MEAL"],
+      required: true,
+    },
+    durationDays: { type: Number, required: true, min: 1, max: 365 },
+  },
+  { _id: false },
+);
+
+const prescriptionSchema = new Schema(
+  {
+    diagnosis: { type: String, required: true, trim: true, maxlength: 2000 },
+    notes: { type: String, trim: true, maxlength: 4000, default: "" },
+    medications: { type: [prescriptionMedicationSchema], default: [] },
+    recommendedTests: {
+      type: [{ type: String, trim: true, maxlength: 120 }],
+      default: [],
+    },
+    advice: { type: String, trim: true, maxlength: 4000, default: "" },
+    followUpDate: { type: String, match: /^\d{4}-\d{2}-\d{2}$/ },
+    issuedBy: { type: String, required: true },
+    issuedAt: { type: Date, required: true },
+  },
+  { _id: false },
+);
+
 const appointmentSchema = new Schema<AppointmentDocument>(
   {
     patientId: { type: String, required: true },
@@ -20,7 +51,7 @@ const appointmentSchema = new Schema<AppointmentDocument>(
     mode: { type: String, enum: ["ONLINE", "IN_PERSON"], required: true },
     status: {
       type: String,
-      enum: ["PENDING", "CONFIRMED", "COMPLETED", "CANCELLED"],
+      enum: ["PENDING", "CONFIRMED", "IN_PROGRESS", "COMPLETED", "CANCELLED"],
       default: "PENDING",
       required: true,
     },
@@ -30,6 +61,7 @@ const appointmentSchema = new Schema<AppointmentDocument>(
       default: "PENDING",
       required: false,
     },
+    prescription: { type: prescriptionSchema, default: undefined },
   },
   { timestamps: true },
 );

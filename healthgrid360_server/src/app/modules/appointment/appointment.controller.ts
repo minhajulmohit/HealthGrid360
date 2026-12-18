@@ -5,6 +5,7 @@ import { sendResponse } from "../../utils/sendResponse.js";
 import {
   cancelAppointment,
   createAppointment,
+  issueAppointmentPrescription,
   listOperatorQueue,
   listPatientAppointments,
   updateAppointmentStatus,
@@ -53,6 +54,17 @@ export const patchAppointmentStatus: RequestHandler = catchAsync(
     const appointment = await updateAppointmentStatus(
       routeParam(request, "id"),
       request.body.status,
+      authenticated(request),
+    );
+    return sendResponse(response, 200, { appointment });
+  },
+);
+
+export const patchAppointmentPrescription: RequestHandler = catchAsync(
+  async (request, response) => {
+    const appointment = await issueAppointmentPrescription(
+      routeParam(request, "id"),
+      request.body,
       authenticated(request),
     );
     return sendResponse(response, 200, { appointment });

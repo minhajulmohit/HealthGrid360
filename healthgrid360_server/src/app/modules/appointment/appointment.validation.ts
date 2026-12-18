@@ -12,5 +12,34 @@ export const appointmentIdValidation = z.object({
 
 export const updateAppointmentStatusValidation = z.object({
   params: z.object({ id: z.string().regex(/^[a-f\d]{24}$/i) }),
-  body: z.object({ status: z.enum(["CONFIRMED", "COMPLETED"]) }),
+  body: z.object({ status: z.enum(["CONFIRMED", "IN_PROGRESS", "COMPLETED"]) }),
+});
+
+const prescriptionMedicationValidation = z.object({
+  name: z.string().trim().min(1).max(120),
+  dosage: z.string().trim().min(1).max(80),
+  timing: z.enum(["BEFORE_MEAL", "AFTER_MEAL"]),
+  durationDays: z.number().int().min(1).max(365),
+});
+
+export const appointmentPrescriptionValidation = z.object({
+  params: z.object({ id: z.string().regex(/^[a-f\d]{24}$/i) }),
+  body: z.object({
+    diagnosis: z.string().trim().min(1).max(2000),
+    notes: z.string().trim().max(4000),
+    medications: z.array(prescriptionMedicationValidation).max(20),
+    recommendedTests: z.array(z.string().trim().min(1).max(120)).max(30),
+    advice: z.string().trim().max(4000),
+    followUpDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .refine((value) => {
+        const date = new Date(`${value}T00:00:00.000Z`);
+        return (
+          !Number.isNaN(date.getTime()) &&
+          date.toISOString().slice(0, 10) === value
+        );
+      })
+      .optional(),
+  }),
 });

@@ -4,6 +4,7 @@ import type { UserRole } from "../../interfaces/auth.js";
 export interface UserDocument extends mongoose.Document<string> {
   name: string;
   email: string;
+  phoneNumber?: string;
   role: UserRole;
   image?: string | null;
   clinicAffiliation?: string;

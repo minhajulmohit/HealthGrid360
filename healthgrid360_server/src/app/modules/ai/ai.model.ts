@@ -11,6 +11,7 @@ const aiTriageSchema = new Schema<IAITriageDocument>(
       enum: ["MALE", "FEMALE", "OTHER", "PREFER_NOT_TO_SAY"],
     },
     suggestedDepartment: { type: String, required: true },
+    reason: { type: String, trim: true, maxlength: 500, default: "" },
     disclaimer: { type: String, required: true },
     aiModel: { type: String, required: true },
   },

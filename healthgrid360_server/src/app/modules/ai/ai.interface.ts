@@ -6,6 +6,7 @@ export interface IAITriage {
   age?: number;
   gender?: "MALE" | "FEMALE" | "OTHER" | "PREFER_NOT_TO_SAY";
   suggestedDepartment: string;
+  reason?: string;
   disclaimer: string;
   aiModel: string;
   createdAt?: Date;
