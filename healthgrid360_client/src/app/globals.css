@@ -161,6 +161,7 @@ html[data-theme="dark"] {
 }
 
 .healthgrid-glass-navbar {
+  --healthgrid-nav-heart-center: 40px;
   isolation: isolate;
   border: 1px solid rgb(255 255 255 / 82%);
   background:
@@ -204,7 +205,7 @@ html[data-theme="dark"] .healthgrid-glass-navbar {
 
 .healthgrid-nav-ripple-ring {
   position: absolute;
-  left: 40px;
+  left: var(--healthgrid-nav-heart-center);
   top: 50%;
   width: 18px;
   height: 18px;
@@ -223,7 +224,7 @@ html[data-theme="dark"] .healthgrid-glass-navbar {
 
 .healthgrid-nav-bottom-wave {
   position: absolute;
-  left: 18px;
+  left: calc(var(--healthgrid-nav-heart-center) - 22px);
   bottom: -1px;
   width: 58px;
   height: 18px;
@@ -242,9 +243,15 @@ html[data-theme="dark"] .healthgrid-glass-navbar {
   inset: 0;
   background:
     linear-gradient(105deg, transparent 24%, rgba(255, 255, 255, 0.16) 46%, transparent 62%),
-    radial-gradient(circle at 40px 78%, rgba(94, 234, 212, 0.14), transparent 36px);
+    radial-gradient(circle at var(--healthgrid-nav-heart-center) 78%, rgba(94, 234, 212, 0.14), transparent 36px);
   filter: blur(3px);
   opacity: 0.72;
+}
+
+@media (max-width: 639px) {
+  .healthgrid-glass-navbar {
+    --healthgrid-nav-heart-center: 32px;
+  }
 }
 
 .healthgrid-nav-ripple-one {

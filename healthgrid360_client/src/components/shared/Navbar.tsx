@@ -1,11 +1,17 @@
 "use client";
 
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+} from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -19,19 +25,19 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { HeartbeatSound } from "@/components/shared/HeartbeatSound";
-import { HeartbeatLogo } from "@/components/shared/HeartbeatLogo";
-import { NavWaterRipple } from "@/components/shared/NavWaterRipple";
 import {
   CalendarDays,
   ChevronDown,
+  CreditCard,
   LayoutDashboard,
   ListChecks,
   LogOut,
   Menu,
   Moon,
+  Settings,
+  ShieldCheck,
   Sun,
-  UserRound,
+  Users,
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import Link from "next/link";
@@ -43,13 +49,14 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
-
-type UserRole = "PATIENT" | "OPERATOR" | "ADMIN";
-
-type MockUser = {
-  name: string;
-  role: UserRole;
-};
+import { HeartbeatSound } from "@/components/shared/HeartbeatSound";
+import { HeartbeatLogo } from "@/components/shared/HeartbeatLogo";
+import { NavWaterRipple } from "@/components/shared/NavWaterRipple";
+import { signOut, useSession } from "@/lib/auth-client";
+import {
+  isDashboardRole,
+  type DashboardRole,
+} from "@/lib/dashboard-routes";
 
 type ViewTransitionDocument = Document & {
   startViewTransition?: (callback: () => void) => {
@@ -60,10 +67,38 @@ type ViewTransitionDocument = Document & {
 const NAV_LINKS = [
   { label: "Home", href: "/" },
   { label: "Find Specialists", href: "/doctors" },
-  { label: "Clinics & Departments", href: "/departments" },
-  { label: "How It Works", href: "/#how-it-works" },
-  { label: "AI Health Assistant", href: "/ai-assistant" },
+  { label: "Departments", href: "/departments" },
+  { label: "How It Works", href: "/how-it-works" },
+  { label: "AI Assistant", href: "/ai-assistant" },
 ];
+
+const ROLE_MENU_ITEMS = {
+  PATIENT: [
+    { label: "Dashboard", href: "/patient", Icon: LayoutDashboard },
+    { label: "My Appointments", href: "/patient/appointments", Icon: CalendarDays },
+    { label: "Profile Settings", href: "/profile", Icon: Settings },
+  ],
+  OPERATOR: [
+    { label: "Dashboard", href: "/operator", Icon: LayoutDashboard },
+    { label: "Patient Queue", href: "/operator/patients", Icon: Users },
+    { label: "Slot Management", href: "/operator/slots", Icon: CalendarDays },
+    { label: "Profile Settings", href: "/profile", Icon: Settings },
+  ],
+  ADMIN: [
+    { label: "Dashboard", href: "/admin", Icon: LayoutDashboard },
+    { label: "Doctor Verification", href: "/admin/doctors", Icon: ShieldCheck },
+    { label: "Global Analytics", href: "/admin/analytics", Icon: ListChecks },
+    { label: "Transaction Audit", href: "/admin/transactions", Icon: CreditCard },
+    { label: "Profile Settings", href: "/profile", Icon: Settings },
+  ],
+} satisfies Record<
+  DashboardRole,
+  Array<{
+    label: string;
+    href: string;
+    Icon: typeof LayoutDashboard;
+  }>
+>;
 
 const subscribeToNothing = () => () => {};
 const getClientMountedSnapshot = () => true;
@@ -114,7 +149,20 @@ function initials(name: string) {
     .slice(0, 2)
     .map((part) => part[0])
     .join("")
-    .toUpperCase();
+    .toUpperCase() || "HG";
+}
+
+function getRoleLabel(role: DashboardRole | null) {
+  switch (role) {
+    case "PATIENT":
+      return "Patient";
+    case "OPERATOR":
+      return "Doctor / Operator";
+    case "ADMIN":
+      return "System Admin";
+    default:
+      return "Member";
+  }
 }
 
 export function Navbar() {
@@ -127,16 +175,23 @@ export function Navbar() {
     getServerMountedSnapshot,
   );
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [user, setUser] = useState<MockUser | null>(null);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const { data: session, isPending: isSessionPending } = useSession();
+  const user = session?.user;
+  const role = isDashboardRole(user?.role) ? user.role : null;
   const isDark = resolvedTheme === "dark";
-  const dashboardHref = user
-    ? `/dashboard/${user.role.toLowerCase()}`
-    : "/dashboard/patient";
-  const roleAction = user?.role === "PATIENT"
-    ? { label: "My Appointments", href: "/dashboard/patient/appointments" }
-    : user?.role === "OPERATOR"
-      ? { label: "Queue", href: "/dashboard/operator/queue" }
-      : null;
+  const menuItems = role ? ROLE_MENU_ITEMS[role] : [];
+
+  if (
+    pathname === "/patient" ||
+    pathname.startsWith("/patient/") ||
+    pathname === "/operator" ||
+    pathname.startsWith("/operator/") ||
+    pathname === "/admin" ||
+    pathname.startsWith("/admin/")
+  ) {
+    return null;
+  }
 
   function toggleTheme(button: HTMLButtonElement) {
     const nextTheme = isDark ? "light" : "dark";
@@ -175,11 +230,26 @@ export function Navbar() {
     void transition.finished.then(clearRevealOrigin, clearRevealOrigin);
   }
 
-  function logOut() {
-    toast.success("You have been logged out.");
-    setUser(null);
-    setMobileOpen(false);
-    router.push("/login");
+  async function logOut() {
+    setIsLoggingOut(true);
+
+    try {
+      const { error } = await signOut();
+      if (error) {
+        toast.error(error.message || "Unable to sign out.");
+        return;
+      }
+
+      toast.success("You have been signed out.");
+      setMobileOpen(false);
+      router.replace("/");
+      router.refresh();
+    } catch (error) {
+      console.error("Sign out failed", error);
+      toast.error("Unable to sign out. Please try again.");
+    } finally {
+      setIsLoggingOut(false);
+    }
   }
 
   function renderThemeToggle() {
@@ -211,6 +281,19 @@ export function Navbar() {
   }
 
   function renderUserMenu() {
+    if (isSessionPending) {
+      return (
+        <div
+          aria-label="Loading account"
+          role="status"
+          className="flex items-center gap-2"
+        >
+          <Skeleton className="size-9 rounded-full" />
+          <Skeleton className="hidden h-8 w-24 xl:block" />
+        </div>
+      );
+    }
+
     if (!user) {
       return (
         <div className="flex items-center gap-2">
@@ -235,52 +318,60 @@ export function Navbar() {
     return (
       <DropdownMenu>
         <DropdownMenuTrigger
-          aria-label={`Open ${user.name}'s account menu`}
+          aria-label={`Open ${user.name || "account"}'s account menu`}
           className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Avatar>
-            <AvatarFallback>{initials(user.name)}</AvatarFallback>
+            {user.image && (
+              <AvatarImage
+                src={user.image}
+                alt={`${user.name || "User"} profile`}
+              />
+            )}
+            <AvatarFallback>{initials(user.name || user.email)}</AvatarFallback>
           </Avatar>
           <span className="hidden xl:flex xl:flex-col xl:items-start">
             <span className="max-w-32 truncate text-sm font-medium text-foreground">
-              {user.name}
+              {user.name || user.email}
             </span>
-            <Badge variant="secondary">{user.role}</Badge>
+            <Badge variant="secondary">
+              {role ?? "MEMBER"}
+            </Badge>
           </span>
           <ChevronDown className="size-4 text-muted-foreground" aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-56">
-          <DropdownMenuLabel>
-            <span className="block text-sm font-medium text-foreground">
-              {user.name}
-            </span>
-            <Badge variant="secondary" className="mt-1">
-              {user.role}
-            </Badge>
-          </DropdownMenuLabel>
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>
+              <span className="block truncate text-sm font-medium text-foreground">
+                {user.name || user.email}
+              </span>
+              <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                {user.email}
+              </span>
+              <Badge variant="secondary" className="mt-2">
+                {getRoleLabel(role)}
+              </Badge>
+            </DropdownMenuLabel>
+          </DropdownMenuGroup>
           <DropdownMenuSeparator />
-          <DropdownMenuItem render={<Link href={dashboardHref} />}>
-            <LayoutDashboard aria-hidden="true" />
-            Dashboard
-          </DropdownMenuItem>
-          {roleAction && (
-            <DropdownMenuItem render={<Link href={roleAction.href} />}>
-              {user.role === "PATIENT" ? (
-                <CalendarDays aria-hidden="true" />
-              ) : (
-                <ListChecks aria-hidden="true" />
-              )}
-              {roleAction.label}
+          {menuItems.map(({ label, href, Icon }) => (
+            <DropdownMenuItem
+              key={href}
+              render={<Link href={href} />}
+            >
+              <Icon aria-hidden="true" />
+              {label}
             </DropdownMenuItem>
-          )}
-          <DropdownMenuItem render={<Link href="/profile" />}>
-            <UserRound aria-hidden="true" />
-            Profile Settings
-          </DropdownMenuItem>
+          ))}
           <DropdownMenuSeparator />
-          <DropdownMenuItem variant="destructive" onClick={logOut}>
+          <DropdownMenuItem
+            variant="destructive"
+            disabled={isLoggingOut}
+            onClick={logOut}
+          >
             <LogOut aria-hidden="true" />
-            Logout
+            {isLoggingOut ? "Signing out..." : "Sign out"}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -328,7 +419,10 @@ export function Navbar() {
             >
               <Menu className="size-5" aria-hidden="true" />
             </SheetTrigger>
-            <SheetContent side="right" className="w-[min(22rem,85vw)] gap-0 p-0">
+            <SheetContent
+              side="right"
+              className="w-[min(22rem,85vw)] gap-0 p-0"
+            >
               <SheetHeader className="border-b border-border pr-14">
                 <SheetTitle className="flex items-center gap-2">
                   <HeartbeatLogo className="size-7 text-secondary" />
@@ -348,58 +442,65 @@ export function Navbar() {
                   vertical
                 />
               </nav>
-              {user ? (
+              {isSessionPending ? (
+                <div
+                  aria-label="Loading account"
+                  role="status"
+                  className="flex items-center gap-3 p-4"
+                >
+                  <Skeleton className="size-10 rounded-full" />
+                  <div className="space-y-2">
+                    <Skeleton className="h-3.5 w-28" />
+                    <Skeleton className="h-3 w-20" />
+                  </div>
+                </div>
+              ) : user ? (
                 <div className="flex flex-col gap-3 p-4">
                   <div className="flex items-center gap-3">
                     <Avatar size="lg">
-                      <AvatarFallback>{initials(user.name)}</AvatarFallback>
+                      {user.image && (
+                        <AvatarImage
+                          src={user.image}
+                          alt={`${user.name || "User"} profile`}
+                        />
+                      )}
+                      <AvatarFallback>
+                        {initials(user.name || user.email)}
+                      </AvatarFallback>
                     </Avatar>
                     <div className="min-w-0">
                       <p className="truncate font-medium text-foreground">
-                        {user.name}
+                        {user.name || user.email}
                       </p>
-                      <Badge variant="secondary">{user.role}</Badge>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {user.email}
+                      </p>
+                      <Badge variant="secondary" className="mt-1">
+                        {getRoleLabel(role)}
+                      </Badge>
                     </div>
                   </div>
                   <div className="flex flex-col gap-1">
-                    <Link
-                      href={dashboardHref}
-                      onClick={() => setMobileOpen(false)}
-                      className="flex items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-muted"
-                    >
-                      <LayoutDashboard className="size-4" aria-hidden="true" />
-                      Dashboard
-                    </Link>
-                    {roleAction && (
+                    {menuItems.map(({ label, href, Icon }) => (
                       <Link
-                        href={roleAction.href}
+                        key={href}
+                        href={href}
                         onClick={() => setMobileOpen(false)}
                         className="flex items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-muted"
                       >
-                        {user.role === "PATIENT" ? (
-                          <CalendarDays className="size-4" aria-hidden="true" />
-                        ) : (
-                          <ListChecks className="size-4" aria-hidden="true" />
-                        )}
-                        {roleAction.label}
+                        <Icon className="size-4" aria-hidden="true" />
+                        {label}
                       </Link>
-                    )}
-                    <Link
-                      href="/profile"
-                      onClick={() => setMobileOpen(false)}
-                      className="flex items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-muted"
-                    >
-                      <UserRound className="size-4" aria-hidden="true" />
-                      Profile Settings
-                    </Link>
+                    ))}
                     <Button
                       type="button"
                       variant="ghost"
+                      disabled={isLoggingOut}
                       className="justify-start text-destructive hover:text-destructive"
                       onClick={logOut}
                     >
                       <LogOut aria-hidden="true" />
-                      Logout
+                      {isLoggingOut ? "Signing out..." : "Sign out"}
                     </Button>
                   </div>
                 </div>
