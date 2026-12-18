@@ -1,5 +1,8 @@
 "use client";
 
+import { Footer } from "@/components/shared/Footer";
+import { HeroSection } from "@/components/features/home/HeroSection";
+import { HowItWorks } from "@/components/features/home/HowItWorks";
 import { useEffect } from "react";
 import { useTheme } from "next-themes";
 
@@ -32,5 +35,13 @@ export default function Home() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [setTheme, theme]);
 
-  return null;
+  return (
+    <>
+      <main className="flex-1">
+        <HeroSection />
+        <HowItWorks />
+      </main>
+      <Footer />
+    </>
+  );
 }
