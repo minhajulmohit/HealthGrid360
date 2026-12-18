@@ -66,14 +66,16 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       <main
         role="status"
         aria-live="polite"
-        className="flex min-h-dvh flex-1 items-center justify-center bg-slate-950 text-slate-100"
+        className="flex min-h-dvh flex-1 items-center justify-center bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100"
       >
         <div className="flex flex-col items-center gap-4">
           <HeartPulse
-            className="size-10 animate-pulse text-teal-400"
+            className="size-10 animate-pulse text-teal-600 dark:text-teal-400"
             aria-hidden="true"
           />
-          <p className="text-sm text-slate-400">Securing your dashboard...</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Securing your dashboard...
+          </p>
         </div>
       </main>
     );
@@ -85,7 +87,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="min-h-dvh flex-1 bg-slate-950 text-slate-100">
+    <div className="min-h-dvh flex-1 bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 lg:block">
         <Sidebar
           role={validRole}

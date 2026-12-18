@@ -113,6 +113,14 @@ Keep environment/database configuration in `app/config/`, middleware in
 | POST | `/api/auth/sign-up` | Public | Create an account with email, password, role (`PATIENT` or `OPERATOR`), and name. |
 | POST | `/api/auth/sign-in` | Public | Authenticate with Better Auth. |
 | GET | `/api/auth/me` | Authenticated | Return the active session and user details. |
+| GET | `/api/auth/token` | Authenticated | Issue a short-lived JWT for Express API requests. |
+| GET | `/api/auth/jwks` | Public | Publish the signing public keys used to verify JWTs. |
+
+Better Auth signs API tokens with EdDSA and a 15-minute expiry. The Express
+`requireAuth` middleware verifies the bearer token with JOSE against the JWKS
+endpoint, including issuer and audience checks; `requireRole` applies role
+authorization. Keep the auth app's `BETTER_AUTH_URL` and the API's
+`BETTER_AUTH_URL` (or fallback `CLIENT_URL`) set to the same origin.
 
 ## Doctors — `/api/doctors`
 

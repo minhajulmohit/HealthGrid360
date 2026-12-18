@@ -97,18 +97,18 @@ export function DashboardHeader({
   }
 
   return (
-    <header className="sticky top-0 z-20 border-b border-slate-800/80 bg-slate-950/85 px-4 py-3 backdrop-blur-xl sm:px-6 md:px-8">
+    <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 px-4 py-3 backdrop-blur-xl dark:border-slate-800/80 dark:bg-slate-950/85 sm:px-6 md:px-8">
       <div className="flex min-h-11 items-center gap-3">
         <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
           <SheetTrigger
             aria-label="Open dashboard navigation"
-            className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-slate-800 bg-slate-900 text-slate-300 transition hover:border-teal-500/40 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 lg:hidden"
+            className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:border-teal-300 hover:text-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-teal-500/40 dark:hover:text-white dark:focus-visible:ring-teal-400 lg:hidden"
           >
             <Menu className="size-5" aria-hidden="true" />
           </SheetTrigger>
           <SheetContent
             side="left"
-            className="w-[min(19rem,85vw)] border-slate-800 bg-slate-950 p-0 text-slate-100"
+            className="w-[min(19rem,85vw)] border-slate-200 bg-white p-0 text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100"
           >
             <SheetHeader className="sr-only">
               <SheetTitle>Dashboard navigation</SheetTitle>
@@ -127,10 +127,10 @@ export function DashboardHeader({
         </Sheet>
 
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[11px] font-semibold uppercase tracking-[0.16em] text-teal-300">
+          <p className="truncate text-[11px] font-semibold uppercase tracking-[0.16em] text-teal-700 dark:text-teal-300">
             {role} workspace
           </p>
-          <h1 className="truncate text-base font-semibold text-slate-100 sm:text-lg">
+          <h1 className="truncate text-base font-semibold text-slate-900 dark:text-slate-100 sm:text-lg">
             {title}
           </h1>
         </div>
@@ -138,18 +138,18 @@ export function DashboardHeader({
         <form
           role="search"
           onSubmit={handleSearch}
-          className="hidden w-full max-w-xs items-center rounded-xl border border-slate-800 bg-slate-900/80 px-3 transition focus-within:border-teal-500/50 focus-within:ring-2 focus-within:ring-teal-500/10 md:flex"
+          className="hidden w-full max-w-xs items-center rounded-xl border border-slate-200 bg-white px-3 transition focus-within:border-teal-400 focus-within:ring-2 focus-within:ring-teal-500/10 dark:border-slate-800 dark:bg-slate-900/80 dark:focus-within:border-teal-500/50 md:flex"
         >
-          <Search className="size-4 shrink-0 text-slate-500" aria-hidden="true" />
+          <Search className="size-4 shrink-0 text-slate-400 dark:text-slate-500" aria-hidden="true" />
           <input
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search doctors..."
             aria-label="Search doctors"
-            className="h-10 min-w-0 flex-1 bg-transparent px-2 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+            className="h-10 min-w-0 flex-1 bg-transparent px-2 text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100 dark:placeholder:text-slate-500"
           />
-          <kbd className="rounded border border-slate-700 px-1.5 py-0.5 text-[10px] text-slate-500">
+          <kbd className="rounded border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-500 dark:border-slate-700">
             Enter
           </kbd>
         </form>
@@ -161,7 +161,7 @@ export function DashboardHeader({
           aria-label="Search doctors"
           aria-expanded={mobileSearchOpen}
           onClick={() => setMobileSearchOpen((open) => !open)}
-          className="size-10 shrink-0 rounded-xl text-slate-400 hover:bg-slate-800 hover:text-white md:hidden"
+          className="size-10 shrink-0 rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white md:hidden"
         >
           <Search className="size-5" aria-hidden="true" />
         </Button>
@@ -172,51 +172,51 @@ export function DashboardHeader({
           size="icon"
           aria-label="Notifications"
           onClick={() => toast.info("You are all caught up.")}
-          className="relative size-10 shrink-0 rounded-xl text-slate-400 hover:bg-slate-800 hover:text-white"
+          className="relative size-10 shrink-0 rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
         >
           <Bell className="size-5" aria-hidden="true" />
-          <span className="absolute right-2 top-2 size-1.5 rounded-full bg-teal-400 ring-2 ring-slate-950" />
+          <span className="absolute right-2 top-2 size-1.5 rounded-full bg-teal-500 ring-2 ring-white dark:bg-teal-400 dark:ring-slate-950" />
         </Button>
 
         <DropdownMenu>
-          <DropdownMenuTrigger className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/80 p-1.5 pr-2 text-left transition hover:border-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400">
-            <Avatar className="size-8 ring-1 ring-teal-500/30">
-              <AvatarFallback className="bg-teal-950 text-[11px] font-semibold text-teal-200">
+          <DropdownMenuTrigger className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-white p-1.5 pr-2 text-left transition hover:border-teal-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:border-slate-800 dark:bg-slate-900/80 dark:hover:border-slate-700 dark:focus-visible:ring-teal-400">
+            <Avatar className="size-8 ring-1 ring-teal-200 dark:ring-teal-500/30">
+              <AvatarFallback className="bg-teal-50 text-[11px] font-semibold text-teal-800 dark:bg-teal-950 dark:text-teal-200">
                 {getInitials(user.name)}
               </AvatarFallback>
             </Avatar>
-            <span className="hidden max-w-28 truncate text-sm font-medium text-slate-200 xl:block">
+            <span className="hidden max-w-28 truncate text-sm font-medium text-slate-800 dark:text-slate-200 xl:block">
               {user.name}
             </span>
             <ChevronDown className="hidden size-4 text-slate-500 xl:block" aria-hidden="true" />
           </DropdownMenuTrigger>
           <DropdownMenuContent
             align="end"
-            className="w-60 border-slate-800 bg-slate-900 text-slate-100"
+            className="w-60 border-slate-200 bg-white text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
           >
             <DropdownMenuGroup>
               <DropdownMenuLabel className="px-2 py-2">
-                <span className="block truncate text-sm font-medium text-slate-100">
+                <span className="block truncate text-sm font-medium text-slate-900 dark:text-slate-100">
                   {user.name}
                 </span>
-                <span className="mt-0.5 block truncate text-xs text-slate-400">
+                <span className="mt-0.5 block truncate text-xs text-slate-500 dark:text-slate-400">
                   {user.email}
                 </span>
               </DropdownMenuLabel>
             </DropdownMenuGroup>
-            <DropdownMenuSeparator className="bg-slate-800" />
+            <DropdownMenuSeparator className="bg-slate-200 dark:bg-slate-800" />
             <DropdownMenuItem
               render={<Link href="/profile" />}
-              className="cursor-pointer text-slate-300 focus:bg-slate-800 focus:text-white"
+              className="cursor-pointer text-slate-700 focus:bg-slate-100 focus:text-slate-900 dark:text-slate-300 dark:focus:bg-slate-800 dark:focus:text-white"
             >
               <HeartbeatLogo className="size-4 text-teal-300" />
               Account settings
             </DropdownMenuItem>
-            <DropdownMenuSeparator className="bg-slate-800" />
+            <DropdownMenuSeparator className="bg-slate-200 dark:bg-slate-800" />
             <DropdownMenuItem
               onClick={onSignOut}
               disabled={isSigningOut}
-              className="cursor-pointer text-rose-300 focus:bg-rose-500/10 focus:text-rose-200"
+              className="cursor-pointer text-rose-700 focus:bg-rose-50 focus:text-rose-800 dark:text-rose-300 dark:focus:bg-rose-500/10 dark:focus:text-rose-200"
             >
               {isSigningOut ? "Signing out..." : "Sign out"}
             </DropdownMenuItem>
@@ -227,9 +227,9 @@ export function DashboardHeader({
         <form
           role="search"
           onSubmit={handleSearch}
-          className="mt-3 flex items-center rounded-xl border border-slate-800 bg-slate-900/80 px-3 focus-within:border-teal-500/50 focus-within:ring-2 focus-within:ring-teal-500/10 md:hidden"
+          className="mt-3 flex items-center rounded-xl border border-slate-200 bg-white px-3 focus-within:border-teal-400 focus-within:ring-2 focus-within:ring-teal-500/10 dark:border-slate-800 dark:bg-slate-900/80 dark:focus-within:border-teal-500/50 md:hidden"
         >
-          <Search className="size-4 shrink-0 text-slate-500" aria-hidden="true" />
+          <Search className="size-4 shrink-0 text-slate-400 dark:text-slate-500" aria-hidden="true" />
           <input
             type="search"
             autoFocus
@@ -237,7 +237,7 @@ export function DashboardHeader({
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search doctors..."
             aria-label="Search doctors"
-            className="h-10 min-w-0 flex-1 bg-transparent px-2 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+            className="h-10 min-w-0 flex-1 bg-transparent px-2 text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100 dark:placeholder:text-slate-500"
           />
           <Button
             type="submit"

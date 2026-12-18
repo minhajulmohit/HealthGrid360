@@ -1,6 +1,7 @@
 const cors = require("cors");
 const express = require("express");
 const mongoose = require("mongoose");
+const { requireAuth } = require("./middlewares/require-auth");
 
 const app = express();
 
@@ -18,6 +19,15 @@ app.get("/api/health", (request, response) => {
     status: isDatabaseConnected ? "ok" : "unavailable",
     service: "healthgrid360-server",
     database: isDatabaseConnected ? "connected" : "disconnected",
+  });
+});
+
+app.get("/api/auth/me", requireAuth, (request, response) => {
+  response.json({
+    user: {
+      id: request.auth.userId,
+      role: request.auth.role,
+    },
   });
 });
 
