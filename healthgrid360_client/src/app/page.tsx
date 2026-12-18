@@ -3,6 +3,7 @@
 import { Footer } from "@/components/shared/Footer";
 import { HeroSection } from "@/components/features/home/HeroSection";
 import { HowItWorks } from "@/components/features/home/HowItWorks";
+import { TestimonialsAndStats } from "@/components/features/home/TestimonialsAndStats";
 import { useEffect } from "react";
 import { useTheme } from "next-themes";
 
@@ -40,6 +41,7 @@ export default function Home() {
       <main className="flex-1">
         <HeroSection />
         <HowItWorks />
+        <TestimonialsAndStats />
       </main>
       <Footer />
     </>
