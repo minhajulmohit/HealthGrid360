@@ -316,18 +316,21 @@ html[data-theme="dark"] .healthgrid-glass-navbar {
   transform-box: fill-box;
   transform-origin: center;
   animation: healthgrid-heart-beat 2.8s ease-in-out infinite;
+  animation-delay: var(--healthgrid-heartbeat-delay, 0ms);
 }
 
 .healthgrid-heart-pulse {
   stroke-dasharray: 100;
   stroke-dashoffset: 100;
   animation: healthgrid-heart-pulse-line 2.8s ease-in-out infinite;
+  animation-delay: var(--healthgrid-heartbeat-delay, 0ms);
 }
 
 .healthgrid-heart-ripple {
   transform-box: fill-box;
   transform-origin: center;
   animation: healthgrid-heart-ripple 2.8s ease-out infinite;
+  animation-delay: var(--healthgrid-heartbeat-delay, 0ms);
 }
 
 @media (prefers-reduced-motion: reduce) {

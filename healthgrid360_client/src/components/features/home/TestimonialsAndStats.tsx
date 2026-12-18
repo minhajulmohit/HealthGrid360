@@ -280,8 +280,8 @@ export function TestimonialsAndStats() {
                         </p>
                       </div>
                       <Badge
-                        variant="secondary"
-                        className="h-auto max-w-[42%] whitespace-normal rounded-lg px-2 py-1 text-center text-[10px] leading-4 text-teal-800 dark:bg-teal-950/70 dark:text-teal-200"
+                        variant="outline"
+                        className="h-auto max-w-[42%] whitespace-normal rounded-lg border-teal-200 bg-teal-50 px-2 py-1 text-center text-[10px] leading-4 text-teal-800 dark:border-teal-800 dark:bg-teal-950/70 dark:text-teal-200"
                       >
                         {testimonial.category}
                       </Badge>

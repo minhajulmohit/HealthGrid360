@@ -11,5 +11,9 @@
     "dev:server": "npm run dev --workspace=healthgrid360_server",
     "build": "npm run build --workspace=healthgrid360_client",
     "start:server": "npm run start --workspace=healthgrid360_server"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "prettier": "^3.10.3"
   }
 }

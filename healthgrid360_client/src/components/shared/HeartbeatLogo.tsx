@@ -1,10 +1,27 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+
+const HEARTBEAT_CYCLE_MS = 2800;
+
 type HeartbeatLogoProps = {
   className: string;
 };
 
 export function HeartbeatLogo({ className }: HeartbeatLogoProps) {
+  const logoRef = useRef<SVGSVGElement>(null);
+
+  useEffect(() => {
+    const phase = performance.now() % HEARTBEAT_CYCLE_MS;
+    logoRef.current?.style.setProperty(
+      "--healthgrid-heartbeat-delay",
+      `${-phase}ms`,
+    );
+  }, []);
+
   return (
     <svg
+      ref={logoRef}
       viewBox="0 0 64 64"
       fill="none"
       className={`${className} overflow-visible`}

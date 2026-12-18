@@ -38,7 +38,6 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   type MouseEvent,
-  useCallback,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -129,7 +128,6 @@ export function Navbar() {
   );
   const [mobileOpen, setMobileOpen] = useState(false);
   const [user, setUser] = useState<MockUser | null>(null);
-  const [logoAnimationKey, setLogoAnimationKey] = useState(0);
   const isDark = resolvedTheme === "dark";
   const dashboardHref = user
     ? `/dashboard/${user.role.toLowerCase()}`
@@ -139,10 +137,6 @@ export function Navbar() {
     : user?.role === "OPERATOR"
       ? { label: "Queue", href: "/dashboard/operator/queue" }
       : null;
-
-  const restartLogoAnimation = useCallback(() => {
-    setLogoAnimationKey((key) => key + 1);
-  }, []);
 
   function toggleTheme(button: HTMLButtonElement) {
     const nextTheme = isDark ? "light" : "dark";
@@ -303,16 +297,13 @@ export function Navbar() {
             className="flex shrink-0 items-center gap-2 rounded-md text-lg font-bold tracking-tight text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label="HealthGrid360 home"
           >
-            <HeartbeatLogo
-              key={logoAnimationKey}
-              className="size-8 text-secondary"
-            />
+            <HeartbeatLogo className="size-8 text-secondary" />
             <span>
               <span className="text-primary">Health</span>
               <span className="text-secondary">Grid360</span>
             </span>
           </Link>
-          <HeartbeatSound onEnable={restartLogoAnimation} />
+          <HeartbeatSound />
         </div>
 
         <nav
@@ -340,10 +331,7 @@ export function Navbar() {
             <SheetContent side="right" className="w-[min(22rem,85vw)] gap-0 p-0">
               <SheetHeader className="border-b border-border pr-14">
                 <SheetTitle className="flex items-center gap-2">
-                  <HeartbeatLogo
-                    key={logoAnimationKey}
-                    className="size-7 text-secondary"
-                  />
+                  <HeartbeatLogo className="size-7 text-secondary" />
                   HealthGrid360
                 </SheetTitle>
                 <SheetDescription>
