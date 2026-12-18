@@ -10,6 +10,7 @@ import {
   getTopRatedDoctors,
   searchDoctors,
   approveDoctor,
+  submitDoctorForVerification,
 } from "./doctor.service.js";
 
 export const searchDoctorsController: RequestHandler = catchAsync(
@@ -65,5 +66,18 @@ export const approveDoctorController: RequestHandler = catchAsync(
     const id = request.params.id;
     const doctor = await approveDoctor(typeof id === "string" ? id : "");
     return sendResponse(response, 200, { doctor });
+  },
+);
+
+export const submitDoctorForVerificationController: RequestHandler = catchAsync(
+  async (request, response) => {
+    if (!request.auth) {
+      throw new AppError("Authentication required.", 401);
+    }
+    const doctor = await submitDoctorForVerification(request.auth.userId);
+    return sendResponse(response, 200, {
+      doctor,
+      verificationStatus: doctor.verificationStatus,
+    });
   },
 );

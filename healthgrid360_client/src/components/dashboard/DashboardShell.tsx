@@ -85,6 +85,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const user = {
     name: session.user.name || "HealthGrid user",
     email: session.user.email,
+    image: session.user.image,
   };
 
   return (

@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { requireAuth, requireRole } from "../../middlewares/auth.js";
+import { requireActiveOperator } from "../../middlewares/operatorAccess.js";
 import { validateRequest } from "../../middlewares/validateRequest.js";
 import {
   getDoctorSlots,
@@ -32,6 +33,7 @@ slotRouter.post(
   "/",
   requireAuth,
   requireRole("OPERATOR"),
+  requireActiveOperator,
   validateRequest(createSlotValidation),
   postSlot,
 );
@@ -39,6 +41,7 @@ slotRouter.patch(
   "/:id",
   requireAuth,
   requireRole("OPERATOR"),
+  requireActiveOperator,
   validateRequest(updateSlotValidation),
   patchSlot,
 );
@@ -46,6 +49,7 @@ slotRouter.delete(
   "/:id",
   requireAuth,
   requireRole("OPERATOR"),
+  requireActiveOperator,
   validateRequest(slotIdValidation),
   removeSlot,
 );

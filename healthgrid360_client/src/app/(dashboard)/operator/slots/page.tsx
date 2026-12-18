@@ -534,10 +534,38 @@ export default function SpecialistSlotManagementPage() {
       ) {
         throw new Error("Slot access service returned an invalid response.");
       }
-      if (accessPayload.verificationStatus !== "APPROVED") {
-        toast.info(
-          "Account Under Review! Your BMDC credentials are being verified by Admin. You will receive a notification once approved.",
+      if ("isSuspended" in accessPayload && accessPayload.isSuspended === true) {
+        toast.error(
+          "Your specialist account is suspended. Contact an administrator.",
         );
+        return;
+      }
+      if (accessPayload.verificationStatus !== "APPROVED") {
+        if (accessPayload.verificationStatus === "NOT_SUBMITTED") {
+          toast.info(
+            "Submit your profile for Admin verification before creating slots.",
+            {
+              action: {
+                label: "Open profile",
+                onClick: () => router.push("/dashboard/operator/profile"),
+              },
+            },
+          );
+        } else if (accessPayload.verificationStatus === "REJECTED") {
+          toast.error(
+            "Your verification was not approved. Update your profile and resubmit it for review.",
+            {
+              action: {
+                label: "Open profile",
+                onClick: () => router.push("/dashboard/operator/profile"),
+              },
+            },
+          );
+        } else {
+          toast.info(
+            "Account Under Review! Your BMDC credentials are being verified by Admin. You will receive a notification once approved.",
+          );
+        }
         return;
       }
 

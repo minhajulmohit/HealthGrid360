@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { requireAuth, requireRole } from "../../middlewares/auth.js";
+import { requireActiveOperator } from "../../middlewares/operatorAccess.js";
 import { validateRequest } from "../../middlewares/validateRequest.js";
 import {
   createDoctorController,
@@ -8,6 +9,7 @@ import {
   searchDoctorsController,
   approveDoctorController,
   topRatedDoctorsController,
+  submitDoctorForVerificationController,
 } from "./doctor.controller.js";
 import {
   createDoctorValidation,
@@ -18,6 +20,12 @@ import {
 
 export const doctorRouter = Router();
 
+doctorRouter.post(
+  "/verification-request",
+  requireAuth,
+  requireRole("OPERATOR"),
+  submitDoctorForVerificationController,
+);
 doctorRouter.get(
   "/verification/pending",
   requireAuth,
@@ -40,6 +48,7 @@ doctorRouter.post(
   "/",
   requireAuth,
   requireRole("ADMIN", "OPERATOR"),
+  requireActiveOperator,
   validateRequest(createDoctorValidation),
   createDoctorController,
 );

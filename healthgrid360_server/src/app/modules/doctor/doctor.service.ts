@@ -1,7 +1,10 @@
 import mongoose, { Types } from "mongoose";
 import { AppError } from "../../utils/AppError.js";
 import { UserModel } from "../user/user.model.js";
-import { checkProfileCompleteness } from "../user/profileCompleteness.js";
+import {
+  calculateProfileScore,
+  checkProfileCompleteness,
+} from "../user/profileCompleteness.js";
 import { createVerificationNotification } from "../notification/notification.service.js";
 import type { CreateDoctorInput, Doctor, DoctorSearchQuery } from "./doctor.interface.js";
 import { Slot } from "../slot/slot.model.js";
@@ -22,8 +25,21 @@ function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+function getApprovedDoctorFilter() {
+  return {
+    isSuspended: { $ne: true },
+    verificationStatus: "APPROVED",
+  };
+}
+
+function isApprovedDoctor(doctor: {
+  verificationStatus?: string;
+}) {
+  return doctor.verificationStatus === "APPROVED";
+}
+
 export async function searchDoctors(query: DoctorSearchQuery) {
-  const filter: Record<string, unknown> = { isVerified: true };
+  const filter: Record<string, unknown> = getApprovedDoctorFilter();
 
   if (query.department) {
     if (Types.ObjectId.isValid(query.department)) {
@@ -61,6 +77,7 @@ export async function searchDoctors(query: DoctorSearchQuery) {
 
   const [doctors, total] = await Promise.all([
     DoctorModel.find(filter)
+      .select("-phoneNumber")
       .populate("departmentId", "name slug")
       .sort({ rating: -1, reviewCount: -1, name: 1 })
       .skip(query.skip)
@@ -75,7 +92,11 @@ export async function searchDoctors(query: DoctorSearchQuery) {
 }
 
 export async function getTopRatedDoctors(limit = 8) {
-  return DoctorModel.find({ isVerified: true, rating: { $gt: 0 } })
+  return DoctorModel.find({
+    ...getApprovedDoctorFilter(),
+    rating: { $gt: 0 },
+  })
+    .select("-phoneNumber")
     .populate("departmentId", "name slug")
     .sort({ rating: -1, reviewCount: -1, name: 1 })
     .limit(limit)
@@ -84,9 +105,10 @@ export async function getTopRatedDoctors(limit = 8) {
 
 export async function getDoctorProfile(id: string) {
   const doctor = await DoctorModel.findById(id)
+    .select("-phoneNumber")
     .populate("departmentId", "name slug")
     .lean();
-  if (!doctor || !doctor.isVerified) {
+  if (!doctor || !isApprovedDoctor(doctor) || doctor.isSuspended) {
     throw new AppError("Doctor not found.", 404);
   }
 
@@ -137,15 +159,25 @@ export async function syncOperatorDoctorProfile(
     _id: mongoose.Types.ObjectId;
     name: string;
     image?: string | null;
+    phoneNumber?: string;
     clinicAffiliation?: string;
     bio?: string;
     medicalRegistrationNumber?: string;
+    bmdcCertificateUrl?: string | null;
     specialty?: string;
     degrees?: string;
     yearsExperience?: number | null;
     defaultConsultationFee?: number | null;
+    languagesSpoken?: string;
+    professionalLinks?: {
+      linkedin?: string;
+      researchGate?: string;
+      website?: string;
+    };
+    videoIntroUrl?: string;
   },
   verificationDetailsChanged: boolean,
+  submitForVerification = false,
 ) {
   const userId = user._id.toString();
   const existing = await DoctorModel.findOne({ userId });
@@ -162,6 +194,7 @@ export async function syncOperatorDoctorProfile(
     }
     return existing;
   }
+  if (!existing && !submitForVerification) return null;
 
   await listDepartments();
   const normalizedSpecialty = user.specialty?.trim().toLowerCase() || "";
@@ -187,44 +220,65 @@ export async function syncOperatorDoctorProfile(
     );
   }
 
-  const verificationStatus = verificationDetailsChanged
+  const verificationStatus =
+    submitForVerification ||
+    (verificationDetailsChanged &&
+      existing?.verificationStatus === "APPROVED")
     ? "PENDING"
-    : existing?.isVerified
-      ? "APPROVED"
-      : existing?.verificationStatus || "PENDING";
+    : existing?.verificationStatus || "PENDING";
+  const isVerified =
+    verificationStatus === "APPROVED" && (existing?.isVerified ?? true);
   const update = {
     name: user.name,
+    phoneNumber: user.phoneNumber || undefined,
     departmentId: department._id,
     qualifications: (user.degrees || "")
       .split(/[,\n;]/)
       .map((qualification) => qualification.trim())
       .filter(Boolean),
-    experienceYears: user.yearsExperience ?? 0,
+    experienceYears: user.yearsExperience ?? undefined,
     consultationFee: user.defaultConsultationFee ?? 0,
-    location: user.clinicAffiliation?.trim() || "Location not provided",
+    location: user.clinicAffiliation?.trim() || undefined,
     clinicAffiliation: user.clinicAffiliation || "",
     bio: user.bio || "",
     bmdcNumber: user.medicalRegistrationNumber,
+    bmdcCertificateUrl: user.bmdcCertificateUrl || undefined,
     avatarUrl: user.image ?? undefined,
+    languagesSpoken: user.languagesSpoken
+      ?.split(",")
+      .map((language) => language.trim())
+      .filter(Boolean),
+    professionalLinks: user.professionalLinks,
+    videoIntroUrl: user.videoIntroUrl || undefined,
     verificationStatus,
-    isVerified: verificationStatus === "APPROVED",
+    isVerified,
+    rejectionReason: submitForVerification
+      ? undefined
+      : existing?.rejectionReason,
   } satisfies Partial<Doctor>;
 
-  if (existing) {
-    Object.assign(existing, update);
-    return existing.save();
-  }
+  try {
+    if (existing) {
+      Object.assign(existing, update);
+      return await existing.save();
+    }
 
-  return DoctorModel.create({
-    userId,
-    ...update,
-    rating: 0,
-    reviewCount: 0,
-  });
+    return await DoctorModel.create({
+      userId,
+      ...update,
+      rating: 0,
+      reviewCount: 0,
+    });
+  } catch (error) {
+    if (isDuplicateKeyError(error)) {
+      throw new AppError("A doctor profile or BMDC number already exists.", 409);
+    }
+    throw error;
+  }
 }
 
 export async function approveDoctor(id: string) {
-  const doctor = await DoctorModel.findById(id);
+  let doctor = await DoctorModel.findById(id);
   if (!doctor) throw new AppError("Doctor not found.", 404);
 
   const user = await UserModel.findById(doctor.userId).lean();
@@ -236,7 +290,13 @@ export async function approveDoctor(id: string) {
     );
   }
 
-  if (!doctor.isVerified || doctor.verificationStatus !== "APPROVED") {
+  if (user) {
+    await syncOperatorDoctorProfile(user, false);
+    doctor = await DoctorModel.findById(id);
+    if (!doctor) throw new AppError("Doctor not found.", 404);
+  }
+
+  if (doctor.verificationStatus !== "APPROVED") {
     doctor.isVerified = true;
     doctor.verificationStatus = "APPROVED";
     await doctor.save();
@@ -253,8 +313,90 @@ export async function approveDoctor(id: string) {
     .lean();
 }
 
+export async function submitDoctorForVerification(userId: string) {
+  const user = await UserModel.findOne({
+    _id: userId,
+    role: "OPERATOR",
+    banned: { $ne: true },
+  }).lean();
+  if (!user) throw new AppError("Operator profile not found.", 404);
+
+  const completeness = calculateProfileScore(user);
+  if (!completeness.isVerificationEligible) {
+    throw new AppError(
+      `Complete these required fields before requesting verification: ${completeness.missingRequired.join(", ")}.`,
+      400,
+    );
+  }
+
+  const existing = await DoctorModel.findOne({ userId });
+  if (existing?.isSuspended) {
+    throw new AppError(
+      "A suspended specialist cannot submit a verification request.",
+      403,
+    );
+  }
+  if (
+    existing &&
+    existing.verificationStatus === "APPROVED"
+  ) {
+    return (await syncOperatorDoctorProfile(user, false)) || existing;
+  }
+
+  const doctor = await syncOperatorDoctorProfile(user, false, true);
+  if (!doctor) {
+    throw new AppError("Could not create the specialist verification profile.", 500);
+  }
+  return doctor;
+}
+
+export async function rejectDoctor(id: string, rejectionReason: string) {
+  const doctor = await DoctorModel.findById(id);
+  if (!doctor) throw new AppError("Doctor not found.", 404);
+  doctor.isVerified = false;
+  doctor.verificationStatus = "REJECTED";
+  doctor.rejectionReason = rejectionReason;
+  await doctor.save();
+  return DoctorModel.findById(id)
+    .populate("departmentId", "name slug")
+    .lean();
+}
+
+export async function setDoctorSuspension(id: string, isSuspended: boolean) {
+  const doctor = await DoctorModel.findByIdAndUpdate(
+    id,
+    { $set: { isSuspended } },
+    { new: true, runValidators: true },
+  )
+    .populate("departmentId", "name slug")
+    .lean();
+  if (!doctor) throw new AppError("Doctor not found.", 404);
+  return doctor;
+}
+
+export async function setDoctorVerifiedBadge(id: string, isVerified: boolean) {
+  const doctor = await DoctorModel.findById(id);
+  if (!doctor) throw new AppError("Doctor not found.", 404);
+  if (isVerified && doctor.verificationStatus !== "APPROVED") {
+    throw new AppError(
+      "Only an approved specialist can receive a public verified badge.",
+      409,
+    );
+  }
+  doctor.isVerified = isVerified;
+  await doctor.save();
+  return DoctorModel.findById(id)
+    .populate("departmentId", "name slug")
+    .lean();
+}
+
 export async function listDoctorsPendingVerification(skip: number, limit: number) {
-  const filter = { isVerified: { $ne: true } };
+  const filter = {
+    $or: [
+      { verificationStatus: "PENDING" },
+      { verificationStatus: { $exists: false } },
+    ],
+  };
   const [doctors, total] = await Promise.all([
     DoctorModel.find(filter)
       .populate("departmentId", "name slug")

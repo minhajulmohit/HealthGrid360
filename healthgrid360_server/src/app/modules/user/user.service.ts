@@ -4,11 +4,25 @@ import type {
   UpdateUserProfileInput,
   UserListQuery,
   UserListResponse,
+  VerificationStatus,
   UserProfile,
   UserSummary,
 } from "./user.interface.js";
 import { UserModel } from "./user.model.js";
 import { syncOperatorDoctorProfile } from "../doctor/doctor.service.js";
+import { DoctorModel } from "../doctor/doctor.model.js";
+
+async function getVerificationStatus(
+  userId: string,
+  role: UserProfile["role"],
+): Promise<VerificationStatus> {
+  if (role !== "OPERATOR") return "NOT_SUBMITTED";
+  const doctor = await DoctorModel.findOne({ userId })
+    .select("verificationStatus")
+    .lean();
+  if (!doctor) return "NOT_SUBMITTED";
+  return doctor.verificationStatus || "PENDING";
+}
 
 function toUserProfile(user: {
   _id: mongoose.Types.ObjectId;
@@ -21,12 +35,16 @@ function toUserProfile(user: {
   phoneNumber?: string;
   bio?: string;
   medicalRegistrationNumber?: string;
+  bmdcCertificateUrl?: string | null;
   specialty?: string;
   degrees?: string;
   yearsExperience?: number | null;
   defaultConsultationFee?: number | null;
+  languagesSpoken?: string;
+  professionalLinks?: UserProfile["professionalLinks"];
+  videoIntroUrl?: string;
   accessibilityPreferences?: UserProfile["accessibilityPreferences"];
-}): UserProfile {
+}, verificationStatus: VerificationStatus): UserProfile {
   return {
     id: user._id.toString(),
     name: user.name,
@@ -38,10 +56,19 @@ function toUserProfile(user: {
     phoneNumber: user.phoneNumber ?? "",
     bio: user.bio ?? "",
     medicalRegistrationNumber: user.medicalRegistrationNumber ?? "",
+    bmdcCertificateUrl: user.bmdcCertificateUrl ?? "",
     specialty: user.specialty ?? "",
     degrees: user.degrees ?? "",
     yearsExperience: user.yearsExperience ?? null,
     defaultConsultationFee: user.defaultConsultationFee ?? null,
+    languagesSpoken: user.languagesSpoken ?? "",
+    professionalLinks: {
+      linkedin: user.professionalLinks?.linkedin ?? "",
+      researchGate: user.professionalLinks?.researchGate ?? "",
+      website: user.professionalLinks?.website ?? "",
+    },
+    videoIntroUrl: user.videoIntroUrl ?? "",
+    verificationStatus,
     accessibilityPreferences: {
       isSoundEnabled: user.accessibilityPreferences?.isSoundEnabled ?? false,
       isSpeechEnabled: user.accessibilityPreferences?.isSpeechEnabled ?? false,
@@ -76,7 +103,7 @@ export async function getUserProfile(userId: string) {
   if (!user || user.banned) {
     throw new AppError("User not found.", 404);
   }
-  return toUserProfile(user);
+  return toUserProfile(user, await getVerificationStatus(userId, user.role));
 }
 
 export async function updateUserProfile(
@@ -89,10 +116,14 @@ export async function updateUserProfile(
     "phoneNumber",
     "bio",
     "medicalRegistrationNumber",
+    "bmdcCertificateUrl",
     "specialty",
     "degrees",
     "yearsExperience",
     "defaultConsultationFee",
+    "languagesSpoken",
+    "professionalLinks",
+    "videoIntroUrl",
     "accessibilityPreferences",
   ];
   if (
@@ -125,12 +156,13 @@ export async function updateUserProfile(
 
   if (role === "OPERATOR") {
     const verificationFields = [
+      "name",
+      "image",
+      "phoneNumber",
       "medicalRegistrationNumber",
       "specialty",
       "degrees",
-      "yearsExperience",
       "defaultConsultationFee",
-      "image",
     ] as const;
     const verificationDetailsChanged = verificationFields.some((field) => {
       if (input[field] === undefined) return false;
@@ -141,7 +173,7 @@ export async function updateUserProfile(
     await syncOperatorDoctorProfile(user, verificationDetailsChanged);
   }
 
-  return toUserProfile(user);
+  return toUserProfile(user, await getVerificationStatus(userId, role));
 }
 
 export async function listUsers(query: UserListQuery): Promise<UserListResponse> {

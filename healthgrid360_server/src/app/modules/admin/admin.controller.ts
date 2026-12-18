@@ -1,7 +1,17 @@
 import type { RequestHandler } from "express";
 import { AppError } from "../../utils/AppError.js";
 import { sendResponse } from "../../utils/sendResponse.js";
-import { getAnalytics, getTransactions } from "./admin.service.js";
+import {
+  approveDoctor,
+  rejectDoctor,
+  setDoctorSuspension,
+  setDoctorVerifiedBadge,
+} from "../doctor/doctor.service.js";
+import {
+  getAnalytics,
+  getTransactions,
+  listAdminDoctors,
+} from "./admin.service.js";
 
 export const getAdminAnalytics: RequestHandler = async (request, response) => {
   const range = request.validated?.query as
@@ -36,4 +46,66 @@ export const getAdminTransactions: RequestHandler = async (
       status: query.status,
     }),
   );
+};
+
+export const getAdminDoctors: RequestHandler = async (request, response) => {
+  const query = request.validated?.query as
+    | {
+        search?: string;
+        department?: string;
+        status: "ALL" | "PENDING" | "APPROVED" | "REJECTED" | "SUSPENDED";
+        page: number;
+        limit: number;
+      }
+    | undefined;
+  if (!query) throw new AppError("Validated doctor query is unavailable.", 500);
+  return sendResponse(response, 200, await listAdminDoctors(query));
+};
+
+export const patchAdminDoctorVerification: RequestHandler = async (
+  request,
+  response,
+) => {
+  const params = request.validated?.params as { id?: string } | undefined;
+  const body = request.validated?.body as
+    | { status: "APPROVED" | "REJECTED"; rejectionReason?: string }
+    | undefined;
+  if (!params?.id || !body) {
+    throw new AppError("Validated doctor review details are unavailable.", 500);
+  }
+  const doctor =
+    body.status === "APPROVED"
+      ? await approveDoctor(params.id)
+      : await rejectDoctor(params.id, body.rejectionReason || "");
+  return sendResponse(response, 200, { doctor });
+};
+
+export const patchAdminDoctorSuspension: RequestHandler = async (
+  request,
+  response,
+) => {
+  const params = request.validated?.params as { id?: string } | undefined;
+  const body = request.validated?.body as
+    | { isSuspended: boolean }
+    | undefined;
+  if (!params?.id || !body) {
+    throw new AppError("Validated suspension details are unavailable.", 500);
+  }
+  const doctor = await setDoctorSuspension(params.id, body.isSuspended);
+  return sendResponse(response, 200, { doctor });
+};
+
+export const patchAdminDoctorBadge: RequestHandler = async (
+  request,
+  response,
+) => {
+  const params = request.validated?.params as { id?: string } | undefined;
+  const body = request.validated?.body as
+    | { isVerified: boolean }
+    | undefined;
+  if (!params?.id || !body) {
+    throw new AppError("Validated badge details are unavailable.", 500);
+  }
+  const doctor = await setDoctorVerifiedBadge(params.id, body.isVerified);
+  return sendResponse(response, 200, { doctor });
 };

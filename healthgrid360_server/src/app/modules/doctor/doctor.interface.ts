@@ -3,19 +3,30 @@ import type { HydratedDocument, Types } from "mongoose";
 export interface Doctor {
   userId: string;
   name: string;
+  phoneNumber?: string;
   departmentId: Types.ObjectId;
   qualifications: string[];
-  experienceYears: number;
+  experienceYears?: number;
   consultationFee: number;
-  location: string;
+  location?: string;
   bio?: string;
   bmdcNumber?: string;
+  bmdcCertificateUrl?: string;
   avatarUrl?: string;
   clinicAffiliation?: string;
+  languagesSpoken?: string[];
+  professionalLinks?: {
+    linkedin?: string;
+    researchGate?: string;
+    website?: string;
+  };
+  videoIntroUrl?: string;
   rating: number;
   reviewCount: number;
   isVerified: boolean;
+  isSuspended: boolean;
   verificationStatus: "PENDING" | "APPROVED" | "REJECTED";
+  rejectionReason?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -27,13 +38,22 @@ export interface CreateDoctorInput {
   name: string;
   departmentId: string;
   qualifications: string[];
-  experienceYears: number;
+  phoneNumber?: string;
+  experienceYears?: number;
   consultationFee: number;
-  location: string;
+  location?: string;
   bio?: string;
   bmdcNumber?: string;
+  bmdcCertificateUrl?: string;
   avatarUrl?: string;
   clinicAffiliation?: string;
+  languagesSpoken?: string[];
+  professionalLinks?: {
+    linkedin?: string;
+    researchGate?: string;
+    website?: string;
+  };
+  videoIntroUrl?: string;
 }
 
 export interface DoctorSearchQuery {

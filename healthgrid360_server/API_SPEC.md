@@ -133,8 +133,8 @@ auth handler. Express implements `/api/auth/me` for the verified API token.
 
 | Method | Path | Access | Behavior |
 | --- | --- | --- | --- |
-| GET | `/api/users/me` | Authenticated | Return the active user's persisted profile. |
-| PATCH | `/api/users/me` | Authenticated | Update name and image; operators may also save contact details, bio, BMDC registration, specialty, qualifications, experience, consultation fee, and accessibility preferences. |
+| GET | `/api/users/me` | Authenticated | Return the active user's persisted profile and operator verification status. |
+| PATCH | `/api/users/me` | Authenticated | Update name and image; operators may save required verification fields, optional biography/practice details, social links, intro video, and accessibility preferences. Incomplete profile fields may be saved as drafts. |
 | GET | `/api/users` | Admin | Return paginated user records without credential data. |
 | POST | `/api/upload` | Operator | Validate a JPEG, PNG, or WebP image up to 5 MB and forward it to ImgBB; requires server-side `IMGBB_API_KEY`. |
 
@@ -149,17 +149,24 @@ These user routes use the Better Auth `user` collection in the shared
 | GET | `/api/doctors/top-rated` | Public | Return top-rated verified doctors for the home page. |
 | GET | `/api/doctors/:id` | Public | Return a doctor profile and available slots. |
 | POST | `/api/doctors` | Admin or Operator | Create a doctor profile. |
+| POST | `/api/doctors/verification-request` | Operator | Submit an eligible specialist profile for Admin review; requires all seven core profile fields. |
 | GET | `/api/doctors/verification/pending` | Admin | List paginated doctor profiles awaiting verification. |
 | PATCH | `/api/doctors/:id/verify` | Admin | Approve a complete doctor's BMDC credentials and create an idempotent verification notification. |
 
 Doctor records carry `PENDING`, `APPROVED`, or `REJECTED` verification status.
-Public doctor discovery and profile reads include verified doctors only.
+Suspended doctors are excluded from public discovery; their operator APIs are
+blocked until reactivated. Public doctor discovery and profile reads include
+verified, non-suspended doctors only.
+Verification requests require a full name, phone number, uploaded avatar, BMDC
+registration number, active specialty, degrees, and default consultation fee.
+Biography, experience, clinic address, spoken languages, professional links,
+and a YouTube/Vimeo introduction are optional profile-score boosters.
 
 ## Departments — `/api/departments`
 
 | Method | Path | Access | Behavior |
 | --- | --- | --- | --- |
-| GET | `/api/departments` | Public | Return at least eight medical specialties with doctor counts. |
+| GET | `/api/departments` | Public | Return all active departments, including the seeded specialty catalog, with doctor counts. |
 | POST | `/api/departments` | Admin | Add a medical specialty. |
 
 ## Appointment Slots — `/api/slots`
@@ -230,6 +237,10 @@ until credentials and callback URLs for the selected provider are configured.
 | --- | --- | --- | --- |
 | GET | `/api/admin/analytics` | Admin | Use a MongoDB aggregation pipeline (`$match`, `$group`, `$project`) for revenue and doctor-performance analytics. |
 | GET | `/api/admin/transactions` | Admin | Return an audit log of all payments. |
+| GET | `/api/admin/doctors` | Admin | Search and paginate doctor profiles by name, contact, BMDC number, department, and review status; includes directory metrics. |
+| PATCH | `/api/admin/doctors/:id/verify` | Admin | Approve a doctor (and notify them) or reject the application with an audit reason. |
+| PATCH | `/api/admin/doctors/:id/verified-badge` | Admin | Enable or disable an approved doctor's public verified badge. |
+| PATCH | `/api/admin/doctors/:id/suspension` | Admin | Suspend or reactivate doctor access. |
 
 ## Operator Analytics — `/api/operator-analytics`
 

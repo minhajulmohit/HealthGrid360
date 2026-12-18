@@ -1,11 +1,18 @@
 import mongoose from "mongoose";
 import type { AuthContext } from "../../interfaces/auth.js";
 import { AppError } from "../../utils/AppError.js";
+import { DoctorModel } from "../doctor/doctor.model.js";
 import type { CreateSlotInput } from "./slot.interface.js";
 import { Slot } from "./slot.model.js";
 import { assertOperatorCanCreateSlots } from "./slotAccess.service.js";
 
 export async function listDoctorSlots(doctorId: string) {
+  const activeDoctor = await DoctorModel.exists({
+    userId: doctorId,
+    isSuspended: { $ne: true },
+    verificationStatus: "APPROVED",
+  });
+  if (!activeDoctor) return [];
   return Slot.find({ doctorId }).sort({ date: 1, startTime: 1 }).lean();
 }
 

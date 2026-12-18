@@ -7,11 +7,26 @@ const defaultDepartments = [
   { name: "Cardiology", slug: "cardiology" },
   { name: "Dermatology", slug: "dermatology" },
   { name: "Endocrinology", slug: "endocrinology" },
+  { name: "Emergency Medicine", slug: "emergency-medicine" },
+  { name: "Family Medicine", slug: "family-medicine" },
   { name: "Gastroenterology", slug: "gastroenterology" },
+  { name: "General Medicine", slug: "general-medicine" },
+  { name: "Hematology", slug: "hematology" },
+  { name: "Infectious Disease", slug: "infectious-disease" },
+  { name: "Nephrology", slug: "nephrology" },
   { name: "Neurology", slug: "neurology" },
+  { name: "Neurosurgery", slug: "neurosurgery" },
   { name: "Obstetrics & Gynecology", slug: "obstetrics-gynecology" },
+  { name: "Oncology", slug: "oncology" },
   { name: "Ophthalmology", slug: "ophthalmology" },
+  { name: "Orthopedics", slug: "orthopedics" },
+  { name: "Otolaryngology (ENT)", slug: "otolaryngology-ent" },
   { name: "Pediatrics", slug: "pediatrics" },
+  { name: "Psychiatry", slug: "psychiatry" },
+  { name: "Pulmonology", slug: "pulmonology" },
+  { name: "Radiology", slug: "radiology" },
+  { name: "Rheumatology", slug: "rheumatology" },
+  { name: "Urology", slug: "urology" },
 ];
 
 function isDuplicateKeyError(error: unknown): boolean {
@@ -24,8 +39,6 @@ function isDuplicateKeyError(error: unknown): boolean {
 }
 
 async function ensureDefaultDepartments(): Promise<void> {
-  if ((await DepartmentModel.countDocuments({ isActive: true })) >= 8) return;
-
   try {
     await DepartmentModel.bulkWrite(
       defaultDepartments.map((department) => ({
@@ -41,7 +54,10 @@ async function ensureDefaultDepartments(): Promise<void> {
     );
   } catch (error) {
     if (!isDuplicateKeyError(error)) throw error;
-    if ((await DepartmentModel.countDocuments({ isActive: true })) < 8) {
+    const existingDefaults = await DepartmentModel.countDocuments({
+      slug: { $in: defaultDepartments.map(({ slug }) => slug) },
+    });
+    if (existingDefaults < defaultDepartments.length) {
       throw error;
     }
   }
@@ -52,7 +68,12 @@ export async function listDepartments() {
   const [departments, counts] = await Promise.all([
     DepartmentModel.find({ isActive: true }).sort({ name: 1 }).lean(),
     DoctorModel.aggregate<{ _id: string; doctorCount: number }>([
-      { $match: { isVerified: true } },
+      {
+        $match: {
+          isSuspended: { $ne: true },
+          verificationStatus: "APPROVED",
+        },
+      },
       { $group: { _id: "$departmentId", doctorCount: { $sum: 1 } } },
     ]),
   ]);

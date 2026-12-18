@@ -18,7 +18,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+} from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -38,6 +42,7 @@ import {
 type DashboardUser = {
   name: string;
   email: string;
+  image?: string | null;
 };
 
 type DashboardHeaderProps = {
@@ -171,6 +176,7 @@ export function DashboardHeader({
         <DropdownMenu>
           <DropdownMenuTrigger className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-white p-1.5 pr-2 text-left transition hover:border-teal-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:border-slate-800 dark:bg-slate-900/80 dark:hover:border-slate-700 dark:focus-visible:ring-teal-400">
             <Avatar className="size-8 ring-1 ring-teal-200 dark:ring-teal-500/30">
+              {user.image && <AvatarImage src={user.image} alt="" />}
               <AvatarFallback className="bg-teal-50 text-[11px] font-semibold text-teal-800 dark:bg-teal-950 dark:text-teal-200">
                 {getInitials(user.name)}
               </AvatarFallback>

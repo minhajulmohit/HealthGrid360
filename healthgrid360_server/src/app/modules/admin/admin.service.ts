@@ -1,3 +1,5 @@
+import mongoose from "mongoose";
+import { DepartmentModel } from "../department/department.model.js";
 import { UserModel } from "../user/user.model.js";
 import { AppointmentModel } from "../appointment/appointment.model.js";
 import { DoctorModel } from "../doctor/doctor.model.js";
@@ -7,6 +9,136 @@ import type {
   AdminListQuery,
   AdminTransactionList,
 } from "./admin.interface.js";
+
+type DoctorDirectoryQuery = {
+  search?: string;
+  department?: string;
+  status: "ALL" | "PENDING" | "APPROVED" | "REJECTED" | "SUSPENDED";
+  page: number;
+  limit: number;
+};
+
+function escapeRegex(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+export async function listAdminDoctors(query: DoctorDirectoryQuery) {
+  const filter: Record<string, unknown> = {};
+  const clauses: Record<string, unknown>[] = [];
+  if (query.status === "PENDING") {
+    clauses.push(
+      {
+        $or: [
+          { verificationStatus: "PENDING" },
+          { verificationStatus: { $exists: false } },
+        ],
+      },
+      { isSuspended: { $ne: true } },
+    );
+  } else if (query.status === "APPROVED") {
+    clauses.push(
+      { verificationStatus: "APPROVED" },
+      { isSuspended: { $ne: true } },
+    );
+  } else if (query.status === "REJECTED") {
+    clauses.push(
+      { verificationStatus: "REJECTED" },
+      { isSuspended: { $ne: true } },
+    );
+  } else if (query.status === "SUSPENDED") {
+    clauses.push({ isSuspended: true });
+  }
+
+  if (query.department) {
+    const department = await DepartmentModel.findOne({
+      isActive: true,
+      $or: [
+        { slug: query.department },
+        ...(mongoose.Types.ObjectId.isValid(query.department)
+          ? [{ _id: new mongoose.Types.ObjectId(query.department) }]
+          : []),
+      ],
+    })
+      .select("_id")
+      .lean();
+    filter.departmentId = department?._id ?? null;
+  }
+
+  if (query.search) {
+    const expression = new RegExp(escapeRegex(query.search), "i");
+    const matchingUsers = await UserModel.find({
+      $or: [{ email: expression }, { phoneNumber: expression }],
+    })
+      .select("_id")
+      .lean();
+    clauses.push({
+      $or: [
+        { name: expression },
+        { bmdcNumber: expression },
+        { userId: { $in: matchingUsers.map((user) => user._id.toString()) } },
+      ],
+    });
+  }
+  if (clauses.length > 0) filter.$and = clauses;
+
+  const [doctors, total, pendingVerifications, verifiedActive, suspended, registered] =
+    await Promise.all([
+      DoctorModel.find(filter)
+        .populate("departmentId", "name slug")
+        .sort({ createdAt: -1 })
+        .skip((query.page - 1) * query.limit)
+        .limit(query.limit)
+        .lean(),
+      DoctorModel.countDocuments(filter),
+      DoctorModel.countDocuments({
+        $or: [
+          { verificationStatus: "PENDING" },
+          { verificationStatus: { $exists: false } },
+        ],
+        isSuspended: { $ne: true },
+      }),
+      DoctorModel.countDocuments({
+        isSuspended: { $ne: true },
+        verificationStatus: "APPROVED",
+      }),
+      DoctorModel.countDocuments({ isSuspended: true }),
+      DoctorModel.countDocuments({}),
+    ]);
+
+  const users = await UserModel.find({
+    _id: { $in: doctors.map((doctor) => doctor.userId) },
+  })
+    .select("email phoneNumber image")
+    .lean();
+  const userById = new Map(users.map((user) => [user._id.toString(), user]));
+
+  return {
+    doctors: doctors.map((doctor) => {
+      const user = userById.get(doctor.userId);
+      return {
+        ...doctor,
+        email: user?.email ?? null,
+        phoneNumber: user?.phoneNumber ?? null,
+        avatarUrl: doctor.avatarUrl || user?.image || null,
+        bmdcCertificateUrl: doctor.bmdcCertificateUrl ?? null,
+        isSuspended: doctor.isSuspended === true,
+        verificationStatus: doctor.verificationStatus || "PENDING",
+      };
+    }),
+    stats: {
+      pendingVerifications,
+      verifiedActive,
+      suspended,
+      registered,
+    },
+    pagination: {
+      page: query.page,
+      limit: query.limit,
+      total,
+      pages: Math.ceil(total / query.limit),
+    },
+  };
+}
 
 function getDateFilter(range: AdminDateRange) {
   if (!range.fromDate && !range.toDate) return {};
@@ -25,7 +157,10 @@ export async function getAnalytics(range: AdminDateRange) {
       UserModel.countDocuments({ role: "PATIENT", banned: { $ne: true } }),
       UserModel.countDocuments({ role: "OPERATOR", banned: { $ne: true } }),
       DoctorModel.countDocuments({}),
-      DoctorModel.countDocuments({ isVerified: true }),
+      DoctorModel.countDocuments({
+        isSuspended: { $ne: true },
+        verificationStatus: "APPROVED",
+      }),
       AppointmentModel.aggregate([
         { $match: appointmentFilter },
         { $group: { _id: "$status", count: { $sum: 1 } } },

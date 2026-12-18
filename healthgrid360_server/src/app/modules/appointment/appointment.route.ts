@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { requireAuth, requireRole } from "../../middlewares/auth.js";
+import { requireActiveOperator } from "../../middlewares/operatorAccess.js";
 import { validateRequest } from "../../middlewares/validateRequest.js";
 import {
   getMyAppointments,
@@ -35,12 +36,14 @@ appointmentRouter.get(
   "/operator-queue",
   requireAuth,
   requireRole("OPERATOR"),
+  requireActiveOperator,
   getOperatorQueue,
 );
 appointmentRouter.patch(
   "/:id/status",
   requireAuth,
   requireRole("OPERATOR"),
+  requireActiveOperator,
   validateRequest(updateAppointmentStatusValidation),
   patchAppointmentStatus,
 );
@@ -48,6 +51,7 @@ appointmentRouter.patch(
   "/:id/prescription",
   requireAuth,
   requireRole("OPERATOR"),
+  requireActiveOperator,
   validateRequest(appointmentPrescriptionValidation),
   patchAppointmentPrescription,
 );

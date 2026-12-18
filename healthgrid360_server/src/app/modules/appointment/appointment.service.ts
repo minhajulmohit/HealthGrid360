@@ -10,6 +10,7 @@ import { AppointmentModel } from "./appointment.model.js";
 import { Slot } from "../slot/slot.model.js";
 import { UserModel } from "../user/user.model.js";
 import { AITriage } from "../ai/ai.model.js";
+import { DoctorModel } from "../doctor/doctor.model.js";
 
 function isDuplicateKeyError(error: unknown) {
   return (
@@ -48,6 +49,15 @@ export async function createAppointment(
   }
 
   try {
+    const activeDoctor = await DoctorModel.exists({
+      isSuspended: { $ne: true },
+      userId: slot.doctorId,
+      verificationStatus: "APPROVED",
+    });
+    if (!activeDoctor) {
+      throw new AppError("This specialist is not currently accepting bookings.", 409);
+    }
+
     return await AppointmentModel.create({
       patientId: auth.userId,
       slotId,

@@ -11,18 +11,35 @@ export interface UserProfile {
   phoneNumber: string;
   bio: string;
   medicalRegistrationNumber: string;
+  bmdcCertificateUrl: string;
   specialty: string;
   degrees: string;
   yearsExperience: number | null;
   defaultConsultationFee: number | null;
+  languagesSpoken: string;
+  professionalLinks: ProfessionalLinks;
+  videoIntroUrl: string;
+  verificationStatus: VerificationStatus;
   accessibilityPreferences: AccessibilityPreferences;
 }
+
+export type VerificationStatus =
+  | "NOT_SUBMITTED"
+  | "PENDING"
+  | "APPROVED"
+  | "REJECTED";
 
 export interface AccessibilityPreferences {
   isSoundEnabled: boolean;
   isSpeechEnabled: boolean;
   highContrast: boolean;
   reducedMotion: boolean;
+}
+
+export interface ProfessionalLinks {
+  linkedin: string;
+  researchGate: string;
+  website: string;
 }
 
 export interface UserListQuery {
@@ -57,9 +74,13 @@ export interface UpdateUserProfileInput {
   phoneNumber?: string;
   bio?: string;
   medicalRegistrationNumber?: string;
+  bmdcCertificateUrl?: string | null;
   specialty?: string;
   degrees?: string;
   yearsExperience?: number | null;
   defaultConsultationFee?: number | null;
+  languagesSpoken?: string;
+  professionalLinks?: ProfessionalLinks;
+  videoIntroUrl?: string;
   accessibilityPreferences?: AccessibilityPreferences;
 }

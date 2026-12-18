@@ -11,7 +11,16 @@ import { operatorAnalyticsQueryValidation } from "../src/app/modules/operatorAna
 import { createSlotValidation } from "../src/app/modules/slot/slot.validation.js";
 import { updateUserProfileSchema } from "../src/app/modules/user/user.validation.js";
 import { UserModel } from "../src/app/modules/user/user.model.js";
-import { checkProfileCompleteness } from "../src/app/modules/user/profileCompleteness.js";
+import {
+  calculateProfileScore,
+  checkProfileCompleteness,
+} from "../src/app/modules/user/profileCompleteness.js";
+import {
+  doctorBadgeUpdateSchema,
+  doctorDirectoryQuerySchema,
+  doctorSuspensionUpdateSchema,
+  doctorVerificationUpdateSchema,
+} from "../src/app/modules/admin/admin.validation.js";
 
 let server: ReturnType<typeof app.listen>;
 let baseUrl: string;
@@ -55,6 +64,64 @@ test("operator analytics requires operator authentication", async () => {
   assert.equal(payload.message, "Authentication required.");
 });
 
+test("admin doctor management routes reject missing credentials", async () => {
+  const [directory, verification] = await Promise.all([
+    fetch(`${baseUrl}/api/admin/doctors`),
+    fetch(`${baseUrl}/api/admin/doctors/507f1f77bcf86cd799439011/verify`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ status: "APPROVED" }),
+    }),
+  ]);
+  const [directoryPayload, verificationPayload] = await Promise.all([
+    directory.json(),
+    verification.json(),
+  ]);
+
+  assert.equal(directory.status, 401);
+  assert.equal(directoryPayload.message, "Authentication required.");
+  assert.equal(verification.status, 401);
+  assert.equal(verificationPayload.message, "Authentication required.");
+});
+
+test("admin doctor directory validation defaults pagination and status", () => {
+  const result = doctorDirectoryQuerySchema.safeParse({ query: {} });
+
+  assert.equal(result.success, true);
+  if (result.success) {
+    assert.deepEqual(result.data.query, {
+      status: "ALL",
+      page: 1,
+      limit: 20,
+    });
+  }
+});
+
+test("admin doctor mutations validate rejection reasons and boolean controls", () => {
+  const params = { id: "507f1f77bcf86cd799439011" };
+  const missingReason = doctorVerificationUpdateSchema.safeParse({
+    params,
+    body: { status: "REJECTED" },
+  });
+  const approved = doctorVerificationUpdateSchema.safeParse({
+    params,
+    body: { status: "APPROVED" },
+  });
+  const invalidBadge = doctorBadgeUpdateSchema.safeParse({
+    params,
+    body: { isVerified: "true" },
+  });
+  const validSuspension = doctorSuspensionUpdateSchema.safeParse({
+    params,
+    body: { isSuspended: true },
+  });
+
+  assert.equal(missingReason.success, false);
+  assert.equal(approved.success, true);
+  assert.equal(invalidBadge.success, false);
+  assert.equal(validSuspension.success, true);
+});
+
 test("operator image upload rejects missing credentials", async () => {
   const response = await fetch(`${baseUrl}/api/upload`, { method: "POST" });
   const payload = await response.json();
@@ -77,6 +144,16 @@ test("notification and slot-access routes reject missing credentials", async () 
   assert.equal(notificationPayload.message, "Authentication required.");
   assert.equal(slotAccess.status, 401);
   assert.equal(slotAccessPayload.message, "Authentication required.");
+});
+
+test("doctor verification requests require operator authentication", async () => {
+  const response = await fetch(`${baseUrl}/api/doctors/verification-request`, {
+    method: "POST",
+  });
+  const payload = await response.json();
+
+  assert.equal(response.status, 401);
+  assert.equal(payload.message, "Authentication required.");
 });
 
 test("malformed JSON receives a client error", async () => {
@@ -193,8 +270,31 @@ test("operator profile validation accepts typed accessibility preferences", () =
   assert.equal(result.success, true);
 });
 
+test("operator profile validation accepts incomplete draft fields and optional details", () => {
+  const result = updateUserProfileSchema.safeParse({
+    body: {
+      phoneNumber: "",
+      medicalRegistrationNumber: "",
+      specialty: "",
+      degrees: "",
+      defaultConsultationFee: null,
+      languagesSpoken: "Bengali, English",
+      professionalLinks: {
+        linkedin: "",
+        researchGate: "https://www.researchgate.net/profile/Example",
+        website: "",
+      },
+      videoIntroUrl: "https://youtu.be/example",
+    },
+  });
+
+  assert.equal(result.success, true);
+});
+
 test("profile completeness reports required medical fields and accepts a complete profile", () => {
   const complete = checkProfileCompleteness({
+    name: "Dr Example",
+    phoneNumber: "+8801712345678",
     medicalRegistrationNumber: "A-12345",
     specialty: "Cardiology",
     degrees: "MBBS, FCPS",
@@ -202,6 +302,9 @@ test("profile completeness reports required medical fields and accepts a complet
     image: "https://example.com/avatar.png",
   });
   const incomplete = checkProfileCompleteness({
+    name: "",
+    phoneNumber: "",
+    image: "",
     medicalRegistrationNumber: "",
     specialty: "Cardiology",
     degrees: "",
@@ -213,12 +316,44 @@ test("profile completeness reports required medical fields and accepts a complet
   assert.deepEqual(incomplete, {
     isComplete: false,
     missingFields: [
-      "BMDC Registration Number",
-      "Medical Degrees & Qualifications",
-      "Default Consultation Fee",
+      "Full Name",
+      "Phone Number",
       "Profile Photo / Avatar",
+      "BMDC Registration Number",
+      "Educational Degrees",
+      "Default Consultation Fee (BDT)",
     ],
   });
+});
+
+test("profile score assigns 70 percent to seven required fields and 30 percent to optional fields", () => {
+  const requiredProfile = {
+    name: "Dr Example",
+    phoneNumber: "+8801712345678",
+    image: "https://example.com/avatar.png",
+    medicalRegistrationNumber: "A-12345",
+    specialty: "Cardiology",
+    degrees: "MBBS, FCPS",
+    defaultConsultationFee: 1200,
+  };
+  const requiredOnly = calculateProfileScore(requiredProfile);
+  const complete = calculateProfileScore({
+    ...requiredProfile,
+    bio: "Cardiologist with a patient-first approach.",
+    yearsExperience: 8,
+    clinicAffiliation: "Care Clinic, Dhaka",
+    languagesSpoken: "Bengali, English",
+    professionalLinks: {
+      linkedin: "https://www.linkedin.com/in/example",
+    },
+    videoIntroUrl: "https://youtu.be/example",
+  });
+
+  assert.equal(requiredOnly.totalPercentage, 70);
+  assert.equal(requiredOnly.isVerificationEligible, true);
+  assert.equal(requiredOnly.missingRequired.length, 0);
+  assert.equal(complete.totalPercentage, 100);
+  assert.equal(complete.missingOptional.length, 0);
 });
 
 test("user model uses the ObjectId format stored by Better Auth MongoDB", () => {

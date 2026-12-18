@@ -5,6 +5,32 @@ const objectIdSchema = z.string().regex(/^[a-f\d]{24}$/i, "Invalid identifier.")
 const queryNumber = (minimum: number, maximum: number) =>
   z.coerce.number().finite().min(minimum).max(maximum);
 
+const httpUrl = z
+  .string()
+  .url()
+  .max(2048)
+  .refine(
+    (value) => value.startsWith("https://") || value.startsWith("http://"),
+    "URL must use HTTP or HTTPS.",
+  );
+
+const videoIntroUrl = httpUrl.refine((value) => {
+  try {
+    const hostname = new URL(value).hostname.toLowerCase();
+    return [
+      "youtube.com",
+      "www.youtube.com",
+      "m.youtube.com",
+      "youtu.be",
+      "vimeo.com",
+      "www.vimeo.com",
+      "player.vimeo.com",
+    ].includes(hostname);
+  } catch {
+    return false;
+  }
+}, "Use a valid YouTube or Vimeo URL.");
+
 export const doctorSearchValidation = z.object({
   query: z.object({
     department: z.string().trim().min(1).optional(),
@@ -40,12 +66,24 @@ export const createDoctorValidation = z.object({
     name: z.string().trim().min(1).max(120),
     departmentId: objectIdSchema,
     qualifications: z.array(z.string().trim().min(1).max(120)).min(1).max(20),
-    experienceYears: z.number().finite().min(0).max(80),
+    phoneNumber: z.string().trim().max(32).optional(),
+    experienceYears: z.number().finite().min(0).max(80).optional(),
     consultationFee: z.number().finite().min(0).max(1_000_000),
-    location: z.string().trim().min(1).max(160),
+    location: z.string().trim().max(160).optional(),
     bio: z.string().trim().max(2000).optional(),
     bmdcNumber: z.string().trim().min(1).max(80).optional(),
-    avatarUrl: z.string().url().max(2048).optional(),
+    bmdcCertificateUrl: httpUrl.optional(),
+    avatarUrl: httpUrl.optional(),
     clinicAffiliation: z.string().trim().max(200).optional(),
+    languagesSpoken: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
+    professionalLinks: z
+      .object({
+        linkedin: httpUrl.optional(),
+        researchGate: httpUrl.optional(),
+        website: httpUrl.optional(),
+      })
+      .strict()
+      .optional(),
+    videoIntroUrl: videoIntroUrl.optional(),
   }),
 });

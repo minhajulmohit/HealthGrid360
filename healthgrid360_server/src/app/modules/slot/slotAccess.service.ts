@@ -11,21 +11,36 @@ export async function getOperatorSlotAccess(userId: string) {
 
   const completeness = checkProfileCompleteness(user);
   const doctor = await DoctorModel.findOne({ userId }).select(
-    "isVerified verificationStatus",
+    "isSuspended verificationStatus",
   );
-  const verificationStatus =
-    doctor?.isVerified === true
-      ? "APPROVED"
-      : doctor?.verificationStatus || "PENDING";
+  const verificationStatus = !doctor
+    ? "NOT_SUBMITTED"
+    : doctor.verificationStatus || "PENDING";
 
-  return { ...completeness, verificationStatus };
+  return {
+    ...completeness,
+    verificationStatus,
+    isSuspended: doctor?.isSuspended === true,
+  };
 }
 
 export async function assertOperatorCanCreateSlots(userId: string) {
   const access = await getOperatorSlotAccess(userId);
+  if (access.isSuspended) {
+    throw new AppError(
+      "Your specialist account is suspended. Contact an administrator.",
+      403,
+    );
+  }
   if (!access.isComplete) {
     throw new AppError(
       `Profile incomplete. Missing: ${access.missingFields.join(", ")}.`,
+      403,
+    );
+  }
+  if (access.verificationStatus === "NOT_SUBMITTED") {
+    throw new AppError(
+      "Submit your profile for Admin verification before creating slots.",
       403,
     );
   }

@@ -12,10 +12,12 @@ import {
   BadgeCheck,
   Camera,
   Check,
+  Clock3,
   LoaderCircle,
   LockKeyhole,
   Mic,
   Moon,
+  ShieldAlert,
   ShieldCheck,
   Sun,
   Volume2,
@@ -42,6 +44,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
@@ -49,25 +52,77 @@ import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiFetchError, apiFetch } from "@/lib/api-client";
 import {
+  departmentListResponseSchema,
+  type MedicalDepartment,
+} from "@/lib/departments";
+import {
   defaultAccessibilityPreferences,
   storeAccessibilityPreferences,
   type AccessibilityPreferences,
 } from "@/lib/accessibility-preferences";
 import { authClient, useSession } from "@/lib/auth-client";
 import { getDashboardHomePath } from "@/lib/dashboard-routes";
+import { calculateProfileScore } from "@/lib/operator-profile";
+
+const optionalHttpUrlSchema = z
+  .string()
+  .trim()
+  .max(2048)
+  .refine((value) => {
+    if (!value) return true;
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:" || url.protocol === "http:";
+    } catch {
+      return false;
+    }
+  }, "Enter a valid HTTP or HTTPS URL.");
+
+const videoIntroUrlSchema = z
+  .string()
+  .trim()
+  .max(2048)
+  .refine((value) => {
+    if (!value) return true;
+    try {
+      const url = new URL(value);
+      return (
+        (url.protocol === "https:" || url.protocol === "http:") &&
+        [
+          "youtube.com",
+          "www.youtube.com",
+          "m.youtube.com",
+          "youtu.be",
+          "vimeo.com",
+          "www.vimeo.com",
+          "player.vimeo.com",
+        ].includes(url.hostname.toLowerCase())
+      );
+    } catch {
+      return false;
+    }
+  }, "Use a valid YouTube or Vimeo URL.");
 
 const profileSchema = z.object({
-  name: z.string().trim().min(2, "Enter your full name.").max(120),
+  name: z.string().trim().min(1, "Enter your full name.").max(120),
   image: z.string(),
   phoneNumber: z.string().trim().max(32, "Phone number is too long."),
   bio: z.string().trim().max(1600, "Bio must be 1600 characters or fewer."),
-  medicalRegistrationNumber: z
+  medicalRegistrationNumber: z.string().trim().max(80),
+  bmdcCertificateUrl: z
     .string()
     .trim()
-    .min(1, "BMDC registration number is required.")
-    .max(80),
-  specialty: z.string().min(1, "Select your primary specialty."),
-  degrees: z.string().trim().min(1, "Enter at least one qualification.").max(300),
+    .max(2048)
+    .refine((value) => {
+      if (!value) return true;
+      try {
+        return new URL(value).protocol === "https:";
+      } catch {
+        return false;
+      }
+    }, "Enter a valid HTTPS certificate link."),
+  specialty: z.string().trim().max(100),
+  degrees: z.string().trim().max(300),
   yearsExperience: z
     .string()
     .regex(/^\d*$/, "Enter a whole number of years.")
@@ -80,6 +135,12 @@ const profileSchema = z.object({
     .refine((value) => value === "" || Number(value) <= 1000000, {
       message: "Fee cannot exceed ৳1,000,000.",
     }),
+  clinicAffiliation: z.string().trim().max(200),
+  languagesSpoken: z.string().trim().max(200),
+  linkedinUrl: optionalHttpUrlSchema,
+  researchGateUrl: optionalHttpUrlSchema,
+  websiteUrl: optionalHttpUrlSchema,
+  videoIntroUrl: videoIntroUrlSchema,
   isSoundEnabled: z.boolean(),
   isSpeechEnabled: z.boolean(),
   highContrast: z.boolean(),
@@ -104,16 +165,31 @@ const passwordSchema = z
     path: ["confirmNewPassword"],
   });
 
-const specialties = [
-  "Cardiology",
-  "Dermatology",
-  "Endocrinology",
-  "Gastroenterology",
-  "Neurology",
-  "Obstetrics & Gynecology",
-  "Ophthalmology",
-  "Pediatrics",
-];
+const verificationStatuses = [
+  "NOT_SUBMITTED",
+  "PENDING",
+  "APPROVED",
+  "REJECTED",
+] as const;
+type OperatorVerificationStatus = (typeof verificationStatuses)[number];
+
+const verificationBadgeStyles: Record<OperatorVerificationStatus, string> = {
+  NOT_SUBMITTED:
+    "border-slate-300 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300",
+  PENDING:
+    "border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-200",
+  APPROVED:
+    "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200",
+  REJECTED:
+    "border-rose-500/30 bg-rose-500/10 text-rose-800 dark:text-rose-200",
+};
+
+const verificationBadgeLabels: Record<OperatorVerificationStatus, string> = {
+  NOT_SUBMITTED: "Verification not submitted",
+  PENDING: "Under review",
+  APPROVED: "Verified specialist",
+  REJECTED: "Verification needs attention",
+};
 
 const initialValues: ProfileFormValues = {
   name: "",
@@ -121,16 +197,28 @@ const initialValues: ProfileFormValues = {
   phoneNumber: "",
   bio: "",
   medicalRegistrationNumber: "",
+  bmdcCertificateUrl: "",
   specialty: "",
   degrees: "",
   yearsExperience: "",
   defaultConsultationFee: "",
+  clinicAffiliation: "",
+  languagesSpoken: "",
+  linkedinUrl: "",
+  researchGateUrl: "",
+  websiteUrl: "",
+  videoIntroUrl: "",
   ...defaultAccessibilityPreferences,
 };
 
 const subscribeToNothing = () => () => {};
 const getClientMountedSnapshot = () => true;
 const getServerMountedSnapshot = () => false;
+const isVerificationStatus = (
+  value: unknown,
+): value is OperatorVerificationStatus =>
+  typeof value === "string" &&
+  (verificationStatuses as readonly string[]).includes(value);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -140,6 +228,15 @@ function apiMessage(payload: unknown, fallback: string) {
   return isRecord(payload) && typeof payload.message === "string"
     ? payload.message
     : fallback;
+}
+
+function getVerificationStatus(
+  payload: unknown,
+): OperatorVerificationStatus | null {
+  if (!isRecord(payload) || !isVerificationStatus(payload.verificationStatus)) {
+    return null;
+  }
+  return payload.verificationStatus;
 }
 
 function responsePreferences(value: unknown): AccessibilityPreferences {
@@ -156,16 +253,46 @@ function ProfileField({
   id,
   label,
   error,
+  hint,
+  requiredField = false,
   children,
 }: {
   id: string;
   label: string;
   error?: string;
+  hint?: "required" | "optional";
+  requiredField?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <div className="space-y-2">
-      <Label htmlFor={id}>{label}</Label>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Label htmlFor={id}>
+          {label}
+          {requiredField && (
+            <span className="ml-1 text-rose-600" aria-hidden="true">
+              *
+            </span>
+          )}
+          {requiredField && <span className="sr-only"> required</span>}
+        </Label>
+        {hint === "required" && (
+          <Badge
+            variant="outline"
+            className="border-rose-500/25 bg-rose-500/5 text-[10px] text-rose-700 dark:text-rose-300"
+          >
+            Required for verification
+          </Badge>
+        )}
+        {hint === "optional" && (
+          <Badge
+            variant="outline"
+            className="border-slate-300/70 bg-slate-500/5 text-[10px] text-slate-600 dark:border-slate-700 dark:text-slate-400"
+          >
+            Optional · Boosts score
+          </Badge>
+        )}
+      </div>
       {children}
       {error && (
         <p id={`${id}-error`} role="alert" className="text-xs text-rose-600 dark:text-rose-400">
@@ -224,6 +351,13 @@ export default function OperatorProfilePage() {
     getServerMountedSnapshot,
   );
   const [isLoadingProfile, setIsLoadingProfile] = useState(true);
+  const [departments, setDepartments] = useState<MedicalDepartment[]>([]);
+  const [isLoadingDepartments, setIsLoadingDepartments] = useState(true);
+  const [departmentLoadError, setDepartmentLoadError] = useState("");
+  const [verificationStatus, setVerificationStatus] =
+    useState<OperatorVerificationStatus>("NOT_SUBMITTED");
+  const [isSubmittingVerification, setIsSubmittingVerification] =
+    useState(false);
   const [activeTab, setActiveTab] = useState("personal");
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
@@ -249,8 +383,36 @@ export default function OperatorProfilePage() {
     resolver: zodResolver(profileSchema),
     defaultValues: initialValues,
   });
+  const watchedProfile = useWatch({ control });
+  const profileScore = calculateProfileScore(watchedProfile);
   const image = useWatch({ control, name: "image" });
   const fullName = useWatch({ control, name: "name" });
+  const VerificationStatusIcon =
+    verificationStatus === "APPROVED"
+      ? BadgeCheck
+      : verificationStatus === "PENDING"
+        ? Clock3
+        : verificationStatus === "REJECTED"
+          ? ShieldAlert
+          : ShieldCheck;
+  const verificationSummary = !profileScore.isVerificationEligible
+    ? "Action Required: Complete 7 core medical fields to request Admin verification."
+    : verificationStatus === "PENDING"
+      ? "Verification Submitted: Awaiting Admin Review."
+      : verificationStatus === "APPROVED"
+          ? "Verified Medical Specialist."
+          : verificationStatus === "REJECTED"
+            ? "Verification needs attention. Update your profile and submit again."
+            : "Your profile is ready to submit for Admin verification.";
+  const verificationSummaryStyle = !profileScore.isVerificationEligible
+    ? "border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-200"
+    : verificationStatus === "PENDING"
+      ? "border-cyan-500/30 bg-cyan-500/10 text-cyan-800 shadow-[0_0_20px_rgba(6,182,212,0.12)] dark:text-cyan-200"
+      : verificationStatus === "APPROVED"
+          ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200"
+          : verificationStatus === "REJECTED"
+            ? "border-rose-500/30 bg-rose-500/10 text-rose-800 dark:text-rose-200"
+            : "border-teal-500/30 bg-teal-500/10 text-teal-800 dark:text-teal-200";
 
   useEffect(() => {
     if (isPending) return;
@@ -278,6 +440,9 @@ export default function OperatorProfilePage() {
 
         const preferences = responsePreferences(payload.accessibilityPreferences);
         if (!active) return;
+        setVerificationStatus(
+          getVerificationStatus(payload) ?? "NOT_SUBMITTED",
+        );
         reset({
           name: payload.name,
           image: typeof payload.image === "string" ? payload.image : "",
@@ -287,6 +452,10 @@ export default function OperatorProfilePage() {
           medicalRegistrationNumber:
             typeof payload.medicalRegistrationNumber === "string"
               ? payload.medicalRegistrationNumber
+              : "",
+          bmdcCertificateUrl:
+            typeof payload.bmdcCertificateUrl === "string"
+              ? payload.bmdcCertificateUrl
               : "",
           specialty:
             typeof payload.specialty === "string" ? payload.specialty : "",
@@ -298,6 +467,33 @@ export default function OperatorProfilePage() {
           defaultConsultationFee:
             typeof payload.defaultConsultationFee === "number"
               ? String(payload.defaultConsultationFee)
+              : "",
+          clinicAffiliation:
+            typeof payload.clinicAffiliation === "string"
+              ? payload.clinicAffiliation
+              : "",
+          languagesSpoken:
+            typeof payload.languagesSpoken === "string"
+              ? payload.languagesSpoken
+              : "",
+          linkedinUrl:
+            isRecord(payload.professionalLinks) &&
+            typeof payload.professionalLinks.linkedin === "string"
+              ? payload.professionalLinks.linkedin
+              : "",
+          researchGateUrl:
+            isRecord(payload.professionalLinks) &&
+            typeof payload.professionalLinks.researchGate === "string"
+              ? payload.professionalLinks.researchGate
+              : "",
+          websiteUrl:
+            isRecord(payload.professionalLinks) &&
+            typeof payload.professionalLinks.website === "string"
+              ? payload.professionalLinks.website
+              : "",
+          videoIntroUrl:
+            typeof payload.videoIntroUrl === "string"
+              ? payload.videoIntroUrl
               : "",
           ...preferences,
         });
@@ -318,6 +514,86 @@ export default function OperatorProfilePage() {
       active = false;
     };
   }, [isPending, reset, router, session]);
+
+  useEffect(() => {
+    if (isPending || session?.user.role !== "OPERATOR") return;
+    const controller = new AbortController();
+    let active = true;
+
+    async function loadDepartments() {
+      try {
+        const response = await apiFetch("/api/departments", {
+          signal: controller.signal,
+        });
+        const payload: unknown = await response.json();
+        if (!response.ok) {
+          throw new Error(apiMessage(payload, "Could not load departments."));
+        }
+        const parsed = departmentListResponseSchema.safeParse(payload);
+        if (!parsed.success) {
+          throw new Error("The server returned an invalid department list.");
+        }
+        if (parsed.data.departments.length === 0) {
+          throw new Error("No active departments are available.");
+        }
+        if (active) {
+          setDepartments(parsed.data.departments);
+          setDepartmentLoadError("");
+        }
+      } catch (error) {
+        if (!active || controller.signal.aborted) return;
+        const message =
+          error instanceof ApiFetchError || error instanceof Error
+            ? error.message
+            : "Could not load departments.";
+        setDepartmentLoadError(message);
+        toast.error(message);
+      } finally {
+        if (active) setIsLoadingDepartments(false);
+      }
+    }
+
+    void loadDepartments();
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [isPending, session]);
+
+  useEffect(() => {
+    if (session?.user.role !== "OPERATOR") return;
+    let active = true;
+
+    async function refreshVerificationStatus() {
+      try {
+        const response = await apiFetch("/api/slots/access");
+        const payload: unknown = await response.json();
+        if (!response.ok) {
+          throw new Error(apiMessage(payload, "Could not refresh verification status."));
+        }
+        const nextStatus = getVerificationStatus(payload);
+        if (!nextStatus) {
+          throw new Error("The slot-access service returned an invalid status.");
+        }
+        if (active) setVerificationStatus(nextStatus);
+      } catch (error) {
+        if (active) {
+          console.error("Refreshing verification status failed", error);
+        }
+      }
+    }
+
+    const timer = window.setInterval(() => {
+      void refreshVerificationStatus();
+    }, 60_000);
+    window.addEventListener("focus", refreshVerificationStatus);
+
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refreshVerificationStatus);
+    };
+  }, [session?.user.role]);
 
   async function uploadImage(file?: File) {
     if (!file) return;
@@ -346,11 +622,34 @@ export default function OperatorProfilePage() {
         throw new Error("The server returned an invalid image URL.");
       }
 
+      const profileResponse = await apiFetch("/api/users/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ image: payload.imageUrl }),
+      });
+      const profilePayload: unknown = await profileResponse.json();
+      if (!profileResponse.ok) {
+        throw new Error(
+          apiMessage(profilePayload, "Could not apply the uploaded photo."),
+        );
+      }
+      const uploadedProfileStatus = getVerificationStatus(profilePayload);
+      if (uploadedProfileStatus) {
+        setVerificationStatus(uploadedProfileStatus);
+      }
+
       setValue("image", payload.imageUrl, {
         shouldDirty: true,
         shouldValidate: true,
       });
-      toast.success("Photo uploaded. Save your profile to apply it.");
+      const { error } = await authClient.updateUser({ image: payload.imageUrl });
+      if (error) {
+        toast.warning(
+          "Photo saved. Refresh the page if your account avatar does not update.",
+        );
+      } else {
+        toast.success("Photo uploaded and applied to your account.");
+      }
     } catch (error) {
       toast.error(
         error instanceof ApiFetchError || error instanceof Error
@@ -363,7 +662,7 @@ export default function OperatorProfilePage() {
     }
   }
 
-  async function saveProfile(values: ProfileFormValues) {
+  async function saveProfile(values: ProfileFormValues): Promise<boolean> {
     setIsSavingProfile(true);
     try {
       const accessibilityPreferences: AccessibilityPreferences = {
@@ -381,6 +680,7 @@ export default function OperatorProfilePage() {
           phoneNumber: values.phoneNumber,
           bio: values.bio,
           medicalRegistrationNumber: values.medicalRegistrationNumber,
+          bmdcCertificateUrl: values.bmdcCertificateUrl || null,
           specialty: values.specialty,
           degrees: values.degrees,
           yearsExperience:
@@ -389,12 +689,24 @@ export default function OperatorProfilePage() {
             values.defaultConsultationFee === ""
               ? null
               : Number(values.defaultConsultationFee),
+          clinicAffiliation: values.clinicAffiliation,
+          languagesSpoken: values.languagesSpoken,
+          professionalLinks: {
+            linkedin: values.linkedinUrl,
+            researchGate: values.researchGateUrl,
+            website: values.websiteUrl,
+          },
+          videoIntroUrl: values.videoIntroUrl,
           accessibilityPreferences,
         }),
       });
       const payload: unknown = await response.json();
       if (!response.ok) {
         throw new Error(apiMessage(payload, "Could not save your profile."));
+      }
+      const savedProfileStatus = getVerificationStatus(payload);
+      if (savedProfileStatus) {
+        setVerificationStatus(savedProfileStatus);
       }
 
       const { error } = await authClient.updateUser({
@@ -408,14 +720,70 @@ export default function OperatorProfilePage() {
       } else {
         toast.success("Profile updated successfully!");
       }
+      return true;
     } catch (error) {
       toast.error(
         error instanceof ApiFetchError || error instanceof Error
           ? error.message
           : "Could not save your profile.",
       );
+      return false;
     } finally {
       setIsSavingProfile(false);
+    }
+  }
+
+  async function submitProfileForVerification() {
+    if (!profileScore.isVerificationEligible) {
+      const personalFields = [
+        "Full Name",
+        "Phone Number",
+        "Profile Photo / Avatar",
+      ];
+      setActiveTab(
+        profileScore.missingRequired.some((field) =>
+          personalFields.includes(field),
+        )
+          ? "personal"
+          : "credentials",
+      );
+      toast.warning(
+        `Complete the required fields: ${profileScore.missingRequired.join(", ")}.`,
+      );
+      return;
+    }
+
+    setIsSubmittingVerification(true);
+    try {
+      await handleSubmit(
+        async (values) => {
+          if (isDirty && !(await saveProfile(values))) return;
+          const response = await apiFetch("/api/doctors/verification-request", {
+            method: "POST",
+          });
+          const payload: unknown = await response.json();
+          if (!response.ok) {
+            throw new Error(
+              apiMessage(payload, "Could not submit your verification request."),
+            );
+          }
+          const nextStatus = getVerificationStatus(payload);
+          if (nextStatus !== "PENDING" && nextStatus !== "APPROVED") {
+            throw new Error("The server returned an invalid verification status.");
+          }
+          setVerificationStatus(nextStatus);
+          toast.success("Profile submitted for verification!");
+        },
+        onInvalidProfile,
+      )();
+    } catch (error) {
+      toast.error(
+        error instanceof ApiFetchError || error instanceof Error
+          ? error.message
+          : "Could not submit your verification request.",
+      );
+    } finally {
+      setIsSubmittingVerification(false);
     }
   }
 
@@ -449,10 +817,17 @@ export default function OperatorProfilePage() {
   function onInvalidProfile(formErrors: FieldErrors<ProfileFormValues>) {
     if (
       formErrors.medicalRegistrationNumber ||
+      formErrors.bmdcCertificateUrl ||
       formErrors.specialty ||
       formErrors.degrees ||
       formErrors.yearsExperience ||
-      formErrors.defaultConsultationFee
+      formErrors.defaultConsultationFee ||
+      formErrors.clinicAffiliation ||
+      formErrors.languagesSpoken ||
+      formErrors.linkedinUrl ||
+      formErrors.researchGateUrl ||
+      formErrors.websiteUrl ||
+      formErrors.videoIntroUrl
     ) {
       setActiveTab("credentials");
       return;
@@ -541,14 +916,69 @@ export default function OperatorProfilePage() {
             Manage your professional profile, accessibility, and account security.
           </p>
         </div>
-        <Badge
-          variant="outline"
-          className="w-fit gap-1.5 border-emerald-500/25 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
-        >
-          <BadgeCheck className="size-3.5" aria-hidden="true" />
-          Specialist · Operator
-        </Badge>
+        <div className="flex flex-wrap gap-2">
+          <Badge
+            variant="outline"
+            className="w-fit gap-1.5 border-teal-500/25 bg-teal-500/10 text-teal-800 dark:text-teal-200"
+          >
+            <ShieldCheck className="size-3.5" aria-hidden="true" />
+            Specialist · Operator
+          </Badge>
+          <Badge
+            variant="outline"
+            aria-live="polite"
+            className={`w-fit gap-1.5 ${verificationBadgeStyles[verificationStatus]}`}
+          >
+            <VerificationStatusIcon className="size-3.5" aria-hidden="true" />
+            {verificationBadgeLabels[verificationStatus]}
+          </Badge>
+        </div>
       </header>
+
+      <Card className="border-slate-200/80 bg-white/80 shadow-sm backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/60">
+        <CardContent className="grid gap-5 p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-6">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  Profile completeness
+                </p>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  Core medical details contribute 70%; optional details add the remaining 30%.
+                </p>
+              </div>
+              <Badge
+                variant="outline"
+                className="border-teal-500/30 bg-teal-500/10 px-2.5 py-1 text-sm font-semibold text-teal-800 dark:text-teal-200"
+              >
+                {profileScore.totalPercentage}% Complete
+              </Badge>
+            </div>
+            <Progress
+              value={profileScore.totalPercentage}
+              aria-label={`Profile ${profileScore.totalPercentage}% complete`}
+            />
+            <p className="text-xs leading-5 text-slate-600 dark:text-slate-400" aria-live="polite">
+              {profileScore.isVerificationEligible
+                ? "All 7 required verification fields are complete."
+                : `Missing required fields: ${profileScore.missingRequired.join(", ")}.`}
+            </p>
+          </div>
+          <Badge
+            variant="outline"
+            className={`h-auto max-w-md justify-start gap-2 whitespace-normal px-3 py-2 text-left ${verificationSummaryStyle}`}
+            aria-live="polite"
+          >
+            <VerificationStatusIcon className="size-4 shrink-0" aria-hidden="true" />
+            {verificationSummary}
+          </Badge>
+          {profileScore.missingOptional.length > 0 && (
+            <p className="text-xs text-slate-500 dark:text-slate-400 sm:col-span-2">
+              Optional score boosters: {profileScore.missingOptional.join(", ")}.
+            </p>
+          )}
+        </CardContent>
+      </Card>
 
       <form onSubmit={handleSubmit(saveProfile, onInvalidProfile)} noValidate>
         <Tabs
@@ -602,9 +1032,17 @@ export default function OperatorProfilePage() {
                     )}
                   </div>
                   <div className="space-y-2">
-                    <p className="font-semibold text-slate-900 dark:text-slate-100">
-                      Profile photo
-                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-semibold text-slate-900 dark:text-slate-100">
+                        Profile photo <span className="text-rose-600" aria-hidden="true">*</span>
+                      </p>
+                      <Badge
+                        variant="outline"
+                        className="border-rose-500/25 bg-rose-500/5 text-[10px] text-rose-700 dark:text-rose-300"
+                      >
+                        Required for verification
+                      </Badge>
+                    </div>
                     <p className="max-w-md text-xs leading-5 text-slate-600 dark:text-slate-400">
                       Use a clear headshot. JPEG, PNG, or WebP, up to 5 MB.
                     </p>
@@ -637,10 +1075,17 @@ export default function OperatorProfilePage() {
                 </div>
 
                 <div className="grid gap-5 md:grid-cols-2">
-                  <ProfileField id="profile-name" label="Full name" error={errors.name?.message}>
+                  <ProfileField
+                    id="profile-name"
+                    label="Full name"
+                    requiredField
+                    hint="required"
+                    error={errors.name?.message}
+                  >
                     <Input
                       id="profile-name"
                       autoComplete="name"
+                      aria-required="true"
                       aria-invalid={Boolean(errors.name)}
                       aria-describedby={errors.name ? "profile-name-error" : undefined}
                       {...register("name")}
@@ -658,11 +1103,14 @@ export default function OperatorProfilePage() {
                   <ProfileField
                     id="profile-phone"
                     label="Phone number"
+                    requiredField
+                    hint="required"
                     error={errors.phoneNumber?.message}
                   >
                     <Input
                       id="profile-phone"
                       type="tel"
+                      aria-required="true"
                       autoComplete="tel"
                       placeholder="+880 1XXX-XXXXXX"
                       aria-invalid={Boolean(errors.phoneNumber)}
@@ -679,6 +1127,7 @@ export default function OperatorProfilePage() {
                 <ProfileField
                   id="profile-bio"
                   label="Doctor bio / About me"
+                  hint="optional"
                   error={errors.bio?.message}
                 >
                   <Textarea
@@ -705,12 +1154,15 @@ export default function OperatorProfilePage() {
               <CardContent className="grid gap-5 md:grid-cols-2">
                 <ProfileField
                   id="medical-registration"
-                  label="BMDC medical registration number *"
+                  label="BMDC medical registration number"
+                  requiredField
+                  hint="required"
                   error={errors.medicalRegistrationNumber?.message}
                 >
                   <Input
                     id="medical-registration"
                     placeholder="e.g. A-12345"
+                    aria-required="true"
                     aria-invalid={Boolean(errors.medicalRegistrationNumber)}
                     aria-describedby={
                       errors.medicalRegistrationNumber
@@ -722,33 +1174,72 @@ export default function OperatorProfilePage() {
                 </ProfileField>
                 <ProfileField
                   id="profile-specialty"
-                  label="Primary specialty / department *"
-                  error={errors.specialty?.message}
+                  label="Primary specialty / department"
+                  requiredField
+                  hint="required"
+                  error={errors.specialty?.message || departmentLoadError}
                 >
                   <Select
                     id="profile-specialty"
-                    aria-invalid={Boolean(errors.specialty)}
+                    aria-required="true"
+                    disabled={isLoadingDepartments || departments.length === 0}
+                    aria-invalid={Boolean(errors.specialty || departmentLoadError)}
                     aria-describedby={
-                      errors.specialty ? "profile-specialty-error" : undefined
+                      errors.specialty || departmentLoadError
+                        ? "profile-specialty-error"
+                        : undefined
                     }
                     {...register("specialty")}
                   >
-                    <option value="">Select a specialty</option>
-                    {specialties.map((specialty) => (
-                      <option key={specialty} value={specialty}>
-                        {specialty}
+                    <option value="">
+                      {isLoadingDepartments
+                        ? "Loading departments..."
+                        : departmentLoadError
+                          ? "Departments unavailable"
+                          : "Select a specialty"}
+                    </option>
+                    {departments.map((department) => (
+                      <option key={department._id} value={department.name}>
+                        {department.name}
                       </option>
                     ))}
                   </Select>
                 </ProfileField>
                 <ProfileField
+                  id="bmdc-certificate"
+                  label="BMDC certificate document link (optional)"
+                  error={errors.bmdcCertificateUrl?.message}
+                >
+                  <Input
+                    id="bmdc-certificate"
+                    type="url"
+                    placeholder="https://..."
+                    aria-invalid={Boolean(errors.bmdcCertificateUrl)}
+                    aria-describedby={
+                      errors.bmdcCertificateUrl
+                        ? "bmdc-certificate-error"
+                        : "bmdc-certificate-help"
+                    }
+                    {...register("bmdcCertificateUrl")}
+                  />
+                  <p
+                    id="bmdc-certificate-help"
+                    className="mt-1 text-xs text-slate-500 dark:text-slate-400"
+                  >
+                    Add a secure link to the registration certificate for admin review.
+                  </p>
+                </ProfileField>
+                <ProfileField
                   id="profile-degrees"
-                  label="Degrees & qualifications *"
+                  label="Degrees & qualifications"
+                  requiredField
+                  hint="required"
                   error={errors.degrees?.message}
                 >
                   <Input
                     id="profile-degrees"
                     placeholder="MBBS, FCPS (Medicine)"
+                    aria-required="true"
                     aria-invalid={Boolean(errors.degrees)}
                     aria-describedby={errors.degrees ? "profile-degrees-error" : undefined}
                     {...register("degrees")}
@@ -757,6 +1248,7 @@ export default function OperatorProfilePage() {
                 <ProfileField
                   id="profile-experience"
                   label="Years of experience"
+                  hint="optional"
                   error={errors.yearsExperience?.message}
                 >
                   <Input
@@ -776,6 +1268,8 @@ export default function OperatorProfilePage() {
                 <ProfileField
                   id="consultation-fee"
                   label="Default consultation fee (BDT)"
+                  requiredField
+                  hint="required"
                   error={errors.defaultConsultationFee?.message}
                 >
                   <div className="relative">
@@ -790,6 +1284,7 @@ export default function OperatorProfilePage() {
                       step="0.01"
                       placeholder="1000"
                       className="pl-8"
+                      aria-required="true"
                       aria-invalid={Boolean(errors.defaultConsultationFee)}
                       aria-describedby={
                         errors.defaultConsultationFee
@@ -799,6 +1294,114 @@ export default function OperatorProfilePage() {
                       {...register("defaultConsultationFee")}
                     />
                   </div>
+                </ProfileField>
+                <ProfileField
+                  id="clinic-affiliation"
+                  label="Primary hospital / clinic address"
+                  hint="optional"
+                  error={errors.clinicAffiliation?.message}
+                >
+                  <Input
+                    id="clinic-affiliation"
+                    placeholder="Hospital, clinic, and chamber address"
+                    aria-invalid={Boolean(errors.clinicAffiliation)}
+                    aria-describedby={
+                      errors.clinicAffiliation
+                        ? "clinic-affiliation-error"
+                        : undefined
+                    }
+                    {...register("clinicAffiliation")}
+                  />
+                </ProfileField>
+                <ProfileField
+                  id="languages-spoken"
+                  label="Languages spoken"
+                  hint="optional"
+                  error={errors.languagesSpoken?.message}
+                >
+                  <Input
+                    id="languages-spoken"
+                    placeholder="Bengali, English"
+                    aria-invalid={Boolean(errors.languagesSpoken)}
+                    aria-describedby={
+                      errors.languagesSpoken
+                        ? "languages-spoken-error"
+                        : undefined
+                    }
+                    {...register("languagesSpoken")}
+                  />
+                </ProfileField>
+                <ProfileField
+                  id="linkedin-url"
+                  label="LinkedIn profile"
+                  hint="optional"
+                  error={errors.linkedinUrl?.message}
+                >
+                  <Input
+                    id="linkedin-url"
+                    type="url"
+                    placeholder="https://www.linkedin.com/in/..."
+                    aria-invalid={Boolean(errors.linkedinUrl)}
+                    aria-describedby={
+                      errors.linkedinUrl ? "linkedin-url-error" : undefined
+                    }
+                    {...register("linkedinUrl")}
+                  />
+                </ProfileField>
+                <ProfileField
+                  id="researchgate-url"
+                  label="ResearchGate profile"
+                  hint="optional"
+                  error={errors.researchGateUrl?.message}
+                >
+                  <Input
+                    id="researchgate-url"
+                    type="url"
+                    placeholder="https://www.researchgate.net/profile/..."
+                    aria-invalid={Boolean(errors.researchGateUrl)}
+                    aria-describedby={
+                      errors.researchGateUrl
+                        ? "researchgate-url-error"
+                        : undefined
+                    }
+                    {...register("researchGateUrl")}
+                  />
+                </ProfileField>
+                <ProfileField
+                  id="website-url"
+                  label="Professional website"
+                  hint="optional"
+                  error={errors.websiteUrl?.message}
+                >
+                  <Input
+                    id="website-url"
+                    type="url"
+                    placeholder="https://example.com"
+                    aria-invalid={Boolean(errors.websiteUrl)}
+                    aria-describedby={
+                      errors.websiteUrl ? "website-url-error" : undefined
+                    }
+                    {...register("websiteUrl")}
+                  />
+                </ProfileField>
+                <ProfileField
+                  id="video-intro-url"
+                  label="Video introduction URL (YouTube or Vimeo)"
+                  hint="optional"
+                  error={errors.videoIntroUrl?.message}
+                >
+                  <Input
+                    id="video-intro-url"
+                    type="url"
+                    placeholder="https://youtu.be/..."
+                    aria-invalid={Boolean(errors.videoIntroUrl)}
+                    aria-describedby={
+                      errors.videoIntroUrl
+                        ? "video-intro-url-error"
+                        : undefined
+                    }
+                    {...register("videoIntroUrl")}
+                  />
                 </ProfileField>
               </CardContent>
             </Card>
@@ -1000,24 +1603,69 @@ export default function OperatorProfilePage() {
             </Card>
           </TabsPanel>
 
-          <div className="flex flex-col-reverse items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white/70 p-4 dark:border-slate-800 dark:bg-slate-900/50 sm:flex-row sm:items-center">
+          <div className="sticky bottom-3 z-20 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white/90 p-4 shadow-lg backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/90 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {isDirty
                 ? "You have unsaved profile changes."
                 : "Your profile and preferences are up to date."}
             </p>
-            <Button
-              type="submit"
-              disabled={isSavingProfile || isUploadingImage || !isDirty}
-              className="w-full gap-2 bg-teal-700 text-white hover:bg-teal-800 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400 sm:w-auto"
-            >
-              {isSavingProfile ? (
-                <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <Check className="size-4" aria-hidden="true" />
-              )}
-              {isSavingProfile ? "Saving changes…" : "Save profile settings"}
-            </Button>
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+              <span
+                className="w-full sm:w-auto"
+                title={
+                  profileScore.missingRequired.length > 0
+                    ? `Missing required fields: ${profileScore.missingRequired.join(", ")}`
+                    : undefined
+                }
+              >
+                <Button
+                  type="button"
+                  disabled={
+                    !profileScore.isVerificationEligible ||
+                    verificationStatus === "PENDING" ||
+                    verificationStatus === "APPROVED" ||
+                    isSubmittingVerification ||
+                    isSavingProfile ||
+                    isUploadingImage
+                  }
+                  onClick={() => void submitProfileForVerification()}
+                  aria-describedby="verification-submit-help"
+                  className="w-full gap-2 bg-cyan-700 text-white hover:bg-cyan-800 dark:bg-cyan-400 dark:text-slate-950 dark:hover:bg-cyan-300 sm:w-auto"
+                >
+                  {isSubmittingVerification ? (
+                    <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <ShieldCheck className="size-4" aria-hidden="true" />
+                  )}
+                  {isSubmittingVerification
+                    ? "Submitting…"
+                    : verificationStatus === "PENDING"
+                      ? "Awaiting Admin Review"
+                      : verificationStatus === "APPROVED"
+                        ? "Verified Specialist"
+                        : verificationStatus === "REJECTED"
+                          ? "Resubmit for Admin Approval"
+                          : "Submit Profile for Admin Approval"}
+                </Button>
+              </span>
+              <Button
+                type="submit"
+                disabled={isSavingProfile || isUploadingImage || !isDirty}
+                className="w-full gap-2 bg-teal-700 text-white hover:bg-teal-800 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400 sm:w-auto"
+              >
+                {isSavingProfile ? (
+                  <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Check className="size-4" aria-hidden="true" />
+                )}
+                {isSavingProfile ? "Saving changes…" : "Save profile settings"}
+              </Button>
+            </div>
+            <p id="verification-submit-help" className="sr-only">
+              {profileScore.missingRequired.length > 0
+                ? `Complete: ${profileScore.missingRequired.join(", ")}`
+                : "Submit your required profile details to the administrator for verification."}
+            </p>
           </div>
         </Tabs>
       </form>
