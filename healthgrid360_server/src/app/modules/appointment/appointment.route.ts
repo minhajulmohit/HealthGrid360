@@ -1,0 +1,51 @@
+import { Router } from "express";
+import { requireAuth, requireRole } from "../../middlewares/auth.js";
+import { validateRequest } from "../../middlewares/validateRequest.js";
+import {
+  getMyAppointments,
+  getOperatorQueue,
+  patchAppointmentCancellation,
+  patchAppointmentStatus,
+  postAppointment,
+} from "./appointment.controller.js";
+import {
+  appointmentIdValidation,
+  createAppointmentValidation,
+  updateAppointmentStatusValidation,
+} from "./appointment.validation.js";
+
+export const appointmentRouter = Router();
+
+appointmentRouter.post(
+  "/",
+  requireAuth,
+  requireRole("PATIENT"),
+  validateRequest(createAppointmentValidation),
+  postAppointment,
+);
+appointmentRouter.get(
+  "/my-appointments",
+  requireAuth,
+  requireRole("PATIENT"),
+  getMyAppointments,
+);
+appointmentRouter.get(
+  "/operator-queue",
+  requireAuth,
+  requireRole("OPERATOR"),
+  getOperatorQueue,
+);
+appointmentRouter.patch(
+  "/:id/status",
+  requireAuth,
+  requireRole("OPERATOR"),
+  validateRequest(updateAppointmentStatusValidation),
+  patchAppointmentStatus,
+);
+appointmentRouter.patch(
+  "/:id/cancel",
+  requireAuth,
+  requireRole("PATIENT"),
+  validateRequest(appointmentIdValidation),
+  patchAppointmentCancellation,
+);

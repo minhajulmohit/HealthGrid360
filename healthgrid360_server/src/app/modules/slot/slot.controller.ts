@@ -1,0 +1,52 @@
+import type { RequestHandler } from "express";
+import { AppError } from "../../utils/AppError.js";
+import { catchAsync } from "../../utils/catchAsync.js";
+import { sendResponse } from "../../utils/sendResponse.js";
+import {
+  createSlot,
+  deleteSlot,
+  listDoctorSlots,
+  setSlotAvailability,
+} from "./slot.service.js";
+
+function authenticated(request: Parameters<RequestHandler>[0]) {
+  if (!request.auth) throw new AppError("Authentication required.", 401);
+  return request.auth;
+}
+
+function routeParam(request: Parameters<RequestHandler>[0], name: string) {
+  const value = request.params[name];
+  return Array.isArray(value) ? value[0] || "" : value || "";
+}
+
+export const getDoctorSlots: RequestHandler = catchAsync(
+  async (request, response) => {
+    const slots = await listDoctorSlots(routeParam(request, "doctorId"));
+    return sendResponse(response, 200, { slots });
+  },
+);
+
+export const postSlot: RequestHandler = catchAsync(
+  async (request, response) => {
+    const slot = await createSlot(request.body, authenticated(request));
+    return sendResponse(response, 201, { slot });
+  },
+);
+
+export const patchSlot: RequestHandler = catchAsync(
+  async (request, response) => {
+    const slot = await setSlotAvailability(
+      routeParam(request, "id"),
+      request.body.isAvailable,
+      authenticated(request),
+    );
+    return sendResponse(response, 200, { slot });
+  },
+);
+
+export const removeSlot: RequestHandler = catchAsync(
+  async (request, response) => {
+    await deleteSlot(routeParam(request, "id"), authenticated(request));
+    return sendResponse(response, 200, { message: "Slot deleted." });
+  },
+);

@@ -1,0 +1,60 @@
+import type { HydratedDocument, Types } from "mongoose";
+
+export interface Doctor {
+  userId: string;
+  name: string;
+  departmentId: Types.ObjectId;
+  qualifications: string[];
+  experienceYears: number;
+  consultationFee: number;
+  location: string;
+  bio?: string;
+  bmdcNumber?: string;
+  avatarUrl?: string;
+  clinicAffiliation?: string;
+  rating: number;
+  reviewCount: number;
+  isVerified: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export type DoctorDocument = HydratedDocument<Doctor>;
+
+export interface CreateDoctorInput {
+  userId?: string;
+  name: string;
+  departmentId: string;
+  qualifications: string[];
+  experienceYears: number;
+  consultationFee: number;
+  location: string;
+  bio?: string;
+  bmdcNumber?: string;
+  avatarUrl?: string;
+  clinicAffiliation?: string;
+}
+
+export interface DoctorSearchQuery {
+  department?: string;
+  minFee?: number;
+  maxFee?: number;
+  location?: string;
+  rating?: number;
+  skip: number;
+  limit: number;
+}
+
+export interface AvailableSlot {
+  _id: Types.ObjectId;
+  doctorId: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  fee: number;
+  currency: "BDT" | "USD";
+  mode: "ONLINE" | "IN_PERSON";
+  capacity: number;
+  bookedCount: number;
+  isAvailable: boolean;
+}

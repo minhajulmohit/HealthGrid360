@@ -1,0 +1,44 @@
+import { Router } from "express";
+import { requireAuth, requireRole } from "../../middlewares/auth.js";
+import { validateRequest } from "../../middlewares/validateRequest.js";
+import {
+  getDoctorSlots,
+  patchSlot,
+  postSlot,
+  removeSlot,
+} from "./slot.controller.js";
+import {
+  createSlotValidation,
+  getDoctorSlotsValidation,
+  slotIdValidation,
+  updateSlotValidation,
+} from "./slot.validation.js";
+
+export const slotRouter = Router();
+
+slotRouter.get(
+  "/doctor/:doctorId",
+  validateRequest(getDoctorSlotsValidation),
+  getDoctorSlots,
+);
+slotRouter.post(
+  "/",
+  requireAuth,
+  requireRole("OPERATOR"),
+  validateRequest(createSlotValidation),
+  postSlot,
+);
+slotRouter.patch(
+  "/:id",
+  requireAuth,
+  requireRole("OPERATOR"),
+  validateRequest(updateSlotValidation),
+  patchSlot,
+);
+slotRouter.delete(
+  "/:id",
+  requireAuth,
+  requireRole("OPERATOR"),
+  validateRequest(slotIdValidation),
+  removeSlot,
+);

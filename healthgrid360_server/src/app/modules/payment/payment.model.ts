@@ -1,0 +1,29 @@
+import { Schema, model, models } from "mongoose";
+import type { IPaymentDocument } from "./payment.interface.js";
+
+const paymentSchema = new Schema<IPaymentDocument>(
+  {
+    appointmentId: { type: String, required: true, index: true },
+    patientId: { type: String, required: true, index: true },
+    provider: { type: String, enum: ["sslcommerz", "stripe"], required: true },
+    providerTransactionId: { type: String, required: true, unique: true },
+    amount: { type: Number, required: true, min: 0 },
+    currency: { type: String, required: true, uppercase: true },
+    status: {
+      type: String,
+      enum: ["PENDING", "PAID", "FAILED", "CANCELLED"],
+      default: "PENDING",
+      index: true,
+    },
+    providerPayload: { type: Schema.Types.Mixed },
+  },
+  { timestamps: true },
+);
+
+paymentSchema.index({ appointmentId: 1, status: 1 });
+
+export const Payment =
+  models.Payment ||
+  model<IPaymentDocument>("Payment", paymentSchema);
+
+export const PaymentModel = Payment;

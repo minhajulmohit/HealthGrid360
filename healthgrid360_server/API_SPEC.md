@@ -1,9 +1,8 @@
 # HealthGrid 360 API Specification
 
-This document records the requested Express.js API contract for the HealthGrid
-360 healthcare platform. The product may also be referred to as CareSync.
-This is a specification only; it does not imply that these routes are
-implemented.
+This document records the Express.js API contract for the HealthGrid 360
+healthcare platform. The product may also be referred to as CareSync. Module
+implementation status is described alongside each feature.
 
 ## Master Project Architecture
 
@@ -20,12 +19,16 @@ implemented.
 - Design system: Linear-inspired dark glass surfaces, ambient glows and subtle
   borders; healthcare-focused Dribbble visual polish; Apple HIG clarity,
   accessibility, and responsive behavior.
-- Store browser-safe configuration in
-  `healthgrid360_client/.env.local`; expose only intentionally public
-  `NEXT_PUBLIC_*` values.
-- Store `MONGODB_URI`, `BETTER_AUTH_SECRET`, `PORT`, payment credentials, and
-  all other secrets in `healthgrid360_server/.env`. Never copy secret values
-  into source or documentation.
+- Store `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `MONGODB_URI`, and
+  `MONGODB_DATABASE` in the Next.js server environment
+  (`healthgrid360_client/.env.local`). Keep secrets unprefixed so Next.js does
+  not expose them to the browser.
+- Store `MONGODB_URI`, `MONGODB_DATABASE`, `PORT`, `CLIENT_URL`, and payment/AI
+  provider credentials in `healthgrid360_server/.env`. Never copy secret
+  values into source or documentation.
+- Use the same `MONGODB_DATABASE` value in the Next.js auth runtime and Express
+  server. Both default to `HealthGrid360` so Better Auth accounts and feature
+  collections are stored in the same database.
 
 ### Roles and Access Control
 
@@ -121,6 +124,19 @@ Better Auth signs API tokens with EdDSA and a 15-minute expiry. The Express
 endpoint, including issuer and audience checks; `requireRole` applies role
 authorization. Keep the auth app's `BETTER_AUTH_URL` and the API's
 `BETTER_AUTH_URL` (or fallback `CLIENT_URL`) set to the same origin.
+Better Auth owns sign-up, sign-in, token, and JWKS endpoints in the Next.js
+auth handler. Express implements `/api/auth/me` for the verified API token.
+
+## Users — `/api/users`
+
+| Method | Path | Access | Behavior |
+| --- | --- | --- | --- |
+| GET | `/api/users/me` | Authenticated | Return the active user's persisted profile. |
+| PATCH | `/api/users/me` | Authenticated | Update permitted profile fields; clinic affiliation is operator-only. |
+| GET | `/api/users` | Admin | Return paginated user records without credential data. |
+
+These user routes use the Better Auth `user` collection in the shared
+`MONGODB_DATABASE`.
 
 ## Doctors — `/api/doctors`
 
@@ -130,7 +146,10 @@ authorization. Keep the auth app's `BETTER_AUTH_URL` and the API's
 | GET | `/api/doctors/top-rated` | Public | Return top-rated verified doctors for the home page. |
 | GET | `/api/doctors/:id` | Public | Return a doctor profile and available slots. |
 | POST | `/api/doctors` | Admin or Operator | Create a doctor profile. |
+| GET | `/api/doctors/verification/pending` | Admin | List paginated doctor profiles awaiting verification. |
 | PATCH | `/api/doctors/:id/verify` | Admin | Toggle a doctor's BMDC verification badge. |
+
+Public doctor discovery and profile reads include verified doctors only.
 
 ## Departments — `/api/departments`
 
@@ -143,9 +162,15 @@ authorization. Keep the auth app's `BETTER_AUTH_URL` and the API's
 
 | Method | Path | Access | Behavior |
 | --- | --- | --- | --- |
-| GET | `/api/slots/doctor/:doctorId` | Public | Return active, collision-free slots for a doctor. |
+| GET | `/api/slots/doctor/:doctorId` | Public | Return a doctor's slots for schedule management. |
 | POST | `/api/slots` | Operator or Doctor | Create appointment slots with collision prevention. |
+| PATCH | `/api/slots/:id` | Operator or Doctor | Update slot availability when no existing bookings would be affected. |
 | DELETE | `/api/slots/:id` | Operator or Doctor | Remove a slot. |
+
+These slot endpoints are implemented in the Express server. Slot creation uses
+the authenticated operator identity from the verified JWT, validates the
+requested time window, and rejects overlaps with active slots. The API also
+prevents pausing or deleting slots that already have bookings.
 
 ## Appointments — `/api/appointments`
 
@@ -161,16 +186,24 @@ authorization. Keep the auth app's `BETTER_AUTH_URL` and the API's
 
 | Method | Path | Access | Behavior |
 | --- | --- | --- | --- |
-| POST | `/api/payments/initiate` | Authenticated | Initialize an SSLCommerz or Stripe sandbox payment. |
+| POST | `/api/payments/initiate` | Patient | Initialize a configured payment checkout for the patient's own pending appointment. |
 | POST | `/api/payments/success` | Payment callback | Set `paymentStatus` to `PAID` and booking status to `CONFIRMED`. |
 | POST | `/api/payments/fail` | Payment callback | Set payment status to `FAILED`. |
 | POST | `/api/payments/cancel` | Payment callback | Handle a user-cancelled payment. |
+| GET | `/api/payments/success` | Stripe return | Verify the Stripe Checkout Session and return the user to the success page. |
+| GET | `/api/payments/cancel` | Stripe return | Expire the Stripe session and return the user to the cancel page. |
+
+Stripe Checkout returns through `GET /api/payments/success` or
+`GET /api/payments/cancel`; the server verifies the session with Stripe before
+changing records. SSLCommerz success uses its validation API; failure/cancel
+callbacks require a valid provider signature. Payment initiation returns `503`
+until credentials and callback URLs for the selected provider are configured.
 
 ## AI Triage — `/api/ai`
 
 | Method | Path | Access | Behavior |
 | --- | --- | --- | --- |
-| POST | `/api/ai/triage` | Authenticated | Send patient symptoms to the Gemini SDK and return a suggested department with a health disclaimer. |
+| POST | `/api/ai/triage` | Patient | Send bounded symptom details to configured Gemini service and return a suggested department with health disclaimers. |
 
 ## Admin Analytics — `/api/admin`
 
@@ -243,5 +276,7 @@ healthgrid360_server/
 5. **Validations (`*.validation.ts`)** define Zod schemas for request bodies,
    route params, and query strings.
 
-The route matrix and architecture above are specifications; backend modules
-have not yet been generated.
+The route matrix records the implemented API contract and its modular
+architecture. Payment and AI integrations require their provider credentials
+and callback configuration; the server returns an explicit service error when
+they are missing.

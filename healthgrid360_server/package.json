@@ -2,11 +2,14 @@
   "name": "healthgrid360_server",
   "version": "1.0.0",
   "description": "HealthGrid360 API server",
-  "main": "src/index.js",
+  "main": "dist/server.js",
   "private": true,
   "scripts": {
-    "dev": "nodemon src/index.js",
-    "start": "node src/index.js"
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/server.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "tsx --test test/api.integration.test.ts"
   },
   "keywords": [],
   "type": "commonjs",
@@ -16,9 +19,14 @@
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "jose": "^6.3.1",
-    "mongoose": "^9.13.6"
+    "mongoose": "^9.13.6",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "nodemon": "^3.1.14"
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.3",
+    "@types/node": "^20.19.0",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3"
   }
 }

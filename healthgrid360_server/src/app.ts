@@ -1,0 +1,19 @@
+import cors from "cors";
+import express from "express";
+import { errorHandler } from "./app/middlewares/errorHandler.js";
+import { notFound } from "./app/middlewares/notFound.js";
+import { apiRouter } from "./app/routes/index.js";
+
+export const app = express();
+
+app.use(
+  cors({
+    origin: process.env.CLIENT_URL || "http://localhost:3000",
+    credentials: true,
+  }),
+);
+app.use(express.json({ limit: "1mb" }));
+app.use(express.urlencoded({ extended: false, limit: "1mb" }));
+app.use("/api", apiRouter);
+app.use(notFound);
+app.use(errorHandler);
