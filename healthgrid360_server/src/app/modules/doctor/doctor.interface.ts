@@ -59,6 +59,8 @@ export interface CreateDoctorInput {
 export interface DoctorSearchQuery {
   search?: string;
   topRated?: boolean;
+  page?: number;
+  mode?: "ONLINE" | "IN_PERSON";
   department?: string;
   minFee?: number;
   maxFee?: number;

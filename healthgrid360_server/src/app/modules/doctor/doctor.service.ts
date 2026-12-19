@@ -40,6 +40,10 @@ function isApprovedDoctor(doctor: {
 
 export async function searchDoctors(query: DoctorSearchQuery) {
   const filter: Record<string, unknown> = getApprovedDoctorFilter();
+  const skip =
+    query.page === undefined
+      ? query.skip
+      : (query.page - 1) * query.limit;
 
   if (query.topRated) filter.isVerified = true;
 
@@ -86,7 +90,7 @@ export async function searchDoctors(query: DoctorSearchQuery) {
       if (!department) {
         return {
           doctors: [],
-          pagination: { skip: query.skip, limit: query.limit, total: 0 },
+          pagination: { skip, limit: query.limit, total: 0 },
         };
       }
       filter.departmentId = department._id;
@@ -103,13 +107,24 @@ export async function searchDoctors(query: DoctorSearchQuery) {
     filter.location = new RegExp(escapeRegex(query.location), "i");
   }
   if (query.rating !== undefined) filter.rating = { $gte: query.rating };
+  if (query.mode) {
+    const availableDoctorIds = await Slot.distinct("doctorId", {
+      mode: query.mode,
+      isAvailable: true,
+      date: { $gte: new Date().toISOString().slice(0, 10) },
+      $expr: {
+        $lt: [{ $ifNull: ["$bookedCount", 0] }, "$capacity"],
+      },
+    });
+    filter.userId = { $in: availableDoctorIds };
+  }
 
   const [doctors, total] = await Promise.all([
     DoctorModel.find(filter)
       .select("-phoneNumber")
       .populate("departmentId", "name slug")
       .sort({ rating: -1, reviewCount: -1, name: 1 })
-      .skip(query.skip)
+      .skip(skip)
       .limit(query.limit)
       .lean(),
     DoctorModel.countDocuments(filter),
@@ -141,7 +156,7 @@ export async function searchDoctors(query: DoctorSearchQuery) {
       averageRating: doctor.rating,
       availableModes: [...(modesByDoctor.get(doctor.userId) ?? [])],
     })),
-    pagination: { skip: query.skip, limit: query.limit, total },
+    pagination: { skip, limit: query.limit, total },
   };
 }
 

@@ -72,6 +72,7 @@ export async function listDepartments() {
         $match: {
           isSuspended: { $ne: true },
           verificationStatus: "APPROVED",
+          isVerified: true,
         },
       },
       { $group: { _id: "$departmentId", doctorCount: { $sum: 1 } } },

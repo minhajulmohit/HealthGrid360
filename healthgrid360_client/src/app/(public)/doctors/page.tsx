@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowRight,
@@ -9,8 +10,9 @@ import {
   Building2,
   CalendarDays,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock3,
-  LoaderCircle,
   MapPin,
   Search,
   Stethoscope,
@@ -40,11 +42,26 @@ import {
 
 type ConsultationFilter = "ALL" | "ONLINE" | "IN_PERSON";
 type FeeFilter = "ALL" | "UNDER_500" | "500_1000" | "1000_PLUS";
+type RatingFilter = "ALL" | "4.5" | "4" | "3";
 type Department = z.infer<
   typeof departmentListResponseSchema
 >["departments"][number];
 
-const pageSize = 100;
+const pageSize = 12;
+
+function toDepartmentSlug(value: string) {
+  return value
+    .trim()
+    .toLocaleLowerCase()
+    .replace(/&/g, " ")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+function buildCatalogUrl(params: URLSearchParams) {
+  const queryString = params.toString();
+  return queryString ? `/doctors?${queryString}` : "/doctors";
+}
 
 function getErrorMessage(error: unknown) {
   if (error instanceof ApiFetchError) return error.message;
@@ -72,14 +89,6 @@ function getDepartmentName(doctor: PublicDoctor) {
     return department.name;
   }
   return "Specialist";
-}
-
-function getDepartmentSlug(doctor: PublicDoctor) {
-  const department = doctor.departmentId;
-  if (typeof department === "object" && department !== null) {
-    return department.slug || "";
-  }
-  return "";
 }
 
 function getInitials(name: string) {
@@ -121,7 +130,7 @@ function DoctorCardSkeleton() {
 
 function DoctorCard({ doctor, index }: { doctor: PublicDoctor; index: number }) {
   const verified =
-    doctor.verificationStatus === "APPROVED" || doctor.isVerified === true;
+    doctor.verificationStatus === "APPROVED" && doctor.isVerified === true;
   const degreeSummary = doctor.qualifications.join(", ");
 
   return (
@@ -241,7 +250,7 @@ function DoctorCard({ doctor, index }: { doctor: PublicDoctor; index: number }) 
             render={<Link href={`/doctors/${encodeURIComponent(doctor._id)}`} />}
             className="w-full gap-2 whitespace-nowrap bg-teal-600 text-white shadow-sm shadow-teal-950/30 hover:bg-teal-500"
           >
-            View Profile &amp; Book Slot
+            Book Consultation
             <ArrowRight className="shrink-0" aria-hidden="true" />
           </Button>
         </CardFooter>
@@ -251,47 +260,59 @@ function DoctorCard({ doctor, index }: { doctor: PublicDoctor; index: number }) 
 }
 
 export default function DoctorsCatalogPage() {
+  const router = useRouter();
   const [doctors, setDoctors] = useState<PublicDoctor[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [totalDoctors, setTotalDoctors] = useState(0);
+  const [currentPage, setCurrentPage] = useState(1);
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [department, setDepartment] = useState("ALL");
   const [consultationMode, setConsultationMode] =
     useState<ConsultationFilter>("ALL");
   const [feeRange, setFeeRange] = useState<FeeFilter>("ALL");
+  const [minimumRating, setMinimumRating] = useState<RatingFilter>("ALL");
   const [isLoading, setIsLoading] = useState(true);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [departmentError, setDepartmentError] = useState<string | null>(null);
   const [retryAttempt, setRetryAttempt] = useState(0);
 
   const loadDoctors = useCallback(
-    async (skip: number, signal?: AbortSignal, append = false) => {
+    async (page: number, signal?: AbortSignal) => {
       setLoadError(null);
-      if (append) setIsLoadingMore(true);
-      else {
-        setIsLoading(true);
-      }
+      setIsLoading(true);
 
       const params = new URLSearchParams({
-        skip: String(skip),
+        page: String(page),
         limit: String(pageSize),
       });
       if (debouncedQuery) params.set("search", debouncedQuery);
       if (department !== "ALL") params.set("department", department);
+      if (consultationMode !== "ALL") params.set("mode", consultationMode);
       if (feeRange === "UNDER_500") params.set("maxFee", "499.99");
       if (feeRange === "500_1000") {
         params.set("minFee", "500");
         params.set("maxFee", "1000");
       }
       if (feeRange === "1000_PLUS") params.set("minFee", "1000");
+      if (minimumRating !== "ALL") params.set("rating", minimumRating);
 
       try {
-        const response = await apiFetchPublic(
-          `/api/doctors?${params.toString()}`,
+        let response = await apiFetchPublic(
+          `/api/doctors/public?${params.toString()}`,
           { signal },
         );
+        if (!response.ok) {
+          const message = await responseError(response);
+          if (message.includes("params.id: Invalid identifier.")) {
+            response = await apiFetchPublic(
+              `/api/doctors?${params.toString()}`,
+              { signal },
+            );
+          } else {
+            throw new Error(message);
+          }
+        }
         if (!response.ok) {
           throw new Error(await responseError(response));
         }
@@ -302,41 +323,34 @@ export default function DoctorsCatalogPage() {
         }
         if (signal?.aborted) return;
 
-        setDoctors((current) =>
-          append ? [...current, ...result.data.doctors] : result.data.doctors,
-        );
+        setDoctors(result.data.doctors);
         setTotalDoctors(result.data.pagination.total);
       } catch (error) {
         if (signal?.aborted) return;
         const message = getErrorMessage(error);
-        if (append) {
-          setLoadError(message);
-        } else {
-          setDoctors([]);
-          setTotalDoctors(0);
-          setLoadError(message);
-        }
+        setDoctors([]);
+        setTotalDoctors(0);
+        setLoadError(message);
       } finally {
         if (!signal?.aborted) {
           setIsLoading(false);
-          setIsLoadingMore(false);
         }
       }
     },
-    [debouncedQuery, department, feeRange],
+    [consultationMode, debouncedQuery, department, feeRange, minimumRating],
   );
 
   useEffect(() => {
     const controller = new AbortController();
     const timer = window.setTimeout(
-      () => void loadDoctors(0, controller.signal),
+      () => void loadDoctors(currentPage, controller.signal),
       0,
     );
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [loadDoctors, retryAttempt]);
+  }, [currentPage, loadDoctors, retryAttempt]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -382,11 +396,32 @@ export default function DoctorsCatalogPage() {
       const searchParams = new URLSearchParams(window.location.search);
       const requestedDepartment = searchParams
         .get("department")
-        ?.trim()
-        .toLocaleLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-|-$/g, "");
-      if (requestedDepartment) setDepartment(requestedDepartment);
+        ?.trim();
+      if (requestedDepartment) {
+        setDepartment(toDepartmentSlug(requestedDepartment));
+      }
+      const requestedPage = Number(searchParams.get("page"));
+      if (Number.isInteger(requestedPage) && requestedPage > 0) {
+        setCurrentPage(requestedPage);
+      }
+      const requestedMode = searchParams.get("mode");
+      if (requestedMode === "ONLINE" || requestedMode === "IN_PERSON") {
+        setConsultationMode(requestedMode);
+      }
+      const requestedMinFee = Number(searchParams.get("minFee"));
+      const requestedMaxFee = Number(searchParams.get("maxFee"));
+      if (requestedMaxFee === 499.99) setFeeRange("UNDER_500");
+      else if (requestedMinFee === 500 && requestedMaxFee === 1000) {
+        setFeeRange("500_1000");
+      } else if (requestedMinFee === 1000) setFeeRange("1000_PLUS");
+      const requestedRating = searchParams.get("rating");
+      if (
+        requestedRating === "4.5" ||
+        requestedRating === "4" ||
+        requestedRating === "3"
+      ) {
+        setMinimumRating(requestedRating);
+      }
       const requestedQuery =
         searchParams.get("search")?.trim() || searchParams.get("q")?.trim();
       if (requestedQuery) setQuery(requestedQuery);
@@ -394,52 +429,55 @@ export default function DoctorsCatalogPage() {
     return () => window.clearTimeout(timer);
   }, []);
 
-  const filteredDoctors = useMemo(() => {
-    const normalizedQuery = query.trim().toLocaleLowerCase();
-    return doctors.filter((doctor) => {
-      const searchableText = [
-        doctor.name,
-        getDepartmentName(doctor),
-        doctor.bio || "",
-        ...doctor.qualifications,
-      ]
-        .join(" ")
-        .toLocaleLowerCase();
-      const matchesSearch =
-        !normalizedQuery || searchableText.includes(normalizedQuery);
-      const matchesDepartment =
-        department === "ALL" ||
-        getDepartmentSlug(doctor) === department ||
-        (typeof doctor.departmentId === "string" &&
-          doctor.departmentId === department);
-      const matchesMode =
-        consultationMode === "ALL" ||
-        doctor.availableModes.includes(consultationMode);
-      const matchesFee =
-        feeRange === "ALL" ||
-        (feeRange === "UNDER_500" && doctor.consultationFee < 500) ||
-        (feeRange === "500_1000" &&
-          doctor.consultationFee >= 500 &&
-          doctor.consultationFee <= 1000) ||
-        (feeRange === "1000_PLUS" && doctor.consultationFee >= 1000);
-      return (
-        matchesSearch && matchesDepartment && matchesMode && matchesFee
-      );
-    });
-  }, [consultationMode, department, doctors, feeRange, query]);
-
   const hasActiveFilters =
     query.trim() !== "" ||
     department !== "ALL" ||
     consultationMode !== "ALL" ||
-    feeRange !== "ALL";
-  const hasMoreDoctors = doctors.length < totalDoctors;
+    feeRange !== "ALL" ||
+    minimumRating !== "ALL";
+  const totalPages = Math.max(1, Math.ceil(totalDoctors / pageSize));
+
+  function updateUrl(updates: Record<string, string | null>) {
+    const params = new URLSearchParams(window.location.search);
+    for (const [key, value] of Object.entries(updates)) {
+      if (value) params.set(key, value);
+      else params.delete(key);
+    }
+    router.push(buildCatalogUrl(params), { scroll: false });
+  }
+
+  function replaceUrl(updates: Record<string, string | null>) {
+    const params = new URLSearchParams(window.location.search);
+    for (const [key, value] of Object.entries(updates)) {
+      if (value) params.set(key, value);
+      else params.delete(key);
+    }
+    router.replace(buildCatalogUrl(params), { scroll: false });
+  }
+
+  function selectDepartment(value: string, urlValue = value) {
+    setDepartment(value);
+    setCurrentPage(1);
+    updateUrl({
+      department: value === "ALL" ? null : urlValue,
+      page: null,
+    });
+  }
+
+  function goToPage(page: number) {
+    const nextPage = Math.min(Math.max(page, 1), totalPages);
+    setCurrentPage(nextPage);
+    updateUrl({ page: nextPage === 1 ? null : String(nextPage) });
+  }
 
   function clearFilters() {
     setQuery("");
     setDepartment("ALL");
     setConsultationMode("ALL");
     setFeeRange("ALL");
+    setMinimumRating("ALL");
+    setCurrentPage(1);
+    router.push("/doctors", { scroll: false });
   }
 
   return (
@@ -456,7 +494,7 @@ export default function DoctorsCatalogPage() {
               Verified care, made simple
             </Badge>
             <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl lg:text-5xl">
-              Find Verified Medical Specialists
+              Find &amp; Book Verified Medical Specialists
             </h1>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300 sm:text-base">
               Search trusted specialists by name, health concern, or specialty,
@@ -470,7 +508,16 @@ export default function DoctorsCatalogPage() {
               <Input
                 type="search"
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setQuery(value);
+                  setCurrentPage(1);
+                  replaceUrl({
+                    search: value.trim() || null,
+                    q: null,
+                    page: null,
+                  });
+                }}
                 placeholder="Doctor name, disease, or specialty"
                 aria-label="Search doctors by name, disease, or specialty"
                 className="h-12 rounded-xl border-slate-200 bg-white pl-12 pr-11 text-slate-900 placeholder:text-slate-400 focus-visible:border-teal-500 focus-visible:ring-teal-500/20 dark:border-slate-700 dark:bg-slate-950/80 dark:text-white dark:placeholder:text-slate-500 dark:focus-visible:border-teal-400 dark:focus-visible:ring-teal-400/20"
@@ -481,7 +528,11 @@ export default function DoctorsCatalogPage() {
                   variant="ghost"
                   size="icon"
                   aria-label="Clear doctor search"
-                  onClick={() => setQuery("")}
+                  onClick={() => {
+                    setQuery("");
+                    setCurrentPage(1);
+                    replaceUrl({ search: null, q: null, page: null });
+                  }}
                   className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
                 >
                   <X aria-hidden="true" />
@@ -491,7 +542,11 @@ export default function DoctorsCatalogPage() {
           </div>
         </header>
 
-        <section aria-label="Filter doctors" className="space-y-4">
+        <section
+          id="departments"
+          aria-label="Filter doctors"
+          className="space-y-4 scroll-mt-24"
+        >
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold">Find your specialist</h2>
@@ -512,7 +567,7 @@ export default function DoctorsCatalogPage() {
             )}
           </div>
 
-          <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-sm shadow-slate-900/5 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/60 dark:shadow-none sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-sm shadow-slate-900/5 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/60 dark:shadow-none sm:grid-cols-2 lg:grid-cols-4">
             <div className="space-y-2">
               <label
                 htmlFor="doctor-specialty"
@@ -523,7 +578,16 @@ export default function DoctorsCatalogPage() {
               <Select
                 id="doctor-specialty"
                 value={department}
-                onChange={(event) => setDepartment(event.target.value)}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  const selectedDepartment = departments.find(
+                    (item) => item.slug === value,
+                  );
+                  selectDepartment(
+                    value,
+                    selectedDepartment?.name ?? value,
+                  );
+                }}
                 className="border-slate-300 bg-white text-slate-900 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-100"
               >
                 <option value="ALL">All specialties</option>
@@ -544,9 +608,15 @@ export default function DoctorsCatalogPage() {
               <Select
                 id="consultation-mode"
                 value={consultationMode}
-                onChange={(event) =>
-                  setConsultationMode(event.target.value as ConsultationFilter)
-                }
+                onChange={(event) => {
+                  const value = event.target.value as ConsultationFilter;
+                  setConsultationMode(value);
+                  setCurrentPage(1);
+                  updateUrl({
+                    mode: value === "ALL" ? null : value,
+                    page: null,
+                  });
+                }}
                 className="border-slate-300 bg-white text-slate-900 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-100"
               >
                 <option value="ALL">All consultation modes</option>
@@ -564,15 +634,59 @@ export default function DoctorsCatalogPage() {
               <Select
                 id="consultation-fee"
                 value={feeRange}
-                onChange={(event) =>
-                  setFeeRange(event.target.value as FeeFilter)
-                }
+                onChange={(event) => {
+                  const value = event.target.value as FeeFilter;
+                  setFeeRange(value);
+                  setCurrentPage(1);
+                  updateUrl({
+                    minFee:
+                      value === "500_1000" || value === "1000_PLUS"
+                        ? value === "500_1000"
+                          ? "500"
+                          : "1000"
+                        : null,
+                    maxFee:
+                      value === "UNDER_500"
+                        ? "499.99"
+                        : value === "500_1000"
+                          ? "1000"
+                          : null,
+                    page: null,
+                  });
+                }}
                 className="border-slate-300 bg-white text-slate-900 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-100"
               >
                 <option value="ALL">Any fee</option>
                 <option value="UNDER_500">Under ৳500</option>
                 <option value="500_1000">৳500 - ৳1000</option>
                 <option value="1000_PLUS">৳1000+</option>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <label
+                htmlFor="minimum-rating"
+                className="text-xs font-medium text-slate-600 dark:text-slate-400"
+              >
+                Minimum rating
+              </label>
+              <Select
+                id="minimum-rating"
+                value={minimumRating}
+                onChange={(event) => {
+                  const value = event.target.value as RatingFilter;
+                  setMinimumRating(value);
+                  setCurrentPage(1);
+                  updateUrl({
+                    rating: value === "ALL" ? null : value,
+                    page: null,
+                  });
+                }}
+                className="border-slate-300 bg-white text-slate-900 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-100"
+              >
+                <option value="ALL">Any rating</option>
+                <option value="4.5">4.5 stars &amp; up</option>
+                <option value="4">4 stars &amp; up</option>
+                <option value="3">3 stars &amp; up</option>
               </Select>
             </div>
           </div>
@@ -591,8 +705,7 @@ export default function DoctorsCatalogPage() {
             <p className="text-sm text-slate-600 dark:text-slate-400">
               {isLoading
                 ? "Loading verified specialists..."
-                : `${filteredDoctors.length} specialist${filteredDoctors.length === 1 ? "" : "s"} shown`}
-              {!isLoading && hasMoreDoctors && ` · ${totalDoctors} total`}
+                : `${doctors.length} of ${totalDoctors} specialist${totalDoctors === 1 ? "" : "s"}`}
             </p>
             {!isLoading && (
               <Badge className="border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-200">
@@ -633,54 +746,31 @@ export default function DoctorsCatalogPage() {
                 </Button>
               </CardContent>
             </Card>
-          ) : filteredDoctors.length === 0 ? (
+          ) : doctors.length === 0 ? (
             <Card className="rounded-2xl border border-slate-200 bg-white/80 py-0 text-slate-900 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-100">
               <CardContent className="flex flex-col items-center px-6 py-14 text-center">
                 <div className="flex size-14 items-center justify-center rounded-2xl border border-teal-200 bg-teal-50 text-teal-700 dark:border-teal-400/20 dark:bg-teal-400/10 dark:text-teal-200">
                   <Search className="size-6" aria-hidden="true" />
                 </div>
                 <h2 className="mt-5 text-lg font-semibold">
-                  {doctors.length === 0
-                    ? "No verified specialists found"
-                    : "No specialists match your search"}
+                  {hasActiveFilters
+                    ? "No specialists match your filters"
+                    : "No verified specialists found"}
                 </h2>
                 <p className="mt-2 max-w-md text-sm text-slate-600 dark:text-slate-400">
-                  {doctors.length === 0
-                    ? "Verified doctor profiles will appear here when specialists are available."
-                    : "Try another name, health concern, specialty, or filter."}
+                  {hasActiveFilters
+                    ? "Try adjusting your search or filters to see more specialists."
+                    : "Verified doctor profiles will appear here when specialists are available."}
                 </p>
                 {hasActiveFilters && (
-                  <div className="mt-5 flex flex-wrap justify-center gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-                      onClick={clearFilters}
-                    >
-                      Clear filters
-                    </Button>
-                    {hasMoreDoctors && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={isLoadingMore}
-                        onClick={() =>
-                          void loadDoctors(doctors.length, undefined, true)
-                        }
-                        className="border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-                      >
-                        {isLoadingMore ? (
-                          <LoaderCircle
-                            className="animate-spin"
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <ArrowRight aria-hidden="true" />
-                        )}
-                        {isLoadingMore ? "Loading specialists..." : "Load more"}
-                      </Button>
-                    )}
-                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="mt-5 border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                    onClick={clearFilters}
+                  >
+                    Clear filters
+                  </Button>
                 )}
               </CardContent>
             </Card>
@@ -696,7 +786,7 @@ export default function DoctorsCatalogPage() {
               )}
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 <AnimatePresence mode="popLayout">
-                  {filteredDoctors.map((doctor, index) => (
+                  {doctors.map((doctor, index) => (
                     <DoctorCard
                       key={doctor._id}
                       doctor={doctor}
@@ -705,28 +795,35 @@ export default function DoctorsCatalogPage() {
                   ))}
                 </AnimatePresence>
               </div>
-              {hasMoreDoctors && (
-                <div className="mt-7 flex justify-center">
+              {totalPages > 1 && (
+                <nav
+                  aria-label="Specialist result pages"
+                  className="mt-7 flex flex-wrap items-center justify-center gap-3"
+                >
                   <Button
                     type="button"
                     variant="outline"
-                    disabled={isLoadingMore}
-                    onClick={() =>
-                      void loadDoctors(doctors.length, undefined, true)
-                    }
-                    className="border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                    disabled={currentPage <= 1 || isLoading}
+                    onClick={() => goToPage(currentPage - 1)}
+                    className="border-slate-300 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                   >
-                    {isLoadingMore ? (
-                      <LoaderCircle
-                        className="animate-spin"
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <ArrowRight aria-hidden="true" />
-                    )}
-                    {isLoadingMore ? "Loading specialists..." : "Load more"}
+                    <ChevronLeft aria-hidden="true" />
+                    Previous
                   </Button>
-                </div>
+                  <p className="text-sm text-slate-600 dark:text-slate-400" aria-live="polite">
+                    Page {currentPage} of {totalPages}
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={currentPage >= totalPages || isLoading}
+                    onClick={() => goToPage(currentPage + 1)}
+                    className="border-slate-300 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    Next
+                    <ChevronRight aria-hidden="true" />
+                  </Button>
+                </nav>
               )}
             </>
           )}

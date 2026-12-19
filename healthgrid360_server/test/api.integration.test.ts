@@ -152,6 +152,8 @@ test("public doctor search accepts top-rated and free-text filters", () => {
     query: {
       topRated: "true",
       search: "  Cardiology  ",
+      page: "2",
+      mode: "ONLINE",
       limit: "8",
     },
   });
@@ -160,6 +162,8 @@ test("public doctor search accepts top-rated and free-text filters", () => {
   if (result.success) {
     assert.equal(result.data.query.topRated, true);
     assert.equal(result.data.query.search, "Cardiology");
+    assert.equal(result.data.query.page, 2);
+    assert.equal(result.data.query.mode, "ONLINE");
     assert.equal(result.data.query.limit, 8);
   }
 });

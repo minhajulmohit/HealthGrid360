@@ -34,6 +34,8 @@ const videoIntroUrl = httpUrl.refine((value) => {
 export const doctorSearchValidation = z.object({
   query: z.object({
     search: z.string().trim().min(1).max(120).optional(),
+    page: z.coerce.number().int().min(1).max(1_000_000).optional(),
+    mode: z.enum(["ONLINE", "IN_PERSON"]).optional(),
     topRated: z
       .enum(["true", "false"])
       .transform((value) => value === "true")

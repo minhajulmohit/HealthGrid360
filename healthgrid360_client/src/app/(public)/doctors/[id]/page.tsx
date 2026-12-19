@@ -17,6 +17,7 @@ import {
   MapPin,
   Star,
   Stethoscope,
+  UsersRound,
   Video,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -63,8 +64,11 @@ const slotSchema = z.object({
   capacity: z.number().int().positive(),
 });
 
+const doctorProfileSchema = publicDoctorSchema.extend({
+  totalConsultations: z.number().int().nonnegative().optional(),
+});
 const doctorProfileResponseSchema = z
-  .object({ doctor: publicDoctorSchema })
+  .object({ doctor: doctorProfileSchema })
   .passthrough();
 const doctorSlotsResponseSchema = z.object({ slots: z.array(slotSchema) });
 const paymentMethodsResponseSchema = z.object({
@@ -83,6 +87,7 @@ const initiatedPaymentSchema = z.object({
 });
 
 type DoctorSlot = z.infer<typeof slotSchema>;
+type DoctorProfile = z.infer<typeof doctorProfileSchema>;
 type PaymentMethod = z.infer<typeof paymentMethodsResponseSchema>["methods"][number];
 type SlotModeFilter = "ALL" | "ONLINE" | "IN_PERSON";
 
@@ -162,6 +167,10 @@ function isUpcomingSlot(slot: DoctorSlot) {
   );
 }
 
+function isBookableSlot(slot: DoctorSlot) {
+  return slot.isAvailable && slot.bookedCount < slot.capacity;
+}
+
 function formatTime(value: string) {
   const [hours, minutes] = value.split(":").map(Number);
   if (!Number.isInteger(hours) || !Number.isInteger(minutes)) return value;
@@ -184,8 +193,22 @@ function formatFee(amount: number, currency: DoctorSlot["currency"]) {
   }).format(amount);
 }
 
-function paymentMethodLabel(method: PaymentMethod) {
-  return method === "sslcommerz" ? "SSLCommerz" : "Stripe";
+function paymentMethodLabel(
+  method: PaymentMethod,
+  currency: DoctorSlot["currency"],
+) {
+  return method === "sslcommerz"
+    ? "SSLCommerz (BDT)"
+    : `Stripe (${currency})`;
+}
+
+function getCompatiblePaymentMethods(
+  methods: PaymentMethod[],
+  currency: DoctorSlot["currency"],
+) {
+  return methods.filter(
+    (method) => method !== "sslcommerz" || currency === "BDT",
+  );
 }
 
 function getInitials(name: string) {
@@ -224,7 +247,7 @@ function DoctorProfileContent() {
   const doctorId = params.id;
   const router = useRouter();
   const { data: session } = useSession();
-  const [doctor, setDoctor] = useState<PublicDoctor | null>(null);
+  const [doctor, setDoctor] = useState<DoctorProfile | null>(null);
   const [slots, setSlots] = useState<DoctorSlot[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -280,21 +303,17 @@ function DoctorProfileContent() {
         }
 
         if (signal.aborted) return;
-        const availableSlots = slotsResult.data.slots
-          .filter(
-            (slot) =>
-              slot.isAvailable &&
-              slot.bookedCount < slot.capacity &&
-              isUpcomingSlot(slot),
-          )
+        const upcomingSlots = slotsResult.data.slots
+          .filter(isUpcomingSlot)
           .sort((left, right) =>
             `${left.date}T${left.startTime}`.localeCompare(
               `${right.date}T${right.startTime}`,
             ),
           );
         setDoctor(profileResult.data.doctor);
-        setSlots(availableSlots);
-        const firstDate = availableSlots[0]?.date ?? null;
+        setSlots(upcomingSlots);
+        const firstDate =
+          upcomingSlots.find(isBookableSlot)?.date ?? null;
         setSelectedDate(firstDate);
         if (firstDate) {
           const date = new Date(`${firstDate}T12:00:00`);
@@ -324,6 +343,7 @@ function DoctorProfileContent() {
   const slotCountsByDate = useMemo(() => {
     const counts = new Map<string, number>();
     for (const slot of slots) {
+      if (!isBookableSlot(slot)) continue;
       counts.set(slot.date, (counts.get(slot.date) ?? 0) + 1);
     }
     return counts;
@@ -352,8 +372,17 @@ function DoctorProfileContent() {
       slot.date === selectedDate &&
       (modeFilter === "ALL" || slot.mode === modeFilter),
   );
+  const availableModes = useMemo(
+    () =>
+      new Set(
+        slots
+          .filter(isBookableSlot)
+          .map(({ mode }) => mode),
+      ),
+    [slots],
+  );
 
-  async function loadPaymentMethods() {
+  async function loadPaymentMethods(currency: DoctorSlot["currency"]) {
     setIsLoadingPaymentMethods(true);
     setPaymentMethodError(null);
     try {
@@ -365,7 +394,17 @@ function DoctorProfileContent() {
         throw new Error("No payment gateway is currently configured.");
       }
       setPaymentMethods(result.data.methods);
-      setSelectedPaymentMethod(result.data.methods[0]);
+      const compatibleMethods = getCompatiblePaymentMethods(
+        result.data.methods,
+        currency,
+      );
+      if (compatibleMethods.length === 0) {
+        setSelectedPaymentMethod("");
+        throw new Error(
+          "SSLCommerz is only available for BDT appointments, and no compatible payment gateway is configured.",
+        );
+      }
+      setSelectedPaymentMethod(compatibleMethods[0]);
     } catch (error) {
       setPaymentMethodError(getErrorMessage(error));
     } finally {
@@ -374,6 +413,7 @@ function DoctorProfileContent() {
   }
 
   function openBooking(slot: DoctorSlot) {
+    if (!isBookableSlot(slot)) return;
     setSelectedSlot(slot);
     setPatientNotes("");
     try {
@@ -387,13 +427,24 @@ function DoctorProfileContent() {
       );
     }
     setBookingError(null);
+    setPaymentMethodError(null);
+    const compatibleMethods = getCompatiblePaymentMethods(
+      paymentMethods,
+      slot.currency,
+    );
+    setSelectedPaymentMethod(compatibleMethods[0] ?? "");
+    if (paymentMethods.length > 0 && compatibleMethods.length === 0) {
+      setPaymentMethodError(
+        "SSLCommerz is only available for BDT appointments, and no compatible payment gateway is configured.",
+      );
+    }
     setIsBookingOpen(true);
     if (
       session?.user.role === "PATIENT" &&
       paymentMethods.length === 0 &&
       !isLoadingPaymentMethods
     ) {
-      void loadPaymentMethods();
+      void loadPaymentMethods(slot.currency);
     }
   }
 
@@ -473,6 +524,7 @@ function DoctorProfileContent() {
           "Appointment created, but the payment gateway returned an insecure checkout link. Continue from your appointments.",
         );
       }
+      toast.success("Appointment booked. Redirecting to secure payment…");
       window.location.assign(checkoutUrl.toString());
     } catch (error) {
       const message = getErrorMessage(error);
@@ -487,15 +539,17 @@ function DoctorProfileContent() {
     }
   }
 
-  const verified =
-    doctor?.verificationStatus === "APPROVED" || doctor?.isVerified === true;
+  const verified = doctor?.isVerified === true;
+  const compatiblePaymentMethods = selectedSlot
+    ? getCompatiblePaymentMethods(paymentMethods, selectedSlot.currency)
+    : paymentMethods;
 
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100">
+    <main className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
         <Link
           href="/doctors"
-          className="inline-flex items-center gap-2 text-sm text-slate-400 transition hover:text-teal-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400"
+          className="inline-flex items-center gap-2 text-sm text-slate-600 transition hover:text-teal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:text-slate-400 dark:hover:text-teal-200 dark:focus-visible:ring-teal-400"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
           Back to specialists
@@ -504,19 +558,19 @@ function DoctorProfileContent() {
         {isLoading ? (
           <DoctorProfileSkeleton />
         ) : loadError || !doctor ? (
-          <Card className="rounded-2xl border border-slate-800 bg-slate-900/70 py-0 text-slate-100">
+          <Card className="rounded-2xl border border-slate-200 bg-white/80 py-0 text-slate-900 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-100">
             <CardContent
               role="alert"
               className="flex flex-col items-center px-6 py-12 text-center"
             >
               <Stethoscope
-                className="size-9 text-rose-300"
+                className="size-9 text-rose-600 dark:text-rose-300"
                 aria-hidden="true"
               />
               <h1 className="mt-4 text-lg font-semibold">
                 Doctor profile unavailable
               </h1>
-              <p className="mt-2 max-w-lg text-sm text-slate-400">
+              <p className="mt-2 max-w-lg text-sm text-slate-600 dark:text-slate-400">
                 {loadError || "This specialist could not be found."}
               </p>
               <Button
@@ -530,9 +584,9 @@ function DoctorProfileContent() {
           </Card>
         ) : (
           <>
-            <Card className="overflow-hidden rounded-3xl border border-slate-800 bg-gradient-to-br from-slate-900/90 to-teal-950/40 py-0 text-slate-100 shadow-xl shadow-slate-950/20 backdrop-blur-xl">
+            <Card className="overflow-hidden rounded-3xl border border-teal-100 bg-gradient-to-br from-white via-teal-50 to-cyan-50 py-0 text-slate-900 shadow-xl shadow-teal-900/5 backdrop-blur-xl dark:border-slate-800 dark:from-slate-900/90 dark:via-slate-900 dark:to-teal-950/40 dark:text-slate-100 dark:shadow-slate-950/20">
               <CardContent className="flex flex-col gap-6 p-6 sm:flex-row sm:items-center sm:p-8">
-                <Avatar size="lg" className="size-24 border-2 border-slate-700">
+                <Avatar size="lg" className="size-24 border-2 border-slate-200 dark:border-slate-700">
                   {doctor.avatarUrl && (
                     <AvatarImage
                       src={doctor.avatarUrl}
@@ -540,7 +594,7 @@ function DoctorProfileContent() {
                       referrerPolicy="no-referrer"
                     />
                   )}
-                  <AvatarFallback className="bg-teal-400/10 text-2xl font-semibold text-teal-200">
+                  <AvatarFallback className="bg-teal-50 text-2xl font-semibold text-teal-800 dark:bg-teal-400/10 dark:text-teal-200">
                     {getInitials(doctor.name)}
                   </AvatarFallback>
                 </Avatar>
@@ -550,52 +604,63 @@ function DoctorProfileContent() {
                       {doctor.name}
                     </h1>
                     {verified && (
-                      <Badge className="border-emerald-400/20 bg-emerald-400/10 text-emerald-200">
+                      <Badge className="border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-200">
                         <BadgeCheck aria-hidden="true" />
                         BMDC verified
                       </Badge>
                     )}
                   </div>
-                  <p className="mt-2 flex items-center gap-2 text-slate-300">
+                  <p className="mt-2 flex items-center gap-2 text-slate-700 dark:text-slate-300">
                     <Stethoscope
                       className="size-4 text-teal-300"
                       aria-hidden="true"
                     />
                     {getDepartmentName(doctor)}
                   </p>
-                  {typeof doctor.rating === "number" && (
-                    <p className="mt-2 flex items-center gap-1.5 text-sm text-slate-300">
+                  {(doctor.reviewCount ?? 0) > 0 &&
+                  (doctor.averageRating ?? doctor.rating ?? 0) > 0 ? (
+                    <p className="mt-2 flex items-center gap-1.5 text-sm text-slate-700 dark:text-slate-300">
                       <Star
                         className="size-4 fill-amber-300 text-amber-300"
                         aria-hidden="true"
                       />
-                      <span className="font-semibold text-white">
-                        {doctor.rating.toFixed(1)}
+                      <span className="font-semibold text-slate-900 dark:text-white">
+                        {(doctor.averageRating ?? doctor.rating ?? 0).toFixed(1)}
                       </span>
-                      <span className="text-slate-400">
+                      <span className="text-slate-600 dark:text-slate-400">
                         ({doctor.reviewCount ?? 0} patient reviews)
                       </span>
+                    </p>
+                  ) : (
+                    <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+                      No patient reviews yet
                     </p>
                   )}
                   <div className="mt-4 flex flex-wrap gap-2">
                     {doctor.qualifications.map((qualification, index) => (
                       <Badge
                         key={`${qualification}-${index}`}
-                        className="border-slate-700 bg-slate-800 text-slate-300"
+                        className="border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
                       >
                         {qualification}
                       </Badge>
                     ))}
                     {typeof doctor.experienceYears === "number" && (
-                      <Badge className="border-cyan-400/20 bg-cyan-400/10 text-cyan-200">
+                      <Badge className="border-cyan-200 bg-cyan-50 text-cyan-800 dark:border-cyan-400/20 dark:bg-cyan-400/10 dark:text-cyan-200">
                         {doctor.experienceYears} years experience
                       </Badge>
                     )}
+                    <Badge className="border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                      <UsersRound aria-hidden="true" />
+                      Total consultations:{" "}
+                      {doctor.totalConsultations?.toLocaleString() ??
+                        "Not available"}
+                    </Badge>
                   </div>
                 </div>
-                <div className="shrink-0 rounded-2xl border border-teal-400/15 bg-slate-950/40 p-4 sm:min-w-44">
-                  <p className="text-xs text-slate-400">Consultation fee from</p>
-                  <p className="mt-1 text-2xl font-semibold text-white">
+                <div className="shrink-0 rounded-2xl border border-teal-200 bg-white/70 p-4 dark:border-teal-400/15 dark:bg-slate-950/40 sm:min-w-44">
+                  <p className="text-xs text-slate-600 dark:text-slate-400">Consultation fee from</p>
+                  <p className="mt-1 text-2xl font-semibold text-slate-900 dark:text-white">
                     ৳
                     {new Intl.NumberFormat("en-BD", {
                       maximumFractionDigits: 2,
@@ -606,35 +671,42 @@ function DoctorProfileContent() {
             </Card>
 
             <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_390px]">
-              <Card className="rounded-2xl border border-slate-800 bg-slate-900/60 py-0 text-slate-100 backdrop-blur-xl">
+              <Card className="rounded-2xl border border-slate-200 bg-white/80 py-0 text-slate-900 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-100">
                 <CardHeader className="p-5 sm:p-6">
                   <CardTitle className="text-lg">About the specialist</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-5 px-5 pb-6 sm:px-6">
-                  <p className="whitespace-pre-line text-sm leading-7 text-slate-300">
+                  <p className="whitespace-pre-line text-sm leading-7 text-slate-700 dark:text-slate-300">
                     {doctor.bio ||
                       "This specialist has not added a profile description yet."}
                   </p>
                   {(doctor.location || doctor.clinicAffiliation) && (
-                    <p className="flex items-start gap-2 border-t border-slate-800 pt-4 text-sm text-slate-400">
+                    <div className="flex items-start gap-2 border-t border-slate-200 pt-4 text-sm text-slate-600 dark:border-slate-800 dark:text-slate-400">
                       <MapPin
-                        className="mt-0.5 size-4 shrink-0 text-teal-300"
+                        className="mt-0.5 size-4 shrink-0 text-teal-700 dark:text-teal-300"
                         aria-hidden="true"
                       />
-                      {[doctor.clinicAffiliation, doctor.location]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </p>
+                      <div>
+                        <p className="font-medium text-slate-800 dark:text-slate-200">
+                          Affiliated hospital / clinic
+                        </p>
+                        <p className="mt-1">
+                          {[doctor.clinicAffiliation, doctor.location]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                      </div>
+                    </div>
                   )}
                   <div className="flex flex-wrap gap-2">
-                    {doctor.availableModes.includes("ONLINE") && (
-                      <Badge className="border-cyan-400/20 bg-cyan-400/10 text-cyan-200">
+                    {availableModes.has("ONLINE") && (
+                      <Badge className="border-cyan-200 bg-cyan-50 text-cyan-800 dark:border-cyan-400/20 dark:bg-cyan-400/10 dark:text-cyan-200">
                         <Video aria-hidden="true" />
                         Telehealth available
                       </Badge>
                     )}
-                    {doctor.availableModes.includes("IN_PERSON") && (
-                      <Badge className="border-emerald-400/20 bg-emerald-400/10 text-emerald-200">
+                    {availableModes.has("IN_PERSON") && (
+                      <Badge className="border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-200">
                         <Building2 aria-hidden="true" />
                         Clinic visits available
                       </Badge>
@@ -643,10 +715,10 @@ function DoctorProfileContent() {
                 </CardContent>
               </Card>
 
-              <Card className="rounded-2xl border border-slate-800 bg-slate-900/60 py-0 text-slate-100 backdrop-blur-xl">
-                <CardHeader className="border-b border-slate-800 p-5">
+              <Card className="rounded-2xl border border-slate-200 bg-white/80 py-0 text-slate-900 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-100">
+                <CardHeader className="border-b border-slate-200 p-5 dark:border-slate-800">
                   <CardTitle className="text-lg">Book a consultation</CardTitle>
-                  <p className="text-sm text-slate-400">
+                  <p className="text-sm text-slate-600 dark:text-slate-400">
                     Select a highlighted date, then choose an open time.
                   </p>
                 </CardHeader>
@@ -660,7 +732,7 @@ function DoctorProfileContent() {
                       <p className="mt-3 text-sm font-medium">
                         No available slots
                       </p>
-                      <p className="mt-1 text-xs text-slate-400">
+                      <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
                         Please check again later.
                       </p>
                     </div>
@@ -688,7 +760,7 @@ function DoctorProfileContent() {
                                     ),
                                 )
                               }
-                              className="text-slate-300 hover:bg-slate-800 hover:text-white"
+                              className="text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
                             >
                               <ChevronLeft aria-hidden="true" />
                             </Button>
@@ -708,7 +780,7 @@ function DoctorProfileContent() {
                                     ),
                                 )
                               }
-                              className="text-slate-300 hover:bg-slate-800 hover:text-white"
+                              className="text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
                             >
                               <ChevronRight aria-hidden="true" />
                             </Button>
@@ -752,17 +824,17 @@ function DoctorProfileContent() {
                                       onClick={() => setSelectedDate(cell.key)}
                                       className={`mx-auto flex size-9 flex-col items-center justify-center rounded-full text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300 ${
                                         selectedDate === cell.key
-                                          ? "bg-teal-500 font-semibold text-white"
+                                          ? "bg-teal-600 font-semibold text-white dark:bg-teal-500"
                                           : cell.availableCount > 0
-                                            ? "bg-teal-400/10 text-teal-200 hover:bg-teal-400/20"
-                                            : "cursor-not-allowed text-slate-600"
+                                            ? "bg-teal-50 text-teal-800 hover:bg-teal-100 dark:bg-teal-400/10 dark:text-teal-200 dark:hover:bg-teal-400/20"
+                                            : "cursor-not-allowed text-slate-400 dark:text-slate-600"
                                       }`}
                                     >
                                       {cell.day}
                                       {cell.availableCount > 0 && (
                                         <span
                                           aria-hidden="true"
-                                          className={`mt-0.5 size-1 rounded-full ${selectedDate === cell.key ? "bg-white" : "bg-teal-300"}`}
+                                          className={`mt-0.5 size-1 rounded-full ${selectedDate === cell.key ? "bg-white" : "bg-teal-600 dark:bg-teal-300"}`}
                                         />
                                       )}
                                     </button>
@@ -777,13 +849,13 @@ function DoctorProfileContent() {
                             </div>
                           ))}
                         </div>
-                        <p className="mt-2 text-xs text-slate-500">
+                        <p className="mt-2 text-xs text-slate-600 dark:text-slate-500">
                           Teal dots indicate dates with open appointment slots.
                         </p>
                       </section>
 
                       <fieldset className="space-y-2">
-                        <legend className="text-xs font-medium text-slate-400">
+                        <legend className="text-xs font-medium text-slate-600 dark:text-slate-400">
                           Consultation type
                         </legend>
                         <div
@@ -796,8 +868,8 @@ function DoctorProfileContent() {
                               key={filter.value}
                               className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-xs transition ${
                                 modeFilter === filter.value
-                                  ? "border-teal-400/40 bg-teal-400/10 text-teal-100"
-                                  : "border-slate-700 text-slate-400 hover:border-slate-600"
+                                  ? "border-teal-300 bg-teal-50 text-teal-900 dark:border-teal-400/40 dark:bg-teal-400/10 dark:text-teal-100"
+                                  : "border-slate-300 text-slate-600 hover:border-slate-400 dark:border-slate-700 dark:text-slate-400 dark:hover:border-slate-600"
                               }`}
                             >
                               <input
@@ -819,55 +891,82 @@ function DoctorProfileContent() {
                           {selectedDate ? formatDate(selectedDate) : "Choose a date"}
                         </h2>
                         {slotsForSelectedDate.length === 0 ? (
-                          <p className="rounded-xl border border-slate-800 bg-slate-950/40 px-3 py-5 text-center text-sm text-slate-400">
+                          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-5 text-center text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-950/40 dark:text-slate-400">
                             No slots for this date and visit type.
                           </p>
                         ) : (
-                          slotsForSelectedDate.map((slot) => (
-                            <div
-                              key={slot._id}
-                              className="rounded-xl border border-slate-800 bg-slate-950/50 p-3"
-                            >
-                              <div className="flex items-start justify-between gap-3">
-                                <div>
-                                  <p className="flex items-center gap-1.5 text-sm font-medium">
-                                    <Clock3
-                                      className="size-3.5 text-teal-300"
-                                      aria-hidden="true"
-                                    />
-                                    {formatTime(slot.startTime)} -{" "}
-                                    {formatTime(slot.endTime)}
-                                  </p>
-                                  <p className="mt-1 text-xs text-slate-400">
-                                    {formatFee(slot.fee, slot.currency)}
-                                  </p>
-                                </div>
-                                <Badge
-                                  className={
-                                    slot.mode === "ONLINE"
-                                      ? "border-cyan-400/20 bg-cyan-400/10 text-cyan-200"
-                                      : "border-emerald-400/20 bg-emerald-400/10 text-emerald-200"
-                                  }
-                                >
-                                  {slot.mode === "ONLINE" ? (
-                                    <Video aria-hidden="true" />
-                                  ) : (
-                                    <Building2 aria-hidden="true" />
-                                  )}
-                                  {slot.mode === "ONLINE" ? "Telehealth" : "Clinic"}
-                                </Badge>
-                              </div>
-                              <Button
-                                type="button"
-                                size="sm"
-                                className="mt-3 w-full bg-teal-600 text-white hover:bg-teal-500"
-                                onClick={() => openBooking(slot)}
+                          slotsForSelectedDate.map((slot) => {
+                            const canBook = isBookableSlot(slot);
+                            return (
+                              <div
+                                key={slot._id}
+                                className={`rounded-xl border p-3 ${
+                                  canBook
+                                    ? "border-slate-200 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-950/50"
+                                    : "border-slate-200 bg-slate-100/80 opacity-70 dark:border-slate-800 dark:bg-slate-950/30"
+                                }`}
                               >
-                                <ArrowUpRight aria-hidden="true" />
-                                Continue to booking
-                              </Button>
-                            </div>
-                          ))
+                                <div className="flex items-start justify-between gap-3">
+                                  <div>
+                                    <p className="flex items-center gap-1.5 text-sm font-medium">
+                                      <Clock3
+                                        className="size-3.5 text-teal-700 dark:text-teal-300"
+                                        aria-hidden="true"
+                                      />
+                                      {formatTime(slot.startTime)} -{" "}
+                                      {formatTime(slot.endTime)}
+                                    </p>
+                                    <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                                      {formatFee(slot.fee, slot.currency)}
+                                    </p>
+                                  </div>
+                                  <Badge
+                                    className={
+                                      !canBook
+                                        ? "border-slate-300 bg-slate-200 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400"
+                                        : slot.mode === "ONLINE"
+                                          ? "border-cyan-200 bg-cyan-50 text-cyan-800 dark:border-cyan-400/20 dark:bg-cyan-400/10 dark:text-cyan-200"
+                                          : "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-200"
+                                    }
+                                  >
+                                    {slot.mode === "ONLINE" ? (
+                                      <Video aria-hidden="true" />
+                                    ) : (
+                                      <Building2 aria-hidden="true" />
+                                    )}
+                                    {canBook
+                                      ? slot.mode === "ONLINE"
+                                        ? "Telehealth"
+                                        : "Clinic"
+                                      : slot.isAvailable
+                                        ? "Fully booked"
+                                        : "Unavailable"}
+                                  </Badge>
+                                </div>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  disabled={!canBook}
+                                  aria-label={
+                                    canBook
+                                      ? `Continue to booking for ${formatTime(slot.startTime)}`
+                                      : `${formatTime(slot.startTime)} slot is ${slot.isAvailable ? "fully booked" : "unavailable"}`
+                                  }
+                                  className={`mt-3 w-full ${
+                                    canBook
+                                      ? "bg-teal-600 text-white hover:bg-teal-500"
+                                      : "cursor-not-allowed bg-slate-300 text-slate-600 hover:bg-slate-300 dark:bg-slate-800 dark:text-slate-500 dark:hover:bg-slate-800"
+                                  }`}
+                                  onClick={() => openBooking(slot)}
+                                >
+                                  {canBook && <ArrowUpRight aria-hidden="true" />}
+                                  {canBook
+                                    ? "Continue to booking"
+                                    : "Unavailable"}
+                                </Button>
+                              </div>
+                            );
+                          })
                         )}
                       </section>
                     </>
@@ -894,9 +993,9 @@ function DoctorProfileContent() {
 
           {selectedSlot && doctor && (
             <div className="mt-4 space-y-4">
-              <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900/60">
                 <p className="font-medium">{doctor.name}</p>
-                <p className="mt-1 text-sm text-slate-400">
+                <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
                   {formatDate(selectedSlot.date)} ·{" "}
                   {formatTime(selectedSlot.startTime)} -{" "}
                   {formatTime(selectedSlot.endTime)}
@@ -905,21 +1004,21 @@ function DoctorProfileContent() {
                   <Badge
                     className={
                       selectedSlot.mode === "ONLINE"
-                        ? "border-cyan-400/20 bg-cyan-400/10 text-cyan-200"
-                        : "border-emerald-400/20 bg-emerald-400/10 text-emerald-200"
+                        ? "border-cyan-200 bg-cyan-50 text-cyan-800 dark:border-cyan-400/20 dark:bg-cyan-400/10 dark:text-cyan-200"
+                        : "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-200"
                     }
                   >
                     {selectedSlot.mode === "ONLINE" ? "Telehealth video" : "Clinic visit"}
                   </Badge>
-                  <span className="font-semibold text-white">
+                  <span className="font-semibold text-slate-900 dark:text-white">
                     {formatFee(selectedSlot.fee, selectedSlot.currency)}
                   </span>
                 </div>
               </div>
 
               {!session ? (
-                <div className="space-y-3 rounded-xl border border-amber-400/20 bg-amber-400/5 p-4">
-                  <p className="text-sm text-amber-100">
+                <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-400/20 dark:bg-amber-400/5">
+                  <p className="text-sm text-amber-900 dark:text-amber-100">
                     Sign in with a patient account to book this consultation.
                   </p>
                   <Button asChild className="w-full bg-teal-600 text-white hover:bg-teal-500">
@@ -927,17 +1026,17 @@ function DoctorProfileContent() {
                   </Button>
                 </div>
               ) : session.user.role !== "PATIENT" ? (
-                <p role="alert" className="text-sm text-rose-300">
+                <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">
                   Only patient accounts can book a consultation.
                 </p>
               ) : (
                 <>
                   {aiTriageSummary && (
-                    <div className="rounded-xl border border-cyan-400/20 bg-cyan-400/5 p-3">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-cyan-200">
+                    <div className="rounded-xl border border-cyan-200 bg-cyan-50 p-3 dark:border-cyan-400/20 dark:bg-cyan-400/5">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-cyan-800 dark:text-cyan-200">
                         AI triage summary to share with your specialist
                       </p>
-                      <p className="mt-1.5 text-sm leading-6 text-slate-200">
+                      <p className="mt-1.5 text-sm leading-6 text-slate-700 dark:text-slate-200">
                         {aiTriageSummary}
                       </p>
                     </div>
@@ -985,19 +1084,20 @@ function DoctorProfileContent() {
                           setSelectedPaymentMethod(method ?? "");
                         }}
                         disabled={
-                          isLoadingPaymentMethods || paymentMethods.length <= 1
+                          isLoadingPaymentMethods ||
+                          compatiblePaymentMethods.length <= 1
                         }
                         className="pl-10"
                         aria-describedby="payment-method-help"
                       >
                         {isLoadingPaymentMethods ? (
                           <option value="">Loading configured gateway…</option>
-                        ) : paymentMethods.length === 0 ? (
+                        ) : compatiblePaymentMethods.length === 0 ? (
                           <option value="">No gateway configured</option>
                         ) : (
-                          paymentMethods.map((method) => (
+                          compatiblePaymentMethods.map((method) => (
                             <option key={method} value={method}>
-                              {paymentMethodLabel(method)}
+                              {paymentMethodLabel(method, selectedSlot.currency)}
                             </option>
                           ))
                         )}
@@ -1010,7 +1110,7 @@ function DoctorProfileContent() {
                       Checkout uses the gateway currently configured by the clinic.
                     </p>
                     {isLoadingPaymentMethods && (
-                      <p role="status" className="text-xs text-slate-400">
+                      <p role="status" className="text-xs text-slate-600 dark:text-slate-400">
                         <LoaderCircle
                           className="mr-1 inline size-3 animate-spin"
                           aria-hidden="true"
@@ -1020,15 +1120,17 @@ function DoctorProfileContent() {
                     )}
                     {paymentMethodError && (
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p role="alert" className="text-xs text-rose-300">
+                        <p role="alert" className="text-xs text-rose-700 dark:text-rose-300">
                           {paymentMethodError}
                         </p>
                         <Button
                           type="button"
                           variant="ghost"
                           size="sm"
-                          onClick={() => void loadPaymentMethods()}
-                          className="text-teal-200 hover:bg-teal-400/10"
+                          onClick={() =>
+                            void loadPaymentMethods(selectedSlot.currency)
+                          }
+                          className="text-teal-700 hover:bg-teal-50 dark:text-teal-200 dark:hover:bg-teal-400/10"
                         >
                           Retry
                         </Button>
@@ -1039,13 +1141,13 @@ function DoctorProfileContent() {
                   {bookingError && (
                     <div
                       role="alert"
-                      className="rounded-xl border border-rose-400/20 bg-rose-400/5 p-3 text-sm text-rose-200"
+                      className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-400/20 dark:bg-rose-400/5 dark:text-rose-200"
                     >
                       {bookingError}
                       {bookingError.includes("Continue from your appointments") && (
                         <Link
                           href="/dashboard/patient/appointments"
-                          className="mt-2 block font-medium text-teal-200 underline underline-offset-4"
+                          className="mt-2 block font-medium text-teal-700 underline underline-offset-4 dark:text-teal-200"
                           onClick={() => setIsBookingOpen(false)}
                         >
                           Go to my appointments
@@ -1060,8 +1162,9 @@ function DoctorProfileContent() {
                     disabled={
                       bookingSlotId !== null ||
                       isLoadingPaymentMethods ||
-                      paymentMethods.length === 0 ||
-                      !selectedPaymentMethod
+                      compatiblePaymentMethods.length === 0 ||
+                      !selectedPaymentMethod ||
+                      !compatiblePaymentMethods.includes(selectedPaymentMethod)
                     }
                     onClick={() => void bookSelectedSlot()}
                   >
@@ -1072,9 +1175,9 @@ function DoctorProfileContent() {
                     )}
                     {bookingSlotId
                       ? "Preparing secure checkout…"
-                      : "Proceed to secure payment"}
+                      : "Proceed to Secure Payment"}
                   </Button>
-                  <p className="text-center text-xs text-slate-500">
+                  <p                   className="text-center text-xs text-slate-600 dark:text-slate-500">
                     Your appointment is reserved only after the server confirms
                     slot availability.
                   </p>
