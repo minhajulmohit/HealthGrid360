@@ -14,6 +14,9 @@ app.use(
 );
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: false, limit: "1mb" }));
+app.get("/", (_request, response) => {
+  response.status(200).type("text/plain").send("HealthGrid360 API is running.");
+});
 app.use("/api", apiRouter);
 app.use(notFound);
 app.use(errorHandler);

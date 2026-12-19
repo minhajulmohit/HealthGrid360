@@ -15,6 +15,14 @@ function ensureDatabaseConnection() {
 }
 
 export default async function handler(request: Request, response: Response) {
+  if (
+    request.method === "GET" &&
+    (request.url ?? "/").split("?")[0] === "/"
+  ) {
+    app(request, response);
+    return;
+  }
+
   try {
     await ensureDatabaseConnection();
   } catch (error) {

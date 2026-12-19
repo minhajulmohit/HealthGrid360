@@ -44,6 +44,14 @@ after(async () => {
   });
 });
 
+test("root route returns a simple server status without database connection", async () => {
+  const response = await fetch(`${baseUrl}/`);
+  const payload = await response.text();
+
+  assert.equal(response.status, 200);
+  assert.equal(payload, "HealthGrid360 API is running.");
+});
+
 test("health reports when MongoDB is not connected", async () => {
   const response = await fetch(`${baseUrl}/api/health`);
   const payload = await response.json();

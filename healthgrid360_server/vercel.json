@@ -2,14 +2,14 @@
   "version": 2,
   "builds": [
     {
-      "src": "healthgrid360_server/src/vercel.ts",
+      "src": "src/vercel.ts",
       "use": "@vercel/node"
     }
   ],
   "routes": [
     {
       "src": "/(.*)",
-      "dest": "healthgrid360_server/src/vercel.ts"
+      "dest": "src/vercel.ts"
     }
   ]
 }
