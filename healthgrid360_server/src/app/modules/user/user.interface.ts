@@ -9,6 +9,15 @@ export interface UserProfile {
   clinicAffiliation: string | null;
   emailVerified: boolean;
   phoneNumber: string;
+  age: number | null;
+  gender: PatientGender | null;
+  bloodGroup: BloodGroup | null;
+  emergencyContactName: string;
+  emergencyContactPhone: string;
+  homeAddress: string;
+  knownAllergies: string;
+  chronicConditions: string;
+  pastSurgeries: string;
   bio: string;
   medicalRegistrationNumber: string;
   bmdcCertificateUrl: string;
@@ -22,6 +31,22 @@ export interface UserProfile {
   verificationStatus: VerificationStatus;
   accessibilityPreferences: AccessibilityPreferences;
 }
+
+export type PatientGender =
+  | "FEMALE"
+  | "MALE"
+  | "OTHER"
+  | "PREFER_NOT_TO_SAY";
+
+export type BloodGroup =
+  | "A+"
+  | "A-"
+  | "B+"
+  | "B-"
+  | "AB+"
+  | "AB-"
+  | "O+"
+  | "O-";
 
 export type VerificationStatus =
   | "NOT_SUBMITTED"
@@ -72,6 +97,15 @@ export interface UpdateUserProfileInput {
   image?: string | null;
   clinicAffiliation?: string;
   phoneNumber?: string;
+  age?: number | null;
+  gender?: PatientGender | null;
+  bloodGroup?: BloodGroup | null;
+  emergencyContactName?: string;
+  emergencyContactPhone?: string;
+  homeAddress?: string;
+  knownAllergies?: string;
+  chronicConditions?: string;
+  pastSurgeries?: string;
   bio?: string;
   medicalRegistrationNumber?: string;
   bmdcCertificateUrl?: string | null;

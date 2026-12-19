@@ -8,6 +8,7 @@ export type DashboardRole = keyof typeof DASHBOARD_HOME_PATHS;
 
 const legacyPathMappings = [
   { legacy: "/patient/appointments", canonical: "/dashboard/patient/appointments" },
+  { legacy: "/patient/profile", canonical: "/dashboard/patient/profile" },
   { legacy: "/patient/history", canonical: "/dashboard/patient/payments" },
   { legacy: "/patient/ai-triage", canonical: "/dashboard/patient/ai-triage" },
   { legacy: "/operator/patients", canonical: "/dashboard/operator/queue" },

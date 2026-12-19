@@ -2,6 +2,8 @@ import mongoose, { Schema } from "mongoose";
 import type { UserRole } from "../../interfaces/auth.js";
 import type {
   AccessibilityPreferences,
+  BloodGroup,
+  PatientGender,
   ProfessionalLinks,
 } from "./user.interface.js";
 
@@ -9,6 +11,15 @@ export interface UserDocument extends mongoose.Document<mongoose.Types.ObjectId>
   name: string;
   email: string;
   phoneNumber?: string;
+  age?: number | null;
+  gender?: PatientGender | null;
+  bloodGroup?: BloodGroup | null;
+  emergencyContactName?: string;
+  emergencyContactPhone?: string;
+  homeAddress?: string;
+  knownAllergies?: string;
+  chronicConditions?: string;
+  pastSurgeries?: string;
   bio?: string;
   medicalRegistrationNumber?: string;
   bmdcCertificateUrl?: string;
@@ -39,6 +50,23 @@ const userSchema = new Schema<UserDocument>(
     },
     image: { type: String, default: null },
     phoneNumber: { type: String, default: "" },
+    age: { type: Number, min: 0, max: 130, default: null },
+    gender: {
+      type: String,
+      enum: ["FEMALE", "MALE", "OTHER", "PREFER_NOT_TO_SAY"],
+      default: null,
+    },
+    bloodGroup: {
+      type: String,
+      enum: ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"],
+      default: null,
+    },
+    emergencyContactName: { type: String, default: "", maxlength: 120 },
+    emergencyContactPhone: { type: String, default: "", maxlength: 32 },
+    homeAddress: { type: String, default: "", maxlength: 500 },
+    knownAllergies: { type: String, default: "", maxlength: 2000 },
+    chronicConditions: { type: String, default: "", maxlength: 2000 },
+    pastSurgeries: { type: String, default: "", maxlength: 2000 },
     bio: { type: String, default: "", maxlength: 1600 },
     medicalRegistrationNumber: { type: String, default: "", maxlength: 80 },
     bmdcCertificateUrl: { type: String, default: "", maxlength: 2048 },

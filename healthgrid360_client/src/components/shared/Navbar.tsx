@@ -77,7 +77,7 @@ const ROLE_MENU_ITEMS = {
   PATIENT: [
     { label: "Dashboard", href: "/dashboard/patient", Icon: LayoutDashboard },
     { label: "My Appointments", href: "/dashboard/patient/appointments", Icon: CalendarDays },
-    { label: "Profile Settings", href: "/profile", Icon: Settings },
+    { label: "Profile Settings", href: "/dashboard/patient/profile", Icon: Settings },
   ],
   OPERATOR: [
     { label: "Dashboard", href: "/dashboard/operator", Icon: LayoutDashboard },

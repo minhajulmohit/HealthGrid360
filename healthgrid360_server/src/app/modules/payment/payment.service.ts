@@ -4,6 +4,8 @@ import { AppError } from "../../utils/AppError.js";
 import { AppointmentModel } from "../appointment/appointment.model.js";
 import { Slot } from "../slot/slot.model.js";
 import { UserModel } from "../user/user.model.js";
+import { DoctorModel } from "../doctor/doctor.model.js";
+import { DepartmentModel } from "../department/department.model.js";
 import { Payment } from "./payment.model.js";
 import { getSslCommerzConfig } from "./sslcommerz.config.js";
 import type { IPaymentDocument, PaymentStatus } from "./payment.interface.js";
@@ -14,6 +16,10 @@ function providerSelected(): "sslcommerz" | "stripe" {
   const provider = (process.env.PAYMENT_PROVIDER || "").toLowerCase();
   if (provider === "sslcommerz" || provider === "stripe") return provider;
   throw new AppError("PAYMENT_PROVIDER must be sslcommerz or stripe.", 503);
+}
+
+export function getActivePaymentMethod() {
+  return providerSelected();
 }
 
 async function findAppointment(appointmentId: string, patientId: string) {
@@ -186,6 +192,141 @@ export async function initiatePayment(appointmentId: string, patientId: string) 
   return providerSelected() === "sslcommerz"
     ? sslInitiate(appointmentId, patientId)
     : stripeInitiate(appointmentId, patientId);
+}
+
+function getConfiguredProvider(): "sslcommerz" | "stripe" | null {
+  const provider = (process.env.PAYMENT_PROVIDER || "").toLowerCase();
+  return provider === "sslcommerz" || provider === "stripe" ? provider : null;
+}
+
+export async function listPatientPayments(patientId: string) {
+  const paymentRecords = await Payment.find({ patientId })
+    .sort({ createdAt: -1 })
+    .lean();
+  const appointmentIds = [
+    ...new Set(
+      paymentRecords
+        .map(({ appointmentId }) => appointmentId)
+        .filter((id) => mongoose.isValidObjectId(id)),
+    ),
+  ];
+  const appointments =
+    appointmentIds.length > 0
+      ? await AppointmentModel.find({ _id: { $in: appointmentIds } }).lean()
+      : [];
+  const appointmentsById = new Map(
+    appointments.map((appointment) => [String(appointment._id), appointment]),
+  );
+  const doctorIds = [
+    ...new Set(appointments.map(({ doctorId }) => doctorId)),
+  ];
+  const doctorUserIds = doctorIds.filter((id) => mongoose.isValidObjectId(id));
+  const [doctors, doctorUsers, patient] = await Promise.all([
+    doctorIds.length > 0
+      ? DoctorModel.find({ userId: { $in: doctorIds } })
+          .select("userId name avatarUrl departmentId clinicAffiliation location")
+          .lean()
+      : Promise.resolve([]),
+    doctorUserIds.length > 0
+      ? UserModel.find({ _id: { $in: doctorUserIds } })
+          .select("_id image")
+          .lean()
+      : Promise.resolve([]),
+    UserModel.findById(patientId).select("name image").lean(),
+  ]);
+  const departmentIds = [
+    ...new Set(doctors.map(({ departmentId }) => departmentId.toString())),
+  ];
+  const departments =
+    departmentIds.length > 0
+      ? await DepartmentModel.find({ _id: { $in: departmentIds } })
+          .select("_id name")
+          .lean()
+      : [];
+  const doctorsById = new Map(doctors.map((doctor) => [doctor.userId, doctor]));
+  const doctorUsersById = new Map(
+    doctorUsers.map((user) => [user._id.toString(), user]),
+  );
+  const departmentsById = new Map(
+    departments.map((department) => [
+      department._id.toString(),
+      department,
+    ]),
+  );
+  const settledByCurrency = new Map<string, number>();
+  let settledCount = 0;
+
+  const payments = paymentRecords.map((payment) => {
+    const appointment = appointmentsById.get(payment.appointmentId);
+    const doctor = appointment
+      ? doctorsById.get(appointment.doctorId)
+      : undefined;
+    const doctorUser = appointment
+      ? doctorUsersById.get(appointment.doctorId)
+      : undefined;
+    const department = doctor
+      ? departmentsById.get(doctor.departmentId.toString())
+      : undefined;
+
+    if (payment.status === "PAID") {
+      settledCount += 1;
+      settledByCurrency.set(
+        payment.currency,
+        (settledByCurrency.get(payment.currency) || 0) + payment.amount,
+      );
+    }
+
+    return {
+      id: String(payment._id),
+      appointmentId: payment.appointmentId,
+      transactionId: payment.providerTransactionId,
+      provider: payment.provider,
+      amount: payment.amount,
+      currency: payment.currency,
+      status: payment.status,
+      createdAt: payment.createdAt,
+      serviceCharge:
+        appointment && Math.abs(payment.amount - appointment.fee) < 0.01
+          ? 0
+          : null,
+      patient: patient
+        ? { name: patient.name, avatarUrl: patient.image ?? null }
+        : null,
+      appointment: appointment
+        ? {
+            date: appointment.date,
+            startTime: appointment.startTime,
+            endTime: appointment.endTime,
+            fee: appointment.fee,
+            currency: appointment.currency,
+            mode: appointment.mode,
+            clinicAffiliation: appointment.clinicAffiliation,
+            doctor: {
+              name: doctor?.name || appointment.doctorName,
+              avatarUrl: doctor?.avatarUrl || doctorUser?.image || null,
+              specialty: department?.name || null,
+              clinicAffiliation:
+                doctor?.clinicAffiliation ||
+                appointment.clinicAffiliation ||
+                null,
+              location: doctor?.location || null,
+            },
+          }
+        : null,
+    };
+  });
+
+  return {
+    payments,
+    summary: {
+      settledCount,
+      settledByCurrency: [...settledByCurrency].map(([currency, amount]) => ({
+        currency,
+        amount,
+      })),
+    },
+    activeProvider: getConfiguredProvider(),
+  };
 }
 
 async function setAppointmentStatus(

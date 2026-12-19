@@ -7,6 +7,8 @@ export interface IAITriage {
   gender?: "MALE" | "FEMALE" | "OTHER" | "PREFER_NOT_TO_SAY";
   suggestedDepartment: string;
   reason?: string;
+  severity?: "LOW" | "MODERATE" | "URGENT";
+  precautionaryAdvice?: string;
   disclaimer: string;
   aiModel: string;
   createdAt?: Date;

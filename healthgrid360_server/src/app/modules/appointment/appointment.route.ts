@@ -28,6 +28,13 @@ appointmentRouter.post(
   validateRequest(createAppointmentValidation),
   postAppointment,
 );
+appointmentRouter.post(
+  "/book",
+  requireAuth,
+  requireRole("PATIENT"),
+  validateRequest(createAppointmentValidation),
+  postAppointment,
+);
 appointmentRouter.get(
   "/my-appointments",
   requireAuth,

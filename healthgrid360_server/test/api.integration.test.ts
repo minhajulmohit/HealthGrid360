@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
 import { app } from "../src/app.js";
 import {
+  createAppointmentValidation,
   appointmentPrescriptionValidation,
   updateAppointmentStatusValidation,
 } from "../src/app/modules/appointment/appointment.validation.js";
@@ -12,6 +13,7 @@ import {
   createSlotValidation,
   updateSlotScheduleValidation,
 } from "../src/app/modules/slot/slot.validation.js";
+import { triageResultSchema } from "../src/app/modules/ai/ai.validation.js";
 import { updateUserProfileSchema } from "../src/app/modules/user/user.validation.js";
 import { UserModel } from "../src/app/modules/user/user.model.js";
 import {
@@ -55,6 +57,71 @@ test("protected appointment routes reject missing credentials", async () => {
 
   assert.equal(response.status, 401);
   assert.equal(payload.message, "Authentication required.");
+});
+
+test("patient payment history requires authentication", async () => {
+  const response = await fetch(`${baseUrl}/api/payments/my-payments`);
+  const payload = await response.json();
+
+  assert.equal(response.status, 401);
+  assert.equal(payload.message, "Authentication required.");
+});
+
+test("patient payment methods require authentication", async () => {
+  const response = await fetch(`${baseUrl}/api/payments/methods`);
+  const payload = await response.json();
+
+  assert.equal(response.status, 401);
+  assert.equal(payload.message, "Authentication required.");
+});
+
+test("appointment booking validates and accepts optional patient notes", () => {
+  const result = createAppointmentValidation.safeParse({
+    body: {
+      slotId: "507f1f77bcf86cd799439011",
+      patientNotes: "  Persistent cough and fever.  ",
+    },
+  });
+  const tooLong = createAppointmentValidation.safeParse({
+    body: {
+      slotId: "507f1f77bcf86cd799439011",
+      patientNotes: "x".repeat(2001),
+    },
+  });
+
+  assert.equal(result.success, true);
+  assert.equal(tooLong.success, false);
+  if (result.success) {
+    assert.equal(result.data.body.patientNotes, "Persistent cough and fever.");
+  }
+});
+
+test("AI triage responses require a valid preliminary severity and guidance", () => {
+  const valid = triageResultSchema.safeParse({
+    suggestedDepartment: "Cardiology",
+    reason: "Chest discomfort may need specialist assessment.",
+    severity: "MODERATE",
+    precautionaryAdvice: "Seek prompt medical advice if symptoms persist.",
+  });
+  const invalidSeverity = triageResultSchema.safeParse({
+    suggestedDepartment: "Cardiology",
+    reason: "Needs assessment.",
+    severity: "CRITICAL",
+    precautionaryAdvice: "Seek care.",
+  });
+
+  assert.equal(valid.success, true);
+  assert.equal(invalidSeverity.success, false);
+});
+
+test("public doctor search validates catalog filters without authentication", async () => {
+  const response = await fetch(
+    `${baseUrl}/api/doctors/public?minFee=not-a-number`,
+  );
+  const payload = await response.json();
+
+  assert.equal(response.status, 400);
+  assert.match(payload.message, /minFee/);
 });
 
 test("operator analytics requires operator authentication", async () => {
@@ -326,6 +393,34 @@ test("operator profile validation accepts typed accessibility preferences", () =
   });
 
   assert.equal(result.success, true);
+});
+
+test("patient profile validation accepts health details and rejects invalid age", () => {
+  const valid = updateUserProfileSchema.safeParse({
+    body: {
+      age: 34,
+      gender: "PREFER_NOT_TO_SAY",
+      bloodGroup: "O+",
+      emergencyContactName: "Emergency contact",
+      emergencyContactPhone: "+8801700000000",
+      homeAddress: "Dhaka",
+      knownAllergies: "None known",
+      chronicConditions: "Hypertension",
+      pastSurgeries: "",
+      accessibilityPreferences: {
+        isSoundEnabled: true,
+        isSpeechEnabled: false,
+        highContrast: false,
+        reducedMotion: false,
+      },
+    },
+  });
+  const invalidAge = updateUserProfileSchema.safeParse({
+    body: { age: 131 },
+  });
+
+  assert.equal(valid.success, true);
+  assert.equal(invalidAge.success, false);
 });
 
 test("operator profile validation accepts incomplete draft fields and optional details", () => {

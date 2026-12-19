@@ -38,6 +38,11 @@ doctorRouter.get(
   validateRequest(doctorSearchValidation),
   searchDoctorsController,
 );
+doctorRouter.get(
+  "/public",
+  validateRequest(doctorSearchValidation),
+  searchDoctorsController,
+);
 doctorRouter.get("/top-rated", topRatedDoctorsController);
 doctorRouter.get(
   "/:id",

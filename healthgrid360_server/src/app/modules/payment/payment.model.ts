@@ -21,6 +21,7 @@ const paymentSchema = new Schema<IPaymentDocument>(
 );
 
 paymentSchema.index({ appointmentId: 1, status: 1 });
+paymentSchema.index({ patientId: 1, createdAt: -1 });
 paymentSchema.index({ status: 1, createdAt: -1 });
 paymentSchema.index({ createdAt: -1 });
 

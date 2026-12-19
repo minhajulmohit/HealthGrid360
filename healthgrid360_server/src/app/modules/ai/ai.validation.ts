@@ -17,3 +17,10 @@ export const triageValidation = z.object({
   params: z.object({}).optional(),
   query: z.object({}).optional(),
 });
+
+export const triageResultSchema = z.object({
+  suggestedDepartment: z.string().trim().min(1).max(80),
+  reason: z.string().trim().min(1).max(500),
+  severity: z.enum(["LOW", "MODERATE", "URGENT"]),
+  precautionaryAdvice: z.string().trim().min(1).max(500),
+});

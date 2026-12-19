@@ -12,6 +12,7 @@ import { Slot } from "../slot/slot.model.js";
 import { UserModel } from "../user/user.model.js";
 import { AITriage } from "../ai/ai.model.js";
 import { DoctorModel } from "../doctor/doctor.model.js";
+import { DepartmentModel } from "../department/department.model.js";
 import { PaymentModel } from "../payment/payment.model.js";
 
 function isDuplicateKeyError(error: unknown) {
@@ -79,6 +80,7 @@ export async function createAppointment(
       fee: slot.fee,
       currency: slot.currency,
       mode: slot.mode,
+      patientNotes: input.patientNotes ?? "",
       status: "PENDING",
       paymentStatus: "PENDING",
     });
@@ -100,7 +102,65 @@ export async function createAppointment(
 }
 
 export async function listPatientAppointments(patientId: string) {
-  return AppointmentModel.find({ patientId }).sort({ createdAt: -1 }).lean();
+  const appointments = await AppointmentModel.find({ patientId })
+    .sort({ createdAt: -1 })
+    .lean();
+  if (appointments.length === 0) return [];
+
+  const doctorIds = [...new Set(appointments.map(({ doctorId }) => doctorId))];
+  const userIds = doctorIds.filter((doctorId) =>
+    mongoose.isValidObjectId(doctorId),
+  );
+  const [doctors, users] = await Promise.all([
+    DoctorModel.find({ userId: { $in: doctorIds } })
+      .select("userId name avatarUrl departmentId clinicAffiliation location")
+      .lean(),
+    userIds.length > 0
+      ? UserModel.find({ _id: { $in: userIds } })
+          .select("_id image")
+          .lean()
+      : Promise.resolve([]),
+  ]);
+  const departmentIds = [
+    ...new Set(doctors.map(({ departmentId }) => departmentId.toString())),
+  ];
+  const departments =
+    departmentIds.length > 0
+      ? await DepartmentModel.find({ _id: { $in: departmentIds } })
+          .select("_id name")
+          .lean()
+      : [];
+  const doctorsById = new Map(doctors.map((doctor) => [doctor.userId, doctor]));
+  const usersById = new Map(
+    users.map((user) => [user._id.toString(), user]),
+  );
+  const departmentsById = new Map(
+    departments.map((department) => [
+      department._id.toString(),
+      department,
+    ]),
+  );
+
+  return appointments.map((appointment) => {
+    const doctor = doctorsById.get(appointment.doctorId);
+    const user = usersById.get(appointment.doctorId);
+    const department = doctor
+      ? departmentsById.get(doctor.departmentId.toString())
+      : undefined;
+
+    return {
+      ...appointment,
+      doctor: {
+        id: appointment.doctorId,
+        name: doctor?.name || appointment.doctorName,
+        avatarUrl: doctor?.avatarUrl || user?.image || null,
+        specialty: department?.name || "Specialist",
+        clinicAffiliation:
+          doctor?.clinicAffiliation || appointment.clinicAffiliation || "",
+        location: doctor?.location || "",
+      },
+    };
+  });
 }
 
 export async function listOperatorQueue(doctorId: string) {

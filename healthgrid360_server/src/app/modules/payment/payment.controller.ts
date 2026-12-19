@@ -5,7 +5,9 @@ import {
   handlePaymentFailure,
   handleSslSuccess,
   handleStripeSuccess,
+  getActivePaymentMethod,
   initiatePayment,
+  listPatientPayments,
 } from "./payment.service.js";
 import { AppError } from "../../utils/AppError.js";
 
@@ -13,6 +15,16 @@ export const initiatePaymentController = catchAsync(async (request: Request, res
   if (!request.auth) throw new AppError("Authentication required.", 401);
   const result = await initiatePayment(request.body.appointmentId, request.auth.userId);
   sendResponse(response, 201, { success: true, data: result });
+});
+
+export const listMyPaymentsController = catchAsync(async (request: Request, response: Response) => {
+  if (!request.auth) throw new AppError("Authentication required.", 401);
+  const result = await listPatientPayments(request.auth.userId);
+  sendResponse(response, 200, result);
+});
+
+export const getPaymentMethodsController = catchAsync(async (_request: Request, response: Response) => {
+  sendResponse(response, 200, { methods: [getActivePaymentMethod()] });
 });
 
 export const paymentSuccessController = catchAsync(async (request: Request, response: Response) => {

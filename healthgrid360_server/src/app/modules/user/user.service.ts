@@ -33,6 +33,15 @@ function toUserProfile(user: {
   clinicAffiliation?: string;
   emailVerified: boolean;
   phoneNumber?: string;
+  age?: UserProfile["age"];
+  gender?: UserProfile["gender"];
+  bloodGroup?: UserProfile["bloodGroup"];
+  emergencyContactName?: string;
+  emergencyContactPhone?: string;
+  homeAddress?: string;
+  knownAllergies?: string;
+  chronicConditions?: string;
+  pastSurgeries?: string;
   bio?: string;
   medicalRegistrationNumber?: string;
   bmdcCertificateUrl?: string | null;
@@ -54,6 +63,15 @@ function toUserProfile(user: {
     clinicAffiliation: user.clinicAffiliation || null,
     emailVerified: user.emailVerified,
     phoneNumber: user.phoneNumber ?? "",
+    age: user.age ?? null,
+    gender: user.gender ?? null,
+    bloodGroup: user.bloodGroup ?? null,
+    emergencyContactName: user.emergencyContactName ?? "",
+    emergencyContactPhone: user.emergencyContactPhone ?? "",
+    homeAddress: user.homeAddress ?? "",
+    knownAllergies: user.knownAllergies ?? "",
+    chronicConditions: user.chronicConditions ?? "",
+    pastSurgeries: user.pastSurgeries ?? "",
     bio: user.bio ?? "",
     medicalRegistrationNumber: user.medicalRegistrationNumber ?? "",
     bmdcCertificateUrl: user.bmdcCertificateUrl ?? "",
@@ -113,7 +131,6 @@ export async function updateUserProfile(
 ) {
   const operatorFields: (keyof UpdateUserProfileInput)[] = [
     "clinicAffiliation",
-    "phoneNumber",
     "bio",
     "medicalRegistrationNumber",
     "bmdcCertificateUrl",
@@ -124,17 +141,40 @@ export async function updateUserProfile(
     "languagesSpoken",
     "professionalLinks",
     "videoIntroUrl",
+  ];
+  const patientFields: (keyof UpdateUserProfileInput)[] = [
+    "age",
+    "gender",
+    "bloodGroup",
+    "emergencyContactName",
+    "emergencyContactPhone",
+    "homeAddress",
+    "knownAllergies",
+    "chronicConditions",
+    "pastSurgeries",
+  ];
+  const sharedFields: (keyof UpdateUserProfileInput)[] = [
+    "phoneNumber",
     "accessibilityPreferences",
   ];
-  if (
-    role !== "OPERATOR" &&
-    operatorFields.some((field) => input[field] !== undefined)
-  ) {
-    throw new AppError("Only operators can update these profile fields.", 403);
+  const roleRestrictedFields =
+    role === "PATIENT"
+      ? operatorFields
+      : role === "OPERATOR"
+        ? patientFields
+        : [...operatorFields, ...patientFields, ...sharedFields];
+  if (roleRestrictedFields.some((field) => input[field] !== undefined)) {
+    throw new AppError("These profile fields are not editable for your role.", 403);
   }
 
   const update: UpdateUserProfileInput = {};
-  for (const field of ["name", "image", ...operatorFields] as const) {
+  for (const field of [
+    "name",
+    "image",
+    ...sharedFields,
+    ...operatorFields,
+    ...patientFields,
+  ] as const) {
     const value = input[field];
     if (value !== undefined) {
       Object.assign(update, { [field]: value });

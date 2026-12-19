@@ -85,8 +85,32 @@ export async function searchDoctors(query: DoctorSearchQuery) {
       .lean(),
     DoctorModel.countDocuments(filter),
   ]);
+  const doctorIds = doctors.map(({ userId }) => userId);
+  const availableSlots =
+    doctorIds.length > 0
+      ? await Slot.find({
+          doctorId: { $in: doctorIds },
+          isAvailable: true,
+          date: { $gte: new Date().toISOString().slice(0, 10) },
+          $expr: {
+            $lt: [{ $ifNull: ["$bookedCount", 0] }, "$capacity"],
+          },
+        })
+          .select("doctorId mode")
+          .lean()
+      : [];
+  const modesByDoctor = new Map<string, Set<"ONLINE" | "IN_PERSON">>();
+  for (const slot of availableSlots) {
+    const modes = modesByDoctor.get(slot.doctorId) ?? new Set();
+    modes.add(slot.mode);
+    modesByDoctor.set(slot.doctorId, modes);
+  }
+
   return {
-    doctors,
+    doctors: doctors.map((doctor) => ({
+      ...doctor,
+      availableModes: [...(modesByDoctor.get(doctor.userId) ?? [])],
+    })),
     pagination: { skip: query.skip, limit: query.limit, total },
   };
 }

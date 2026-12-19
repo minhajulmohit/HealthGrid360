@@ -73,6 +73,21 @@ export const updateUserProfileSchema = z.object({
       image: imageSchema.optional(),
       clinicAffiliation: z.string().trim().max(200).optional(),
       phoneNumber: z.string().trim().max(32).optional(),
+      age: z.number().int().min(0).max(130).nullable().optional(),
+      gender: z
+        .enum(["FEMALE", "MALE", "OTHER", "PREFER_NOT_TO_SAY"])
+        .nullable()
+        .optional(),
+      bloodGroup: z
+        .enum(["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"])
+        .nullable()
+        .optional(),
+      emergencyContactName: z.string().trim().max(120).optional(),
+      emergencyContactPhone: z.string().trim().max(32).optional(),
+      homeAddress: z.string().trim().max(500).optional(),
+      knownAllergies: z.string().trim().max(2000).optional(),
+      chronicConditions: z.string().trim().max(2000).optional(),
+      pastSurgeries: z.string().trim().max(2000).optional(),
       bio: z.string().trim().max(1600).optional(),
       medicalRegistrationNumber: z.string().trim().max(80).optional(),
       bmdcCertificateUrl: z

@@ -12,6 +12,8 @@ const aiTriageSchema = new Schema<IAITriageDocument>(
     },
     suggestedDepartment: { type: String, required: true },
     reason: { type: String, trim: true, maxlength: 500, default: "" },
+    severity: { type: String, enum: ["LOW", "MODERATE", "URGENT"] },
+    precautionaryAdvice: { type: String, trim: true, maxlength: 500 },
     disclaimer: { type: String, required: true },
     aiModel: { type: String, required: true },
   },

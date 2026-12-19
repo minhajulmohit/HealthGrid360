@@ -3,6 +3,8 @@ import { requireAuth, requireRole } from "../../middlewares/auth.js";
 import { validateRequest } from "../../middlewares/validateRequest.js";
 import {
   initiatePaymentController,
+  getPaymentMethodsController,
+  listMyPaymentsController,
   paymentCancelController,
   paymentFailController,
   paymentSuccessController,
@@ -15,6 +17,18 @@ import {
 
 export const paymentRouter = Router();
 
+paymentRouter.get(
+  "/my-payments",
+  requireAuth,
+  requireRole("PATIENT"),
+  listMyPaymentsController,
+);
+paymentRouter.get(
+  "/methods",
+  requireAuth,
+  requireRole("PATIENT"),
+  getPaymentMethodsController,
+);
 paymentRouter.post(
   "/initiate",
   requireAuth,

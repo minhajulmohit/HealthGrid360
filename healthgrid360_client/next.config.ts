@@ -8,10 +8,6 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [
       {
-        source: "/dashboard/patient/payments",
-        destination: "/patient/history",
-      },
-      {
         source: "/dashboard/patient/ai-triage",
         destination: "/patient/ai-triage",
       },

@@ -23,7 +23,7 @@ export const uploadRouter = Router();
 uploadRouter.post(
   "/",
   requireAuth,
-  requireRole("OPERATOR"),
+  requireRole("PATIENT", "OPERATOR"),
   upload.single("image"),
   catchAsync(async (request, response) => {
     if (!request.file) {
