@@ -32,3 +32,11 @@
 
 - Frontend: http://localhost:3000
 - API health: http://localhost:5000/api/health
+
+## Vercel deployment
+
+- Set `NEXT_PUBLIC_API_URL` in the frontend project's Vercel environment to
+  `https://healthgrid360server.vercel.app`.
+- Set `CLIENT_URL` in the backend project's Vercel environment to the deployed
+  frontend origin so browser API requests pass CORS checks.
+- Redeploy the frontend after changing its environment variables.

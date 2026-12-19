@@ -1,7 +1,37 @@
 import { getApiAccessToken } from "@/lib/auth-client";
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+function getApiBaseUrl() {
+  const configuredUrl = process.env.NEXT_PUBLIC_API_URL?.trim();
+  if (process.env.NODE_ENV !== "production") {
+    return configuredUrl || "http://localhost:5000";
+  }
+
+  if (!configuredUrl) {
+    return "https://healthgrid360server.vercel.app";
+  }
+
+  try {
+    const hostname = new URL(configuredUrl).hostname.toLowerCase();
+    if (["localhost", "127.0.0.1", "::1", "[::1]"].includes(hostname)) {
+      return "https://healthgrid360server.vercel.app";
+    }
+  } catch {
+    return configuredUrl;
+  }
+
+  return configuredUrl;
+}
+
+const API_BASE_URL = getApiBaseUrl();
+
+function getConnectionErrorMessage(origin: string) {
+  const hint =
+    process.env.NODE_ENV === "development"
+      ? 'Run "npm run dev" from the project root to start both apps.'
+      : "Check that NEXT_PUBLIC_API_URL points to the deployed backend and that it is available.";
+
+  return `Could not connect to the backend at ${origin}. ${hint}`;
+}
 
 export class ApiFetchError extends Error {
   constructor(
@@ -70,7 +100,7 @@ export async function apiFetch(path: string, init: RequestInit = {}) {
     });
   } catch (error) {
     throw new ApiFetchError(
-      `Could not connect to the backend at ${baseUrl.origin}. Run "npm run dev" from the project root to start both apps, and check NEXT_PUBLIC_API_URL if the API is hosted elsewhere.`,
+      getConnectionErrorMessage(baseUrl.origin),
       "NETWORK",
       { cause: error },
     );
@@ -115,7 +145,7 @@ export async function apiFetchPublic(path: string, init: RequestInit = {}) {
     return await fetch(requestUrl, init);
   } catch (error) {
     throw new ApiFetchError(
-      `Could not connect to the backend at ${baseUrl.origin}. Run "npm run dev" from the project root to start both apps, and check NEXT_PUBLIC_API_URL if the API is hosted elsewhere.`,
+      getConnectionErrorMessage(baseUrl.origin),
       "NETWORK",
       { cause: error },
     );
