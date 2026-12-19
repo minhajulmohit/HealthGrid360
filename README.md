@@ -35,8 +35,16 @@
 
 ## Vercel deployment
 
-- Set `NEXT_PUBLIC_API_URL` in the frontend project's Vercel environment to
-  `https://healthgrid360server.vercel.app`.
-- Set `CLIENT_URL` in the backend project's Vercel environment to the deployed
-  frontend origin so browser API requests pass CORS checks.
-- Redeploy the frontend after changing its environment variables.
+Configure the frontend Vercel project with:
+
+- `NEXT_PUBLIC_API_URL=https://healthgrid360server.vercel.app`
+- `BETTER_AUTH_URL=https://<frontend-production-domain>`
+- `BETTER_AUTH_SECRET=<stable-random-secret>`
+- `MONGODB_URI=<same-database-connection-string-as-the-backend>`
+- `MONGODB_DATABASE=HealthGrid360`
+
+Configure the backend Vercel project with `CLIENT_URL` and `BETTER_AUTH_URL`
+both set to the frontend production origin, and use the same MongoDB connection
+string/database as the frontend. Better Auth runs in the frontend's
+`/api/auth` route; its client uses the current site origin, not the backend API
+origin. Redeploy both projects after changing environment variables.
