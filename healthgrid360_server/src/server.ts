@@ -6,6 +6,11 @@ const port = Number(process.env.PORT) || 5000;
 
 async function startServer() {
   await connectDatabase();
+
+  app.get("/", (req, res) => {
+    res.send("CareSync HealthGrid 360 Server is Running!");
+  });
+
   app.listen(port, () => {
     console.info(`HealthGrid360 API listening on http://localhost:${port}`);
   });
