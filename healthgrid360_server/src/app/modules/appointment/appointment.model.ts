@@ -50,6 +50,7 @@ const appointmentSchema = new Schema<AppointmentDocument>(
     currency: { type: String, enum: ["BDT", "USD"], required: true },
     mode: { type: String, enum: ["ONLINE", "IN_PERSON"], required: true },
     patientNotes: { type: String, trim: true, maxlength: 2000, default: "" },
+    symptomsLog: { type: String, trim: true, maxlength: 500, default: "" },
     status: {
       type: String,
       enum: ["PENDING", "CONFIRMED", "IN_PROGRESS", "COMPLETED", "CANCELLED"],

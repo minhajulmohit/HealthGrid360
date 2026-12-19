@@ -4,7 +4,6 @@ import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   Calendar,
-  CreditCard,
   Sparkles,
   Stethoscope,
   UserCheck,
@@ -19,30 +18,23 @@ const steps: {
 }[] = [
   {
     number: "01",
-    title: "Find Specialist",
+    title: "Search & Triage",
     description:
-      "Explore verified doctors by specialty, experience, or the care you need.",
+      "Search for a specialist or use AI triage for preliminary symptom guidance.",
     Icon: UserCheck,
   },
   {
     number: "02",
-    title: "Select Time Slot",
+    title: "Select Verified Slot",
     description:
-      "Choose an appointment time that fits your day, with availability at a glance.",
+      "Choose an available appointment time with a verified specialist.",
     Icon: Calendar,
   },
   {
     number: "03",
-    title: "Instant Payment",
+    title: "Book & Get Care",
     description:
-      "Confirm your booking with a simple, secure online payment.",
-    Icon: CreditCard,
-  },
-  {
-    number: "04",
-    title: "Get Consultation",
-    description:
-      "Meet your specialist online and get the guidance and care you deserve.",
+      "Confirm your booking and meet your specialist by telehealth or in person.",
     Icon: Stethoscope,
   },
 ];
@@ -85,7 +77,7 @@ export function HowItWorks() {
         >
           <div className="inline-flex items-center gap-2 rounded-full border border-teal-200/80 bg-white/70 px-4 py-2 text-xs font-semibold tracking-[0.14em] text-teal-800 shadow-sm backdrop-blur-md dark:border-teal-500/20 dark:bg-slate-900/70 dark:text-teal-200">
             <Sparkles className="size-3.5" aria-hidden="true" />
-            4-STEP CARE WORKFLOW
+            3-STEP CARE WORKFLOW
           </div>
           <h2
             id="how-it-works-heading"
@@ -102,7 +94,7 @@ export function HowItWorks() {
         <div className="relative mt-14 lg:mt-20">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute left-[12.5%] right-[12.5%] top-5 hidden h-px bg-gradient-to-r from-teal-300/20 via-teal-500 to-cyan-400/20 lg:block"
+            className="pointer-events-none absolute left-[16.66%] right-[16.66%] top-5 hidden h-px bg-gradient-to-r from-teal-300/20 via-teal-500 to-cyan-400/20 lg:block"
           >
             <motion.div
               initial={{ scaleX: prefersReducedMotion ? 1 : 0 }}
@@ -114,7 +106,7 @@ export function HowItWorks() {
           </div>
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute left-[12.5%] right-[12.5%] top-[13px] hidden items-center justify-between lg:flex"
+            className="pointer-events-none absolute left-[16.66%] right-[16.66%] top-[13px] hidden items-center justify-between lg:flex"
           >
             {steps.map((step) => (
               <span
@@ -124,7 +116,7 @@ export function HowItWorks() {
             ))}
           </div>
 
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {steps.map(({ number, title, description, Icon }, index) => (
               <motion.article
                 key={number}
@@ -193,7 +185,7 @@ export function HowItWorks() {
             className="relative mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal-700 to-cyan-600 px-5 py-3 text-center text-sm font-semibold text-white shadow-lg shadow-teal-700/20 transition duration-200 hover:-translate-y-0.5 hover:from-teal-800 hover:to-cyan-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 sm:mt-0 sm:w-auto"
           >
             <Sparkles className="size-4" aria-hidden="true" />
-            Consult 24/7 AI Health Assistant
+            Try the AI Health Assistant
           </Link>
         </motion.aside>
       </div>

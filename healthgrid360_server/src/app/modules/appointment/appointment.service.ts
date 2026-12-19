@@ -81,6 +81,7 @@ export async function createAppointment(
       currency: slot.currency,
       mode: slot.mode,
       patientNotes: input.patientNotes ?? "",
+      symptomsLog: input.symptomsLog ?? "",
       status: "PENDING",
       paymentStatus: "PENDING",
     });
@@ -202,7 +203,9 @@ export async function listOperatorQueue(doctorId: string) {
       (record) =>
         record.patientId === appointment.patientId &&
         record.createdAt &&
-        record.createdAt <= appointmentAt,
+        record.createdAt <= appointmentAt &&
+        (!appointment.symptomsLog ||
+          record.summary === appointment.symptomsLog),
     );
 
     return {
@@ -219,15 +222,25 @@ export async function listOperatorQueue(doctorId: string) {
                 : null,
           }
         : null,
-      healthLog: triage
+      healthLog: triage || appointment.symptomsLog
         ? {
-            symptoms: triage.symptoms,
-            age: triage.age,
-            gender: triage.gender,
-            suggestedDepartment: triage.suggestedDepartment,
-            reason: triage.reason ?? "",
-            disclaimer: triage.disclaimer,
-            createdAt: triage.createdAt,
+            symptoms: triage?.symptoms ?? "",
+            age: triage?.age,
+            gender: triage?.gender,
+            severity: triage?.severity,
+            recommendedDepartment:
+              triage?.recommendedDepartment ?? triage?.suggestedDepartment ?? "",
+            summary:
+              appointment.symptomsLog ||
+              triage?.summary ||
+              triage?.reason ||
+              "",
+            immediateAdvice:
+              triage?.immediateAdvice ?? triage?.precautionaryAdvice ?? "",
+            disclaimer:
+              triage?.disclaimer ??
+              "AI guidance is preliminary and does not replace professional medical evaluation.",
+            createdAt: triage?.createdAt,
           }
         : null,
     };

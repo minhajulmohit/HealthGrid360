@@ -1,26 +1,15 @@
+import { GoogleGenAI, Type } from "@google/genai";
 import { AppError } from "../../utils/AppError.js";
 import { AITriage } from "./ai.model.js";
-import { triageResultSchema } from "./ai.validation.js";
-
-export const TRIAGE_DISCLAIMER =
-  "This is general informational triage assistance, not a medical diagnosis or a substitute for professional medical care.";
-
-export const EMERGENCY_DISCLAIMER =
-  "If symptoms are severe, rapidly worsening, or indicate a medical emergency, call emergency services or go to the nearest emergency department immediately.";
+import {
+  TRIAGE_DISCLAIMER,
+  triageResultSchema,
+} from "./ai.validation.js";
 
 interface TriageInput {
   symptoms: string;
   age?: number;
   gender?: string;
-}
-
-interface GeminiContent {
-  candidates?: Array<{
-    content?: {
-      parts?: Array<{ text?: string }>;
-    };
-  }>;
-  promptFeedback?: { blockReason?: string };
 }
 
 export async function triageSymptoms(
@@ -34,59 +23,80 @@ export async function triageSymptoms(
 
   const model = process.env.GEMINI_MODEL || "gemini-1.5-flash";
   const prompt = [
-    "You are a healthcare triage assistant.",
-    "Classify the patient's information into at most one likely medical department.",
-    "Use only a short department name (for example: Cardiology, Dermatology, General Medicine, Neurology, Emergency).",
-    "Provide a preliminary urgency level: LOW, MODERATE, or URGENT. Treat potentially life-threatening symptoms or severe, sudden, or rapidly worsening symptoms as URGENT.",
-    "Do not diagnose, prescribe medication, or claim certainty. Keep precautionary advice general and recommend emergency care for urgent symptoms.",
-    "Respond as JSON only: {\"suggestedDepartment\":\"Department\",\"reason\":\"short summary\",\"severity\":\"LOW|MODERATE|URGENT\",\"precautionaryAdvice\":\"brief general next step\"}",
-    `Symptoms: ${input.symptoms}`,
-    input.age !== undefined ? `Age: ${input.age}` : "",
-    input.gender ? `Gender: ${input.gender}` : "",
-  ].filter(Boolean).join("\n");
+    input.age !== undefined ? `Patient age: ${input.age}` : "",
+    input.gender ? `Patient gender: ${input.gender}` : "",
+    `Reported symptoms: ${input.symptoms}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
 
-  let response: Response;
+  let response;
   try {
-    response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-      {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-goog-api-key": apiKey,
-        },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: 0.2,
-            maxOutputTokens: 320,
-            responseMimeType: "application/json",
+    const ai = new GoogleGenAI({ apiKey });
+    response = await ai.models.generateContent({
+      model,
+      contents: prompt,
+      config: {
+        systemInstruction: [
+          "You are HealthGrid 360's medical symptom triage assistant. Provide preliminary guidance only, never a diagnosis.",
+          "Assess reported physical symptoms and return exactly one severity: LOW, MODERATE, or URGENT.",
+          "If symptoms could indicate a medical emergency, are severe, sudden, or rapidly worsening, classify them as URGENT and advise immediate professional/emergency care. Do not falsely reassure.",
+          "Do not prescribe medication, dosage, or treatment. Advice must be concise and precautionary.",
+          "Choose exactly one recommended department from: Cardiology, Neurology, Pediatrics, Dermatology, Orthopedics, General Medicine. Use General Medicine when the symptoms do not clearly point to one of the other listed specialties.",
+          `The disclaimer must be exactly: ${TRIAGE_DISCLAIMER}`,
+          "Return only the structured JSON response matching the supplied schema.",
+        ].join(" "),
+        temperature: 0.2,
+        maxOutputTokens: 400,
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            severity: {
+              type: Type.STRING,
+              enum: ["LOW", "MODERATE", "URGENT"],
+            },
+            summary: { type: Type.STRING },
+            recommendedDepartment: {
+              type: Type.STRING,
+              enum: [
+                "Cardiology",
+                "Neurology",
+                "Pediatrics",
+                "Dermatology",
+                "Orthopedics",
+                "General Medicine",
+              ],
+            },
+            immediateAdvice: { type: Type.STRING },
+            disclaimer: { type: Type.STRING, enum: [TRIAGE_DISCLAIMER] },
           },
-          safetySettings: [
-            { category: "HARM_CATEGORY_HARASSMENT", threshold: "BLOCK_MEDIUM_AND_ABOVE" },
-            { category: "HARM_CATEGORY_HATE_SPEECH", threshold: "BLOCK_MEDIUM_AND_ABOVE" },
-            { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold: "BLOCK_MEDIUM_AND_ABOVE" },
-            { category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "BLOCK_MEDIUM_AND_ABOVE" },
+          required: [
+            "severity",
+            "summary",
+            "recommendedDepartment",
+            "immediateAdvice",
+            "disclaimer",
           ],
-        }),
+          propertyOrdering: [
+            "severity",
+            "summary",
+            "recommendedDepartment",
+            "immediateAdvice",
+            "disclaimer",
+          ],
+        },
       },
-    );
+    });
   } catch {
     throw new AppError("Gemini triage service is unavailable.", 503);
   }
 
-  const data = await response.json() as GeminiContent;
-  if (!response.ok) {
-    throw new AppError("Gemini triage service request failed.", 502);
-  }
-  if (data.promptFeedback?.blockReason) {
+  if (response.promptFeedback?.blockReason) {
     throw new AppError("The triage request was rejected by safety filters.", 422);
   }
 
-  const text = data.candidates?.[0]?.content?.parts
-    ?.map((part) => part.text || "")
-    .join("")
-    .trim();
+  const text = response.text?.trim();
   if (!text) throw new AppError("Gemini returned no triage result.", 502);
 
   let parsed: unknown;
@@ -107,13 +117,8 @@ export async function triageSymptoms(
     age: input.age,
     gender: input.gender,
     ...result.data,
-    disclaimer: `${TRIAGE_DISCLAIMER} ${EMERGENCY_DISCLAIMER}`,
     aiModel: model,
   });
 
-  return {
-    ...result.data,
-    disclaimer: TRIAGE_DISCLAIMER,
-    emergencyDisclaimer: EMERGENCY_DISCLAIMER,
-  };
+  return result.data;
 }

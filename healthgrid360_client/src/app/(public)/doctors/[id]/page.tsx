@@ -40,6 +40,10 @@ import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiFetchError, apiFetch, apiFetchPublic } from "@/lib/api-client";
+import {
+  clearAiTriageSummary,
+  readAiTriageSummary,
+} from "@/lib/ai-triage";
 import { useSession } from "@/lib/auth-client";
 import {
   publicDoctorSchema,
@@ -234,6 +238,7 @@ function DoctorProfileContent() {
   const [selectedSlot, setSelectedSlot] = useState<DoctorSlot | null>(null);
   const [isBookingOpen, setIsBookingOpen] = useState(false);
   const [patientNotes, setPatientNotes] = useState("");
+  const [aiTriageSummary, setAiTriageSummary] = useState("");
   const [bookingError, setBookingError] = useState<string | null>(null);
   const [bookingSlotId, setBookingSlotId] = useState<string | null>(null);
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
@@ -371,6 +376,16 @@ function DoctorProfileContent() {
   function openBooking(slot: DoctorSlot) {
     setSelectedSlot(slot);
     setPatientNotes("");
+    try {
+      setAiTriageSummary(readAiTriageSummary() ?? "");
+    } catch (error) {
+      setAiTriageSummary("");
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "The saved AI summary could not be loaded.",
+      );
+    }
     setBookingError(null);
     setIsBookingOpen(true);
     if (
@@ -409,6 +424,7 @@ function DoctorProfileContent() {
         body: JSON.stringify({
           slotId: selectedSlot._id,
           patientNotes: patientNotes.trim(),
+          symptomsLog: aiTriageSummary.trim() || undefined,
         }),
       });
       if (!bookingResponse.ok) {
@@ -423,6 +439,15 @@ function DoctorProfileContent() {
         throw new Error("The server did not return the new appointment ID.");
       }
       appointmentCreated = true;
+      if (aiTriageSummary) {
+        try {
+          clearAiTriageSummary();
+        } catch {
+          toast.error(
+            "The appointment was saved, but the temporary AI summary could not be cleared from this browser.",
+          );
+        }
+      }
 
       const paymentResponse = await apiFetch("/api/payments/initiate", {
         method: "POST",
@@ -907,6 +932,16 @@ function DoctorProfileContent() {
                 </p>
               ) : (
                 <>
+                  {aiTriageSummary && (
+                    <div className="rounded-xl border border-cyan-400/20 bg-cyan-400/5 p-3">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-cyan-200">
+                        AI triage summary to share with your specialist
+                      </p>
+                      <p className="mt-1.5 text-sm leading-6 text-slate-200">
+                        {aiTriageSummary}
+                      </p>
+                    </div>
+                  )}
                   <div className="space-y-2">
                     <label
                       htmlFor="patient-notes"

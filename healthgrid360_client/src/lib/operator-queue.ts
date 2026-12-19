@@ -56,8 +56,13 @@ const queueAppointmentSchema = z
           .enum(["MALE", "FEMALE", "OTHER", "PREFER_NOT_TO_SAY"])
           .nullable()
           .optional(),
-        suggestedDepartment: z.string(),
+        severity: z.enum(["LOW", "MODERATE", "URGENT"]).optional(),
+        recommendedDepartment: z.string().optional(),
+        summary: z.string().optional(),
+        immediateAdvice: z.string().optional(),
+        suggestedDepartment: z.string().optional(),
         reason: z.string().optional(),
+        precautionaryAdvice: z.string().optional(),
         disclaimer: z.string().optional(),
         createdAt: z.union([z.string(), z.date()]).optional(),
       })

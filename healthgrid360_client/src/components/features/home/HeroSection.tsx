@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   CalendarCheck,
   Clock3,
-  MapPin,
   MessageSquareText,
   Search,
   ShieldCheck,
@@ -15,24 +15,30 @@ import {
   Stethoscope,
   Video,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 export function HeroSection() {
   const [doctorOrSpecialty, setDoctorOrSpecialty] = useState("");
-  const [city, setCity] = useState("");
+  const router = useRouter();
   const prefersReducedMotion = useReducedMotion();
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const query = doctorOrSpecialty.trim();
+    router.push(
+      query ? `/doctors?search=${encodeURIComponent(query)}` : "/doctors",
+    );
   }
 
   return (
     <section
       aria-labelledby="hero-heading"
-      className="relative isolate overflow-hidden bg-linear-to-br from-[#0F766E] via-teal-700 to-cyan-500 text-white"
+      className="relative isolate overflow-hidden bg-linear-to-br from-teal-50 via-white to-cyan-50 text-slate-900 dark:from-[#0F766E] dark:via-teal-700 dark:to-cyan-500 dark:text-white"
     >
       <div
         aria-hidden="true"
-        className="absolute inset-0 opacity-[0.14]"
+        className="absolute inset-0 opacity-[0.05] dark:opacity-[0.14]"
         style={{
           backgroundImage:
             "linear-gradient(rgba(255,255,255,.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.5) 1px, transparent 1px)",
@@ -41,11 +47,11 @@ export function HeroSection() {
       />
       <div
         aria-hidden="true"
-        className="absolute -left-24 top-20 size-72 rounded-full bg-cyan-300/20 blur-3xl"
+        className="absolute -left-24 top-20 size-72 rounded-full bg-cyan-300/30 blur-3xl dark:bg-cyan-300/20"
       />
       <div
         aria-hidden="true"
-        className="absolute -right-20 bottom-0 size-96 rounded-full bg-teal-950/25 blur-3xl"
+        className="absolute -right-20 bottom-0 size-96 rounded-full bg-teal-400/10 blur-3xl dark:bg-teal-950/25"
       />
 
       <div className="relative mx-auto grid min-h-[680px] max-w-7xl items-center gap-12 px-4 py-16 sm:px-6 lg:grid-cols-[1.08fr_0.92fr] lg:px-8 lg:py-20">
@@ -55,8 +61,8 @@ export function HeroSection() {
           transition={{ duration: 0.65, ease: "easeOut" }}
           className="max-w-2xl"
         >
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-sm font-medium text-white shadow-lg shadow-teal-950/10 backdrop-blur-md">
-            <Sparkles className="size-4 text-cyan-200" aria-hidden="true" />
+          <div className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-white/80 px-4 py-2 text-sm font-medium text-teal-900 shadow-lg shadow-teal-950/5 backdrop-blur-md dark:border-white/25 dark:bg-white/10 dark:text-white dark:shadow-teal-950/10">
+            <Sparkles className="size-4 text-cyan-700 dark:text-cyan-200" aria-hidden="true" />
             <span>Next-Gen Telehealth &amp; AI-Powered Care</span>
           </div>
 
@@ -64,76 +70,58 @@ export function HeroSection() {
             id="hero-heading"
             className="mt-6 text-4xl font-bold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl"
           >
-            Instant Specialist Care &amp; AI Health Triage at Your Fingertips
+            Bridging Patients &amp; Verified Specialists with Telehealth AI
           </h1>
-          <p className="mt-6 max-w-xl text-base leading-7 text-teal-50 sm:text-lg">
-            Book trusted doctors in minutes and get AI-assisted preliminary
-            health triage before choosing the right care.
+          <p           className="mt-6 max-w-xl text-base leading-7 text-teal-900 sm:text-lg dark:text-teal-50">
+            Find verified specialists, book a time that works for you, and get
+            AI-assisted preliminary guidance in one connected care experience.
           </p>
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <Link
               href="/doctors"
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white px-6 py-3 font-semibold text-teal-800 shadow-xl shadow-teal-950/20 transition hover:-translate-y-0.5 hover:bg-cyan-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-teal-700"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-teal-700 px-6 py-3 font-semibold text-white shadow-xl shadow-teal-950/15 transition hover:-translate-y-0.5 hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:bg-white dark:text-teal-800 dark:shadow-teal-950/20 dark:hover:bg-cyan-50 dark:focus-visible:ring-white dark:focus-visible:ring-offset-teal-700"
             >
               <CalendarCheck className="size-5" aria-hidden="true" />
-              Book Appointment
+              Find A Doctor
             </Link>
             <Link
               href="/ai-assistant"
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/35 bg-teal-950/15 px-6 py-3 font-semibold text-white backdrop-blur-sm transition hover:-translate-y-0.5 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-teal-700"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-teal-700/25 bg-white/70 px-6 py-3 font-semibold text-teal-900 backdrop-blur-sm transition hover:-translate-y-0.5 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:border-white/35 dark:bg-teal-950/15 dark:text-white dark:hover:bg-white/10 dark:focus-visible:ring-white dark:focus-visible:ring-offset-teal-700"
             >
               <MessageSquareText className="size-5" aria-hidden="true" />
-              Try AI Triage
+              AI Health Assistant
             </Link>
           </div>
 
           <form
             onSubmit={handleSubmit}
-            aria-label="Find a specialist"
-            className="mt-10 grid gap-3 rounded-2xl border border-white/20 bg-white p-3 shadow-2xl shadow-teal-950/20 sm:grid-cols-[1fr_0.75fr_auto]"
+            aria-label="Search doctors and specialties"
+            className="mt-10 grid gap-3 rounded-2xl border border-teal-200 bg-white p-3 shadow-2xl shadow-teal-950/10 sm:grid-cols-[1fr_auto] dark:border-white/20 dark:bg-slate-900 dark:shadow-teal-950/20"
           >
             <label className="relative block">
-              <span className="sr-only">Doctor or specialty</span>
+              <span className="sr-only">Search doctor or specialty</span>
               <Search
                 className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-teal-700"
                 aria-hidden="true"
               />
-              <input
+              <Input
                 type="search"
+                aria-label="Doctor or specialty"
                 value={doctorOrSpecialty}
                 onChange={(event) => setDoctorOrSpecialty(event.target.value)}
-                placeholder="Doctor or specialty"
-                className="h-12 w-full rounded-xl border border-slate-200 bg-slate-50 pl-11 pr-3 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20"
+                placeholder="Search a doctor, specialty, or medical condition"
+                className="h-12 w-full rounded-xl border-slate-200 bg-slate-50 pl-11 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:border-teal-500 focus-visible:ring-teal-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500"
               />
             </label>
 
-            <label className="relative block">
-              <span className="sr-only">City</span>
-              <MapPin
-                className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-teal-700"
-                aria-hidden="true"
-              />
-              <select
-                value={city}
-                onChange={(event) => setCity(event.target.value)}
-                className="h-12 w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 pl-11 pr-3 text-sm text-slate-900 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20"
-              >
-                <option value="">Select city</option>
-                <option value="dhaka">Dhaka</option>
-                <option value="chattogram">Chattogram</option>
-                <option value="sylhet">Sylhet</option>
-                <option value="rajshahi">Rajshahi</option>
-              </select>
-            </label>
-
-            <button
+            <Button
               type="submit"
               className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#0F766E] px-5 font-semibold text-white shadow-md transition hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
             >
               <Search className="size-4" aria-hidden="true" />
-              Find Specialists
-            </button>
+              Search doctors
+            </Button>
           </form>
         </motion.div>
 
@@ -162,10 +150,10 @@ export function HeroSection() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-xs font-semibold uppercase tracking-[0.18em] text-teal-700">
-                      Upcoming consultation
+                      Booking preview
                     </p>
                     <h2 className="mt-1 text-xl font-bold text-slate-900">
-                      Your health, in control
+                      Find care that fits
                     </h2>
                   </div>
                   <div className="flex size-11 items-center justify-center rounded-full bg-teal-100 text-teal-700">
@@ -184,14 +172,14 @@ export function HeroSection() {
                     />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="font-bold text-slate-900">Dr. Ayesha Rahman</p>
+                    <p className="font-bold text-slate-900">Verified specialist</p>
                     <p className="mt-1 text-sm text-slate-500">
-                      Cardiologist
+                      Choose a specialty
                     </p>
                     <div className="mt-2 flex items-center gap-2 text-xs font-medium text-teal-700">
                       <span className="inline-flex items-center gap-1">
                         <Clock3 className="size-3.5" aria-hidden="true" />
-                        10:30 AM
+                        Select a time
                       </span>
                       <span className="text-slate-300">|</span>
                       <span className="inline-flex items-center gap-1">
@@ -205,13 +193,13 @@ export function HeroSection() {
                 <div className="mt-4 grid grid-cols-2 gap-3">
                   <div className="rounded-2xl border border-slate-100 bg-white p-4">
                     <Stethoscope className="size-5 text-teal-700" aria-hidden="true" />
-                    <p className="mt-3 text-xs text-slate-500">Care plan</p>
-                    <p className="mt-1 font-semibold text-slate-900">Heart health</p>
+                    <p className="mt-3 text-xs text-slate-500">Visit type</p>
+                    <p className="mt-1 font-semibold text-slate-900">Video or clinic</p>
                   </div>
                   <div className="rounded-2xl border border-slate-100 bg-white p-4">
                     <CalendarCheck className="size-5 text-cyan-600" aria-hidden="true" />
-                    <p className="mt-3 text-xs text-slate-500">Next check-in</p>
-                    <p className="mt-1 font-semibold text-slate-900">In 7 days</p>
+                    <p className="mt-3 text-xs text-slate-500">Next step</p>
+                    <p className="mt-1 font-semibold text-slate-900">Choose a slot</p>
                   </div>
                 </div>
               </div>
@@ -226,7 +214,7 @@ export function HeroSection() {
               }}
               className="absolute -left-3 -top-5 rounded-full border border-white/60 bg-white px-3 py-2 text-xs font-bold text-slate-800 shadow-xl sm:-left-10 sm:px-4 sm:text-sm"
             >
-              ⭐ 4.9/5 Rating
+              ✓ Verified specialists
             </motion.div>
             <motion.div
               animate={prefersReducedMotion ? undefined : { y: [0, 7, 0] }}
@@ -237,7 +225,7 @@ export function HeroSection() {
               }}
               className="absolute -right-2 bottom-28 rounded-full border border-white/60 bg-white px-3 py-2 text-xs font-bold text-slate-800 shadow-xl sm:-right-12 sm:px-4 sm:text-sm"
             >
-              👨‍⚕️ 100+ Specialists
+              ◷ Flexible appointments
             </motion.div>
             <motion.div
               animate={prefersReducedMotion ? undefined : { y: [0, -5, 0] }}
@@ -248,7 +236,7 @@ export function HeroSection() {
               }}
               className="absolute bottom-3 left-8 rounded-full border border-white/60 bg-white px-3 py-2 text-xs font-bold text-slate-800 shadow-xl sm:left-14 sm:px-4 sm:text-sm"
             >
-              🤖 24/7 AI Health
+              ✦ AI symptom guidance
             </motion.div>
           </motion.div>
         </motion.div>

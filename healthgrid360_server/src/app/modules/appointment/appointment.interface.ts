@@ -41,6 +41,7 @@ export interface AppointmentDocument extends Document {
   currency: SlotCurrency;
   mode: SlotMode;
   patientNotes?: string;
+  symptomsLog?: string;
   status: AppointmentStatus;
   paymentStatus?: PaymentStatus;
   prescription?: AppointmentPrescription;
@@ -50,6 +51,7 @@ export interface AppointmentDocument extends Document {
 export interface CreateAppointmentInput {
   slotId: string;
   patientNotes?: string;
+  symptomsLog?: string;
 }
 
 export type CreateAppointmentPrescriptionInput = Omit<

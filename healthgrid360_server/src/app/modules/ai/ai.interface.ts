@@ -5,9 +5,18 @@ export interface IAITriage {
   symptoms: string;
   age?: number;
   gender?: "MALE" | "FEMALE" | "OTHER" | "PREFER_NOT_TO_SAY";
-  suggestedDepartment: string;
-  reason?: string;
   severity?: "LOW" | "MODERATE" | "URGENT";
+  summary?: string;
+  recommendedDepartment?:
+    | "Cardiology"
+    | "Neurology"
+    | "Pediatrics"
+    | "Dermatology"
+    | "Orthopedics"
+    | "General Medicine";
+  immediateAdvice?: string;
+  suggestedDepartment?: string;
+  reason?: string;
   precautionaryAdvice?: string;
   disclaimer: string;
   aiModel: string;

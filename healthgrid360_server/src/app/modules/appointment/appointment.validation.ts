@@ -4,6 +4,7 @@ export const createAppointmentValidation = z.object({
   body: z.object({
     slotId: z.string().regex(/^[a-f\d]{24}$/i),
     patientNotes: z.string().trim().max(2000).optional(),
+    symptomsLog: z.string().trim().max(500).optional(),
   }),
 });
 

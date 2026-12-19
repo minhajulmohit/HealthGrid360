@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type MouseEvent,
+} from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -30,17 +36,24 @@ import {
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { ApiFetchError, apiFetch } from "@/lib/api-client";
+import { storeAiTriageSummary } from "@/lib/ai-triage";
 import { useSession } from "@/lib/auth-client";
 
 const triageResponseSchema = z.object({
   success: z.literal(true),
   data: z.object({
-    suggestedDepartment: z.string().min(1),
-    reason: z.string(),
     severity: z.enum(["LOW", "MODERATE", "URGENT"]),
-    precautionaryAdvice: z.string(),
+    summary: z.string(),
+    recommendedDepartment: z.enum([
+      "Cardiology",
+      "Neurology",
+      "Pediatrics",
+      "Dermatology",
+      "Orthopedics",
+      "General Medicine",
+    ]),
+    immediateAdvice: z.string(),
     disclaimer: z.string(),
-    emergencyDisclaimer: z.string(),
   }),
 });
 
@@ -50,12 +63,16 @@ type ChatMessage =
   | { id: string; kind: "user"; role: "user"; text: string }
   | { id: string; kind: "triage"; role: "assistant"; result: TriageResult };
 
-const quickPrompts = ["Fever & cough", "Skin rash", "Back pain"];
+const quickPrompts = [
+  "Chest discomfort & shortness of breath",
+  "Skin rash & itching",
+  "Fever & severe cough",
+];
 
 const severityStyles: Record<TriageResult["severity"], string> = {
-  LOW: "border-emerald-400/25 bg-emerald-400/10 text-emerald-200",
-  MODERATE: "border-amber-400/25 bg-amber-400/10 text-amber-200",
-  URGENT: "border-rose-400/25 bg-rose-400/10 text-rose-200",
+  LOW: "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-200",
+  MODERATE: "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-400/25 dark:bg-amber-400/10 dark:text-amber-200",
+  URGENT: "border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-400/25 dark:bg-rose-400/10 dark:text-rose-200",
 };
 
 function getErrorMessage(error: unknown) {
@@ -178,7 +195,7 @@ export default function AiAssistantPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100">
+    <main className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
         <div className="absolute -left-32 top-20 size-96 rounded-full bg-teal-500/10 blur-3xl" />
         <div className="absolute -right-32 bottom-0 size-96 rounded-full bg-cyan-500/10 blur-3xl" />
@@ -187,48 +204,48 @@ export default function AiAssistantPage() {
       <div className="relative mx-auto flex min-h-screen w-full max-w-5xl flex-col px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
         <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
-            <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl border border-teal-300/20 bg-teal-300/10 text-teal-200 shadow-lg shadow-teal-950/30">
+            <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl border border-teal-500/20 bg-teal-50 text-teal-800 shadow-lg shadow-teal-950/10 dark:border-teal-300/20 dark:bg-teal-300/10 dark:text-teal-200 dark:shadow-teal-950/30">
               <HeartPulse className="size-6" aria-hidden="true" />
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-                  CareSync AI Health Assistant
+                  HealthGrid 360 AI Health Assistant
                 </h1>
-                <Badge className="border-teal-300/20 bg-teal-300/10 text-teal-200">
+                <Badge className="border-teal-500/20 bg-teal-50 text-teal-800 dark:border-teal-300/20 dark:bg-teal-300/10 dark:text-teal-200">
                   <Sparkles aria-hidden="true" />
                   Preliminary guidance
                 </Badge>
               </div>
-              <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-400">
+              <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-400">
                 Describe your symptoms for instant preliminary triage and
                 specialist recommendation.
               </p>
             </div>
           </div>
-          <p className="inline-flex items-center gap-2 text-xs text-slate-500">
-            <ShieldAlert className="size-4 text-amber-300" aria-hidden="true" />
+          <p className="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
+            <ShieldAlert className="size-4 text-amber-700 dark:text-amber-300" aria-hidden="true" />
             Not a substitute for professional care
           </p>
         </header>
 
-        <Card className="flex h-[min(72dvh,52rem)] min-h-[28rem] flex-col overflow-hidden rounded-3xl border border-slate-800 bg-slate-900/70 py-0 text-slate-100 shadow-2xl shadow-slate-950/40 backdrop-blur-xl">
-          <CardHeader className="flex flex-row items-center gap-3 border-b border-slate-800 bg-slate-900/80 px-5 py-4">
-            <Avatar className="size-10 border border-teal-300/20 bg-teal-300/10">
-              <AvatarFallback className="bg-transparent text-teal-200">
+        <Card className="flex h-[min(72dvh,52rem)] min-h-[28rem] flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white/90 py-0 text-slate-900 shadow-xl shadow-slate-900/10 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-100 dark:shadow-slate-950/40">
+          <CardHeader className="flex flex-row items-center gap-3 border-b border-slate-200 bg-slate-50/90 px-5 py-4 dark:border-slate-800 dark:bg-slate-900/80">
+            <Avatar className="size-10 border border-teal-500/20 bg-teal-50 dark:border-teal-300/20 dark:bg-teal-300/10">
+              <AvatarFallback className="bg-transparent text-teal-800 dark:text-teal-200">
                 <Bot className="size-5" aria-hidden="true" />
               </AvatarFallback>
             </Avatar>
             <div className="min-w-0 flex-1">
               <CardTitle className="text-sm font-semibold">
-                HealthGrid triage assistant
+                HealthGrid 360 AI Assistant
               </CardTitle>
-              <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">
+              <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
                 <span className="size-1.5 rounded-full bg-emerald-400" />
-                Ready to listen
+                Online
               </p>
             </div>
-            <Badge className="hidden border-slate-700 bg-slate-800/80 text-slate-400 sm:inline-flex">
+            <Badge className="hidden border-slate-300 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-400 sm:inline-flex">
               <Activity aria-hidden="true" />
               Patient health chat
             </Badge>
@@ -258,8 +275,8 @@ export default function AiAssistantPage() {
                   }
                 >
                   {message.role === "assistant" && (
-                    <Avatar className="mt-0.5 size-8 shrink-0 border border-teal-300/15 bg-teal-300/10">
-                      <AvatarFallback className="bg-transparent text-teal-200">
+                    <Avatar className="mt-0.5 size-8 shrink-0 border border-teal-500/20 bg-teal-50 dark:border-teal-300/15 dark:bg-teal-300/10">
+                      <AvatarFallback className="bg-transparent text-teal-800 dark:text-teal-200">
                         <Bot className="size-4" aria-hidden="true" />
                       </AvatarFallback>
                     </Avatar>
@@ -267,11 +284,11 @@ export default function AiAssistantPage() {
 
                   {message.kind === "user" ? (
                     <>
-                      <div className="rounded-2xl rounded-tr-md border border-teal-300/15 bg-gradient-to-br from-teal-500/20 to-cyan-500/10 px-4 py-3 text-sm leading-6 text-slate-100 shadow-lg shadow-teal-950/10">
+                      <div className="rounded-2xl rounded-tr-md border border-teal-300/30 bg-gradient-to-br from-teal-100 to-cyan-50 px-4 py-3 text-sm leading-6 text-slate-900 shadow-lg shadow-teal-950/10 dark:border-teal-300/15 dark:from-teal-500/20 dark:to-cyan-500/10 dark:text-slate-100">
                         {message.text}
                       </div>
-                      <Avatar className="mt-0.5 size-8 shrink-0 border border-slate-700 bg-slate-800">
-                        <AvatarFallback className="bg-transparent text-slate-300">
+                      <Avatar className="mt-0.5 size-8 shrink-0 border border-slate-300 bg-slate-100 dark:border-slate-700 dark:bg-slate-800">
+                        <AvatarFallback className="bg-transparent text-slate-700 dark:text-slate-300">
                           <UserRound className="size-4" aria-hidden="true" />
                         </AvatarFallback>
                       </Avatar>
@@ -282,8 +299,8 @@ export default function AiAssistantPage() {
                     <div
                       className={`rounded-2xl rounded-tl-md border px-4 py-3 text-sm leading-6 ${
                         message.kind === "error"
-                          ? "border-rose-400/20 bg-rose-400/5 text-rose-100"
-                          : "border-slate-700/80 bg-slate-800/70 text-slate-200"
+                          ? "border-rose-300 bg-rose-50 text-rose-900 dark:border-rose-400/20 dark:bg-rose-400/5 dark:text-rose-100"
+                          : "border-slate-200 bg-slate-100 text-slate-800 dark:border-slate-700/80 dark:bg-slate-800/70 dark:text-slate-200"
                       }`}
                     >
                       {message.kind === "error" && (
@@ -313,12 +330,22 @@ export default function AiAssistantPage() {
                         <Bot className="size-4" aria-hidden="true" />
                       </AvatarFallback>
                     </Avatar>
-                    <div className="flex items-center gap-2 rounded-2xl border border-slate-700/80 bg-slate-800/70 px-4 py-3 text-sm text-slate-400">
-                      <LoaderCircle
-                        className="size-4 animate-spin text-teal-300"
-                        aria-hidden="true"
-                      />
-                      Reviewing your symptoms…
+                    <div className="flex items-center gap-3 rounded-2xl border border-teal-300/30 bg-white px-4 py-3 text-sm text-slate-700 shadow-[0_0_24px_rgba(45,212,191,0.12)] dark:border-teal-300/20 dark:bg-slate-800/80 dark:text-slate-300">
+                      <span className="flex items-center gap-1" aria-hidden="true">
+                        {Array.from({ length: 3 }, (_, index) => (
+                          <motion.span
+                            key={index}
+                            className="size-2 rounded-full bg-teal-300 shadow-[0_0_10px_rgba(94,234,212,0.8)]"
+                            animate={{ opacity: [0.35, 1, 0.35], scale: [0.8, 1, 0.8] }}
+                            transition={{
+                              duration: 0.9,
+                              repeat: Number.POSITIVE_INFINITY,
+                              delay: index * 0.16,
+                            }}
+                          />
+                        ))}
+                      </span>
+                      Preparing your preliminary triage…
                     </div>
                   </motion.div>
                 )}
@@ -327,10 +354,10 @@ export default function AiAssistantPage() {
             </div>
           </ScrollArea>
 
-          <CardContent className="border-t border-slate-800 bg-slate-950/35 p-4 sm:p-5">
+          <CardContent className="border-t border-slate-200 bg-slate-50/80 p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-950/35">
             {!sessionPending && !isPatient && (
               <div className="mb-4 flex flex-col gap-3 rounded-xl border border-amber-300/20 bg-amber-300/5 p-3 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-sm text-amber-100">
+                <p className="text-sm text-amber-900 dark:text-amber-100">
                   {session
                     ? "AI triage is available to patient accounts."
                     : "Sign in with a patient account to receive personalized triage."}
@@ -351,7 +378,7 @@ export default function AiAssistantPage() {
 
             <form
               onSubmit={(event) => void submitSymptoms(event)}
-              className="flex items-center gap-2 rounded-2xl border border-slate-700 bg-slate-900/80 p-2 shadow-inner shadow-black/20 transition focus-within:border-teal-400/50 focus-within:ring-2 focus-within:ring-teal-400/10"
+              className="flex items-center gap-2 rounded-2xl border border-slate-300 bg-white p-2 shadow-inner shadow-slate-900/5 transition focus-within:border-teal-500/60 focus-within:ring-2 focus-within:ring-teal-500/10 dark:border-slate-700 dark:bg-slate-900/80 dark:shadow-black/20 dark:focus-within:border-teal-400/50 dark:focus-within:ring-teal-400/10"
             >
               <label htmlFor="symptom-input" className="sr-only">
                 Describe your symptoms
@@ -365,7 +392,7 @@ export default function AiAssistantPage() {
                 placeholder="Describe what you’re feeling…"
                 autoComplete="off"
                 disabled={!canSend || isSubmitting}
-                className="h-11 min-w-0 border-0 bg-transparent px-3 shadow-none focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent"
+                className="h-11 min-w-0 border-0 bg-transparent px-3 text-slate-900 shadow-none placeholder:text-slate-500 focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent dark:text-slate-100 dark:placeholder:text-slate-400"
               />
               <Button
                 type="submit"
@@ -385,7 +412,7 @@ export default function AiAssistantPage() {
 
             <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-slate-500">Try:</span>
+                <span className="text-xs text-slate-600 dark:text-slate-400">Try:</span>
                 {quickPrompts.map((prompt) => (
                   <Button
                     key={prompt}
@@ -394,20 +421,20 @@ export default function AiAssistantPage() {
                     size="sm"
                     disabled={!canSend || isSubmitting}
                     onClick={() => choosePrompt(prompt)}
-                    className="h-7 rounded-full border-slate-700 bg-slate-900/60 text-xs text-slate-300 hover:border-teal-400/30 hover:bg-teal-400/5 hover:text-teal-100"
+                    className="h-7 rounded-full border-slate-300 bg-white text-xs text-slate-700 hover:border-teal-500/40 hover:bg-teal-50 hover:text-teal-800 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300 dark:hover:border-teal-400/30 dark:hover:bg-teal-400/5 dark:hover:text-teal-100"
                   >
                     {prompt}
                   </Button>
                 ))}
               </div>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-600 dark:text-slate-400">
                 {input.length}/2000 · Avoid sharing identifying information.
               </p>
             </div>
           </CardContent>
         </Card>
 
-        <p className="mx-auto mt-4 max-w-3xl text-center text-xs leading-5 text-slate-500">
+        <p className="mx-auto mt-4 max-w-3xl text-center text-xs leading-5 text-slate-600 dark:text-slate-400">
           AI guidance is preliminary and may be incorrect. It is not a medical
           diagnosis, and it does not replace a qualified healthcare
           professional. If symptoms are severe or rapidly worsening, seek
@@ -423,30 +450,33 @@ function TriageResponseCard({ result }: { result: TriageResult }) {
 
   return (
     <Card
-      className={`w-full rounded-2xl py-0 text-slate-100 ${
+      className={`w-full rounded-2xl py-0 text-slate-900 dark:text-slate-100 ${
         urgent
-          ? "border-rose-400/30 bg-gradient-to-br from-rose-950/50 to-slate-900/90 shadow-lg shadow-rose-950/20"
-          : "border-teal-300/15 bg-gradient-to-br from-slate-800/90 to-slate-900/90 shadow-lg shadow-slate-950/20"
+          ? "border-rose-300 bg-gradient-to-br from-rose-50 to-white shadow-lg shadow-rose-950/10 dark:border-rose-400/30 dark:from-rose-950/50 dark:to-slate-900/90 dark:shadow-rose-950/20"
+          : "border-slate-200 bg-gradient-to-br from-white to-slate-50 shadow-lg shadow-slate-950/5 dark:border-teal-300/15 dark:from-slate-800/90 dark:to-slate-900/90 dark:shadow-slate-950/20"
       }`}
     >
       <CardHeader className="flex flex-row items-start justify-between gap-3 px-4 pt-4 sm:px-5 sm:pt-5">
         <div className="flex items-center gap-2">
-          <div className="flex size-9 items-center justify-center rounded-xl border border-teal-300/15 bg-teal-300/10 text-teal-200">
+          <div           className="flex size-9 items-center justify-center rounded-xl border border-teal-500/20 bg-teal-50 text-teal-800 dark:border-teal-300/15 dark:bg-teal-300/10 dark:text-teal-200">
             <Stethoscope className="size-4" aria-hidden="true" />
           </div>
           <div>
             <CardTitle className="text-sm font-semibold">
               Preliminary triage
             </CardTitle>
-            <p className="mt-0.5 text-xs text-slate-400">
+            <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
               AI-generated guidance · Not a diagnosis
             </p>
           </div>
         </div>
         <Badge
-          className={`shrink-0 ${severityStyles[result.severity]}`}
+          className={`shrink-0 ${severityStyles[result.severity]} ${
+            urgent ? "animate-pulse motion-reduce:animate-none" : ""
+          }`}
           aria-label={`Preliminary severity: ${result.severity.toLowerCase()}`}
         >
+          {urgent && <AlertTriangle aria-hidden="true" />}
           {result.severity}
         </Badge>
       </CardHeader>
@@ -455,10 +485,10 @@ function TriageResponseCard({ result }: { result: TriageResult }) {
         {urgent && (
           <div
             role="alert"
-            className="flex gap-2 rounded-xl border border-rose-300/25 bg-rose-400/10 p-3 text-sm leading-6 text-rose-100"
+            className="flex gap-2 rounded-xl border border-rose-300 bg-rose-50 p-3 text-sm leading-6 text-rose-900 dark:border-rose-300/25 dark:bg-rose-400/10 dark:text-rose-100"
           >
             <AlertTriangle
-              className="mt-1 size-4 shrink-0 text-rose-300"
+              className="mt-1 size-4 shrink-0 text-rose-700 dark:text-rose-300"
               aria-hidden="true"
             />
             <p>
@@ -468,56 +498,61 @@ function TriageResponseCard({ result }: { result: TriageResult }) {
           </div>
         )}
 
-        <section>
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Recommended department
+        <section className="flex flex-wrap items-center gap-2">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
+            Recommended specialty
           </h3>
-          <p className="mt-1 text-base font-semibold text-teal-100">
-            {result.suggestedDepartment}
-          </p>
+          <Badge className="border-teal-600/20 bg-teal-50 text-teal-800 dark:border-teal-300/20 dark:bg-teal-300/10 dark:text-teal-100">
+            {result.recommendedDepartment}
+          </Badge>
         </section>
 
         <section>
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
             Triage summary
           </h3>
-          <p className="mt-1 text-sm leading-6 text-slate-200">
-            {result.reason}
+          <p className="mt-1 text-sm leading-6 text-slate-800 dark:text-slate-200">
+            {result.summary}
           </p>
         </section>
 
-        <section className="rounded-xl border border-amber-300/15 bg-amber-300/5 p-3">
-          <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-amber-200">
+        <section className="rounded-xl border border-amber-300/50 bg-amber-50 p-3 dark:border-amber-300/15 dark:bg-amber-300/5">
+          <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-amber-900 dark:text-amber-200">
             <ShieldAlert className="size-4" aria-hidden="true" />
             Precautionary advice
           </h3>
-          <p className="mt-1.5 text-sm leading-6 text-slate-200">
-            {result.precautionaryAdvice}
+          <p className="mt-1.5 text-sm leading-6 text-slate-800 dark:text-slate-200">
+            {result.immediateAdvice}
           </p>
-          {urgent && (
-            <p className="mt-2 border-t border-amber-200/10 pt-2 text-sm font-medium leading-6 text-rose-100">
-              {result.emergencyDisclaimer}
-            </p>
-          )}
         </section>
 
-        <p className="text-xs leading-5 text-slate-500">{result.disclaimer}</p>
+        <p className="text-xs leading-5 text-slate-600 dark:text-slate-400">{result.disclaimer}</p>
 
         <Button
           type="button"
           render={
             <Link
-              href={`/doctors?department=${encodeURIComponent(result.suggestedDepartment)}`}
+              href={`/doctors?department=${encodeURIComponent(result.recommendedDepartment)}`}
             />
           }
+          onClick={(event: MouseEvent<HTMLButtonElement>) => {
+            try {
+              storeAiTriageSummary(result.summary);
+            } catch {
+              event.preventDefault();
+              toast.error(
+                "Could not securely carry the AI summary into booking. Please try again.",
+              );
+            }
+          }}
           className={`w-full justify-between ${
             urgent
-              ? "border border-rose-300/25 bg-rose-400/10 text-rose-100 hover:bg-rose-400/15"
+              ? "border border-rose-300 bg-rose-50 text-rose-900 hover:bg-rose-100 dark:border-rose-300/25 dark:bg-rose-400/10 dark:text-rose-100 dark:hover:bg-rose-400/15"
               : "bg-teal-600 text-white hover:bg-teal-500"
           }`}
         >
           <span>
-            Find &amp; Book Available {result.suggestedDepartment} Doctors
+            + Find &amp; Book {result.recommendedDepartment} Specialists
           </span>
           <ArrowRight aria-hidden="true" />
         </Button>

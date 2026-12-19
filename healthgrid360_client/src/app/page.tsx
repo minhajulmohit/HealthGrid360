@@ -3,45 +3,19 @@
 import { Footer } from "@/components/shared/Footer";
 import { HeroSection } from "@/components/features/home/HeroSection";
 import { HowItWorks } from "@/components/features/home/HowItWorks";
-import { TestimonialsAndStats } from "@/components/features/home/TestimonialsAndStats";
-import { useEffect } from "react";
-import { useTheme } from "next-themes";
+import { SpecialtyGrid as DepartmentGrid } from "@/components/features/home/HomeDiscoverySections";
+import { TestimonialsAndStats as TrustAndTestimonials } from "@/components/features/home/TestimonialsAndStats";
+import { TopRatedDoctors } from "@/components/home/TopRatedDoctors";
 
 export default function Home() {
-  const { theme, setTheme } = useTheme();
-
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      const target = event.target;
-      const isEditing =
-        target instanceof HTMLElement &&
-        (target.isContentEditable ||
-          target.closest("input, textarea, select, [contenteditable='true']"));
-
-      if (
-        event.key.toLowerCase() !== "d" ||
-        event.repeat ||
-        event.altKey ||
-        event.ctrlKey ||
-        event.metaKey ||
-        isEditing
-      ) {
-        return;
-      }
-
-      setTheme(theme === "dark" ? "light" : "dark");
-    }
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [setTheme, theme]);
-
   return (
     <>
       <main className="flex-1">
         <HeroSection />
+        <TopRatedDoctors />
+        <DepartmentGrid />
         <HowItWorks />
-        <TestimonialsAndStats />
+        <TrustAndTestimonials />
       </main>
       <Footer />
     </>

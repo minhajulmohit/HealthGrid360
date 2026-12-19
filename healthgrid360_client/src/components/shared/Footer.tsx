@@ -57,21 +57,21 @@ function FooterLinkList({
 }) {
   return (
     <div>
-      <h2 className="mb-4 text-sm font-semibold text-slate-100">{title}</h2>
+      <h2 className="mb-4 text-sm font-semibold text-slate-900 dark:text-slate-100">{title}</h2>
       <ul className="space-y-3">
         {links.map((link) => (
           <li key={link.href}>
             {link.href.startsWith("/") ? (
               <Link
                 href={link.href}
-                className="rounded-sm text-sm text-slate-400 transition-colors hover:text-teal-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900"
+                className="rounded-sm text-sm text-slate-600 transition-colors hover:text-teal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-50 dark:text-slate-400 dark:hover:text-teal-300 dark:focus-visible:ring-teal-400 dark:focus-visible:ring-offset-slate-900"
               >
                 {link.label}
               </Link>
             ) : (
               <a
                 href={link.href}
-                className="rounded-sm text-sm text-slate-400 transition-colors hover:text-teal-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900"
+                className="rounded-sm text-sm text-slate-600 transition-colors hover:text-teal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-50 dark:text-slate-400 dark:hover:text-teal-300 dark:focus-visible:ring-teal-400 dark:focus-visible:ring-offset-slate-900"
               >
                 {link.label}
               </a>
@@ -85,22 +85,22 @@ function FooterLinkList({
 
 export function Footer() {
   return (
-    <footer className="mt-auto bg-slate-900 text-slate-300">
+    <footer className="mt-auto bg-slate-100 text-slate-700 dark:bg-slate-900 dark:text-slate-300">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
         <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-4">
           <div className="sm:col-span-2 lg:col-span-1">
             <Link
               href="/"
               aria-label="HealthGrid 360 home"
-              className="inline-flex items-center gap-2 rounded-sm text-xl font-bold text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 focus-visible:ring-offset-4 focus-visible:ring-offset-slate-900"
+              className="inline-flex items-center gap-2 rounded-sm text-xl font-bold text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-4 focus-visible:ring-offset-slate-100 dark:text-slate-100 dark:focus-visible:ring-teal-400 dark:focus-visible:ring-offset-slate-900"
             >
               <HeartbeatLogo className="size-8 text-teal-400" />
               <span>
-                <span className="text-blue-300">Health</span>
-                <span className="text-teal-300">Grid 360</span>
+                <span className="text-blue-700 dark:text-blue-300">Health</span>
+                <span className="text-teal-700 dark:text-teal-300">Grid 360</span>
               </span>
             </Link>
-            <p className="mt-5 max-w-xs text-sm leading-6 text-slate-400">
+            <p className="mt-5 max-w-xs text-sm leading-6 text-slate-600 dark:text-slate-400">
               <span className="block">Next-generation telehealth.</span>
               <span className="block">AI-assisted care for everyone.</span>
             </p>
@@ -110,7 +110,7 @@ export function Footer() {
           <FooterLinkList title="User Access" links={accessLinks} />
 
           <div>
-            <h2 className="mb-4 text-sm font-semibold text-slate-100">
+            <h2 className="mb-4 text-sm font-semibold text-slate-900 dark:text-slate-100">
               Company &amp; Support
             </h2>
             <ul className="space-y-3">
@@ -119,14 +119,14 @@ export function Footer() {
                   {link.href.startsWith("/") ? (
                     <Link
                       href={link.href}
-                      className="rounded-sm text-sm text-slate-400 transition-colors hover:text-teal-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900"
+                      className="rounded-sm text-sm text-slate-600 transition-colors hover:text-teal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-50 dark:text-slate-400 dark:hover:text-teal-300 dark:focus-visible:ring-teal-400 dark:focus-visible:ring-offset-slate-900"
                     >
                       {link.label}
                     </Link>
                   ) : (
                     <a
                       href={link.href}
-                      className="rounded-sm text-sm text-slate-400 transition-colors hover:text-teal-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900"
+                      className="rounded-sm text-sm text-slate-600 transition-colors hover:text-teal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-50 dark:text-slate-400 dark:hover:text-teal-300 dark:focus-visible:ring-teal-400 dark:focus-visible:ring-offset-slate-900"
                     >
                       {link.label}
                     </a>
@@ -146,7 +146,7 @@ export function Footer() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={`Visit HealthGrid 360 on ${label}`}
-                  className="inline-flex size-9 items-center justify-center rounded-full border border-slate-700 text-slate-400 transition-colors hover:border-teal-400 hover:bg-teal-400/10 hover:text-teal-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900"
+                  className="inline-flex size-9 items-center justify-center rounded-full border border-slate-300 text-slate-600 transition-colors hover:border-teal-500 hover:bg-teal-50 hover:text-teal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-100 dark:border-slate-700 dark:text-slate-400 dark:hover:border-teal-400 dark:hover:bg-teal-400/10 dark:hover:text-teal-300 dark:focus-visible:ring-teal-400 dark:focus-visible:ring-offset-slate-900"
                 >
                   <NIcon name={icon} size={16} />
                 </a>
@@ -155,7 +155,7 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col gap-3 border-t border-slate-800 pt-6 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-10 flex flex-col gap-3 border-t border-slate-300 pt-6 text-sm text-slate-600 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:text-slate-400">
           <p>© 2026 HealthGrid 360. All rights reserved.</p>
           <p>Built with Next.js &amp; Tailwind CSS</p>
         </div>
