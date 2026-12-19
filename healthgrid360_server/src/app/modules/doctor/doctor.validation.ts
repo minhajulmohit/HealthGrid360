@@ -33,6 +33,11 @@ const videoIntroUrl = httpUrl.refine((value) => {
 
 export const doctorSearchValidation = z.object({
   query: z.object({
+    search: z.string().trim().min(1).max(120).optional(),
+    topRated: z
+      .enum(["true", "false"])
+      .transform((value) => value === "true")
+      .optional(),
     department: z.string().trim().min(1).optional(),
     minFee: queryNumber(0, 1_000_000).optional(),
     maxFee: queryNumber(0, 1_000_000).optional(),

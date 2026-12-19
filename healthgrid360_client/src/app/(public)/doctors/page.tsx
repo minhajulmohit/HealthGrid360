@@ -102,7 +102,7 @@ function formatFee(fee: number) {
 
 function DoctorCardSkeleton() {
   return (
-    <Card className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/60 py-0 backdrop-blur-xl">
+    <Card className="overflow-hidden rounded-2xl border border-slate-200 bg-white/80 py-0 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/60">
       <CardHeader className="flex flex-row items-center gap-4 p-5">
         <Skeleton className="size-16 shrink-0 rounded-full" />
         <div className="flex-1 space-y-2">
@@ -132,10 +132,10 @@ function DoctorCard({ doctor, index }: { doctor: PublicDoctor; index: number }) 
       transition={{ duration: 0.2, delay: Math.min(index * 0.025, 0.2) }}
       className="h-full"
     >
-      <Card className="group h-full overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/60 py-0 text-slate-100 shadow-sm shadow-slate-950/20 backdrop-blur-xl transition duration-200 hover:-translate-y-0.5 hover:border-teal-500/40 hover:shadow-lg hover:shadow-teal-950/20">
+      <Card className="group h-full overflow-hidden rounded-2xl border border-slate-200 bg-white/80 py-0 text-slate-900 shadow-sm shadow-slate-900/5 backdrop-blur-xl transition duration-200 hover:-translate-y-0.5 hover:border-teal-500/40 hover:shadow-lg hover:shadow-teal-900/10 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-100 dark:shadow-slate-950/20 dark:hover:shadow-teal-950/20">
         <CardHeader className="flex flex-row items-start justify-between gap-3 p-5 pb-3">
           <div className="flex min-w-0 items-center gap-3">
-            <Avatar size="lg" className="size-16 border border-slate-700">
+            <Avatar size="lg" className="size-16 border border-slate-200 dark:border-slate-700">
               {doctor.avatarUrl && (
                 <AvatarImage
                   src={doctor.avatarUrl}
@@ -143,7 +143,7 @@ function DoctorCard({ doctor, index }: { doctor: PublicDoctor; index: number }) 
                   referrerPolicy="no-referrer"
                 />
               )}
-              <AvatarFallback className="bg-teal-400/10 font-semibold text-teal-200">
+              <AvatarFallback className="bg-teal-50 font-semibold text-teal-800 dark:bg-teal-400/10 dark:text-teal-200">
                 {getInitials(doctor.name)}
               </AvatarFallback>
             </Avatar>
@@ -151,9 +151,9 @@ function DoctorCard({ doctor, index }: { doctor: PublicDoctor; index: number }) 
               <CardTitle className="truncate text-base font-semibold">
                 {doctor.name}
               </CardTitle>
-              <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-400">
+              <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-400">
                 <Stethoscope
-                  className="size-3.5 shrink-0 text-teal-300"
+                  className="size-3.5 shrink-0 text-teal-700 dark:text-teal-300"
                   aria-hidden="true"
                 />
                 <span className="truncate">{getDepartmentName(doctor)}</span>
@@ -161,7 +161,7 @@ function DoctorCard({ doctor, index }: { doctor: PublicDoctor; index: number }) 
             </div>
           </div>
           {verified && (
-            <Badge className="shrink-0 border-emerald-400/20 bg-emerald-400/10 text-emerald-200">
+            <Badge className="shrink-0 border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-200">
               <BadgeCheck aria-hidden="true" />
             BMDC verified
             </Badge>
@@ -171,16 +171,16 @@ function DoctorCard({ doctor, index }: { doctor: PublicDoctor; index: number }) 
         <CardContent className="space-y-4 px-5 pb-5">
           <div className="flex flex-wrap gap-2">
             {degreeSummary ? (
-              <Badge className="border-slate-700 bg-slate-800/80 text-slate-300">
+              <Badge className="border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300">
                 {degreeSummary}
               </Badge>
             ) : (
-              <span className="text-xs text-slate-500">
+              <span className="text-xs text-slate-500 dark:text-slate-400">
                 Qualifications not listed
               </span>
             )}
             {typeof doctor.experienceYears === "number" && (
-              <Badge className="border-cyan-400/20 bg-cyan-400/10 text-cyan-200">
+              <Badge className="border-cyan-200 bg-cyan-50 text-cyan-800 dark:border-cyan-400/20 dark:bg-cyan-400/10 dark:text-cyan-200">
                 <Clock3 aria-hidden="true" />
                 {doctor.experienceYears}{" "}
                 {doctor.experienceYears === 1 ? "year" : "years"} experience
@@ -189,9 +189,9 @@ function DoctorCard({ doctor, index }: { doctor: PublicDoctor; index: number }) 
           </div>
 
           {(doctor.location || doctor.clinicAffiliation) && (
-            <p className="flex items-center gap-2 truncate text-xs text-slate-400">
+            <p className="flex items-center gap-2 truncate text-xs text-slate-600 dark:text-slate-400">
               <MapPin
-                className="size-3.5 shrink-0 text-slate-500"
+                className="size-3.5 shrink-0 text-slate-500 dark:text-slate-400"
                 aria-hidden="true"
               />
               <span className="truncate">
@@ -202,10 +202,10 @@ function DoctorCard({ doctor, index }: { doctor: PublicDoctor; index: number }) 
             </p>
           )}
 
-          <div className="flex flex-wrap items-end justify-between gap-3 border-t border-slate-800 pt-4">
+          <div className="flex flex-wrap items-end justify-between gap-3 border-t border-slate-200 pt-4 dark:border-slate-800">
             <div>
-              <p className="text-xs text-slate-500">Consultation fee</p>
-              <p className="mt-1 text-lg font-semibold text-white">
+              <p className="text-xs text-slate-600 dark:text-slate-400">Consultation fee</p>
+              <p className="mt-1 text-lg font-semibold text-slate-900 dark:text-white">
                 {formatFee(doctor.consultationFee)}
               </p>
             </div>
@@ -214,19 +214,19 @@ function DoctorCard({ doctor, index }: { doctor: PublicDoctor; index: number }) 
               aria-label="Available consultation modes"
             >
               {doctor.availableModes.includes("ONLINE") && (
-                <Badge className="border-cyan-400/20 bg-cyan-400/10 text-cyan-200">
+                <Badge className="border-cyan-200 bg-cyan-50 text-cyan-800 dark:border-cyan-400/20 dark:bg-cyan-400/10 dark:text-cyan-200">
                   <Video aria-hidden="true" />
                   Telehealth
                 </Badge>
               )}
               {doctor.availableModes.includes("IN_PERSON") && (
-                <Badge className="border-emerald-400/20 bg-emerald-400/10 text-emerald-200">
+                <Badge className="border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-200">
                   <Building2 aria-hidden="true" />
                   In-person
                 </Badge>
               )}
               {doctor.availableModes.length === 0 && (
-                <Badge className="border-slate-700 bg-slate-800/70 text-slate-400">
+                <Badge className="border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-400">
                   <CalendarDays aria-hidden="true" />
                   No slots available
                 </Badge>
@@ -235,16 +235,14 @@ function DoctorCard({ doctor, index }: { doctor: PublicDoctor; index: number }) 
           </div>
         </CardContent>
 
-        <CardFooter className="border-t border-slate-800 bg-slate-950/30 p-4">
+        <CardFooter className="border-t border-slate-200 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-950/30">
           <Button
             type="button"
-            asChild
-            className="w-full bg-teal-600 text-white shadow-sm shadow-teal-950/30 hover:bg-teal-500"
+            render={<Link href={`/doctors/${encodeURIComponent(doctor._id)}`} />}
+            className="w-full gap-2 whitespace-nowrap bg-teal-600 text-white shadow-sm shadow-teal-950/30 hover:bg-teal-500"
           >
-            <Link href={`/doctors/${encodeURIComponent(doctor._id)}`}>
-              View Profile &amp; Book Slot
-              <ArrowRight aria-hidden="true" />
-            </Link>
+            View Profile &amp; Book Slot
+            <ArrowRight className="shrink-0" aria-hidden="true" />
           </Button>
         </CardFooter>
       </Card>
@@ -257,6 +255,7 @@ export default function DoctorsCatalogPage() {
   const [departments, setDepartments] = useState<Department[]>([]);
   const [totalDoctors, setTotalDoctors] = useState(0);
   const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [department, setDepartment] = useState("ALL");
   const [consultationMode, setConsultationMode] =
     useState<ConsultationFilter>("ALL");
@@ -279,6 +278,7 @@ export default function DoctorsCatalogPage() {
         skip: String(skip),
         limit: String(pageSize),
       });
+      if (debouncedQuery) params.set("search", debouncedQuery);
       if (department !== "ALL") params.set("department", department);
       if (feeRange === "UNDER_500") params.set("maxFee", "499.99");
       if (feeRange === "500_1000") {
@@ -289,7 +289,7 @@ export default function DoctorsCatalogPage() {
 
       try {
         const response = await apiFetchPublic(
-          `/api/doctors/public?${params.toString()}`,
+          `/api/doctors?${params.toString()}`,
           { signal },
         );
         if (!response.ok) {
@@ -323,7 +323,7 @@ export default function DoctorsCatalogPage() {
         }
       }
     },
-    [department, feeRange],
+    [debouncedQuery, department, feeRange],
   );
 
   useEffect(() => {
@@ -370,14 +370,26 @@ export default function DoctorsCatalogPage() {
   }, [retryAttempt]);
 
   useEffect(() => {
+    const timer = window.setTimeout(
+      () => setDebouncedQuery(query.trim()),
+      250,
+    );
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
+  useEffect(() => {
     const timer = window.setTimeout(() => {
-      const requestedDepartment = new URLSearchParams(window.location.search)
+      const searchParams = new URLSearchParams(window.location.search);
+      const requestedDepartment = searchParams
         .get("department")
         ?.trim()
         .toLocaleLowerCase()
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/^-|-$/g, "");
       if (requestedDepartment) setDepartment(requestedDepartment);
+      const requestedQuery =
+        searchParams.get("search")?.trim() || searchParams.get("q")?.trim();
+      if (requestedQuery) setQuery(requestedQuery);
     }, 0);
     return () => window.clearTimeout(timer);
   }, []);
@@ -431,28 +443,28 @@ export default function DoctorsCatalogPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100">
+    <main className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <div className="mx-auto w-full max-w-7xl space-y-8 px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
-        <header className="relative overflow-hidden rounded-3xl border border-slate-800 bg-gradient-to-br from-slate-950 via-slate-900 to-teal-950 px-6 py-8 shadow-xl shadow-teal-950/20 sm:px-9 sm:py-10">
+        <header className="relative overflow-hidden rounded-3xl border border-teal-100 bg-gradient-to-br from-teal-50 via-white to-cyan-50 px-6 py-8 shadow-xl shadow-teal-900/5 dark:border-slate-800 dark:from-slate-950 dark:via-slate-900 dark:to-teal-950 dark:shadow-teal-950/20 sm:px-9 sm:py-10">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 opacity-20 [background-image:linear-gradient(to_right,rgba(148,163,184,.2)_1px,transparent_1px),linear-gradient(to_bottom,rgba(148,163,184,.2)_1px,transparent_1px)] [background-size:28px_28px]"
           />
           <div className="relative max-w-3xl">
-            <Badge className="mb-4 border-teal-300/20 bg-teal-300/10 text-teal-100">
+            <Badge className="mb-4 border-teal-200 bg-teal-50 text-teal-800 dark:border-teal-300/20 dark:bg-teal-300/10 dark:text-teal-100">
               <CheckCircle2 aria-hidden="true" />
               Verified care, made simple
             </Badge>
             <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl lg:text-5xl">
               Find Verified Medical Specialists
             </h1>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-300 sm:text-base">
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300 sm:text-base">
               Search trusted specialists by name, health concern, or specialty,
               then choose the consultation that works for you.
             </p>
             <div className="relative mt-6 max-w-2xl">
               <Search
-                className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-teal-700 dark:text-slate-400"
                 aria-hidden="true"
               />
               <Input
@@ -461,7 +473,7 @@ export default function DoctorsCatalogPage() {
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Doctor name, disease, or specialty"
                 aria-label="Search doctors by name, disease, or specialty"
-                className="h-12 rounded-xl border-slate-700 bg-slate-950/80 pl-12 pr-11 text-white placeholder:text-slate-500 focus-visible:border-teal-400 focus-visible:ring-teal-400/20"
+                className="h-12 rounded-xl border-slate-200 bg-white pl-12 pr-11 text-slate-900 placeholder:text-slate-400 focus-visible:border-teal-500 focus-visible:ring-teal-500/20 dark:border-slate-700 dark:bg-slate-950/80 dark:text-white dark:placeholder:text-slate-500 dark:focus-visible:border-teal-400 dark:focus-visible:ring-teal-400/20"
               />
               {query && (
                 <Button
@@ -470,7 +482,7 @@ export default function DoctorsCatalogPage() {
                   size="icon"
                   aria-label="Clear doctor search"
                   onClick={() => setQuery("")}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
                 >
                   <X aria-hidden="true" />
                 </Button>
@@ -483,7 +495,7 @@ export default function DoctorsCatalogPage() {
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold">Find your specialist</h2>
-              <p className="mt-1 text-sm text-slate-400">
+              <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
                 Refine by specialty, visit type, or consultation fee.
               </p>
             </div>
@@ -493,18 +505,18 @@ export default function DoctorsCatalogPage() {
                 variant="ghost"
                 size="sm"
                 onClick={clearFilters}
-                className="text-teal-300 hover:bg-teal-400/10 hover:text-teal-200"
+                className="text-teal-800 hover:bg-teal-50 hover:text-teal-900 dark:text-teal-300 dark:hover:bg-teal-400/10 dark:hover:text-teal-200"
               >
                 Clear filters
               </Button>
             )}
           </div>
 
-          <div className="grid gap-3 rounded-2xl border border-slate-800 bg-slate-900/60 p-4 backdrop-blur-xl sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-sm shadow-slate-900/5 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/60 dark:shadow-none sm:grid-cols-2 lg:grid-cols-3">
             <div className="space-y-2">
               <label
                 htmlFor="doctor-specialty"
-                className="text-xs font-medium text-slate-400"
+                className="text-xs font-medium text-slate-600 dark:text-slate-400"
               >
                 Specialty
               </label>
@@ -512,7 +524,7 @@ export default function DoctorsCatalogPage() {
                 id="doctor-specialty"
                 value={department}
                 onChange={(event) => setDepartment(event.target.value)}
-                className="border-slate-700 bg-slate-950/60 text-slate-100"
+                className="border-slate-300 bg-white text-slate-900 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-100"
               >
                 <option value="ALL">All specialties</option>
                 {departments.map((item) => (
@@ -525,7 +537,7 @@ export default function DoctorsCatalogPage() {
             <div className="space-y-2">
               <label
                 htmlFor="consultation-mode"
-                className="text-xs font-medium text-slate-400"
+                className="text-xs font-medium text-slate-600 dark:text-slate-400"
               >
                 Consultation mode
               </label>
@@ -535,7 +547,7 @@ export default function DoctorsCatalogPage() {
                 onChange={(event) =>
                   setConsultationMode(event.target.value as ConsultationFilter)
                 }
-                className="border-slate-700 bg-slate-950/60 text-slate-100"
+                className="border-slate-300 bg-white text-slate-900 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-100"
               >
                 <option value="ALL">All consultation modes</option>
                 <option value="ONLINE">Telehealth video</option>
@@ -545,7 +557,7 @@ export default function DoctorsCatalogPage() {
             <div className="space-y-2">
               <label
                 htmlFor="consultation-fee"
-                className="text-xs font-medium text-slate-400"
+                className="text-xs font-medium text-slate-600 dark:text-slate-400"
               >
                 Consultation fee
               </label>
@@ -555,7 +567,7 @@ export default function DoctorsCatalogPage() {
                 onChange={(event) =>
                   setFeeRange(event.target.value as FeeFilter)
                 }
-                className="border-slate-700 bg-slate-950/60 text-slate-100"
+                className="border-slate-300 bg-white text-slate-900 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-100"
               >
                 <option value="ALL">Any fee</option>
                 <option value="UNDER_500">Under ৳500</option>
@@ -567,7 +579,7 @@ export default function DoctorsCatalogPage() {
           {departmentError && (
             <p
               role="status"
-              className="rounded-lg border border-amber-400/20 bg-amber-400/5 px-3 py-2 text-xs text-amber-200"
+              className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-400/20 dark:bg-amber-400/5 dark:text-amber-200"
             >
               Specialty options could not be loaded: {departmentError}
             </p>
@@ -576,14 +588,14 @@ export default function DoctorsCatalogPage() {
 
         <section aria-label="Verified doctors" aria-live="polite">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-slate-400">
+            <p className="text-sm text-slate-600 dark:text-slate-400">
               {isLoading
                 ? "Loading verified specialists..."
                 : `${filteredDoctors.length} specialist${filteredDoctors.length === 1 ? "" : "s"} shown`}
               {!isLoading && hasMoreDoctors && ` · ${totalDoctors} total`}
             </p>
             {!isLoading && (
-              <Badge className="border-emerald-400/20 bg-emerald-400/10 text-emerald-200">
+              <Badge className="border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-200">
                 <BadgeCheck aria-hidden="true" />
                 Verified profiles
               </Badge>
@@ -597,19 +609,19 @@ export default function DoctorsCatalogPage() {
               ))}
             </div>
           ) : loadError && doctors.length === 0 ? (
-            <Card className="rounded-2xl border border-rose-400/25 bg-slate-900/70 py-0 text-slate-100">
+            <Card className="rounded-2xl border border-rose-200 bg-rose-50 py-0 text-slate-900 dark:border-rose-400/25 dark:bg-slate-900/70 dark:text-slate-100">
               <CardContent
                 role="alert"
                 className="flex flex-col items-center px-6 py-12 text-center"
               >
                 <Stethoscope
-                  className="size-9 text-rose-300"
+                  className="size-9 text-rose-600 dark:text-rose-300"
                   aria-hidden="true"
                 />
                 <h2 className="mt-4 text-lg font-semibold">
                   Specialists couldn&apos;t be loaded
                 </h2>
-                <p className="mt-2 max-w-lg text-sm text-slate-400">
+                <p className="mt-2 max-w-lg text-sm text-rose-800 dark:text-slate-400">
                   {loadError}
                 </p>
                 <Button
@@ -622,9 +634,9 @@ export default function DoctorsCatalogPage() {
               </CardContent>
             </Card>
           ) : filteredDoctors.length === 0 ? (
-            <Card className="rounded-2xl border border-slate-800 bg-slate-900/60 py-0 text-slate-100 backdrop-blur-xl">
+            <Card className="rounded-2xl border border-slate-200 bg-white/80 py-0 text-slate-900 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-100">
               <CardContent className="flex flex-col items-center px-6 py-14 text-center">
-                <div className="flex size-14 items-center justify-center rounded-2xl border border-teal-400/20 bg-teal-400/10 text-teal-200">
+                <div className="flex size-14 items-center justify-center rounded-2xl border border-teal-200 bg-teal-50 text-teal-700 dark:border-teal-400/20 dark:bg-teal-400/10 dark:text-teal-200">
                   <Search className="size-6" aria-hidden="true" />
                 </div>
                 <h2 className="mt-5 text-lg font-semibold">
@@ -632,7 +644,7 @@ export default function DoctorsCatalogPage() {
                     ? "No verified specialists found"
                     : "No specialists match your search"}
                 </h2>
-                <p className="mt-2 max-w-md text-sm text-slate-400">
+                <p className="mt-2 max-w-md text-sm text-slate-600 dark:text-slate-400">
                   {doctors.length === 0
                     ? "Verified doctor profiles will appear here when specialists are available."
                     : "Try another name, health concern, specialty, or filter."}
@@ -642,7 +654,7 @@ export default function DoctorsCatalogPage() {
                     <Button
                       type="button"
                       variant="outline"
-                      className="border-slate-700 text-slate-200 hover:bg-slate-800"
+                      className="border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                       onClick={clearFilters}
                     >
                       Clear filters
@@ -655,7 +667,7 @@ export default function DoctorsCatalogPage() {
                         onClick={() =>
                           void loadDoctors(doctors.length, undefined, true)
                         }
-                        className="border-slate-700 text-slate-200 hover:bg-slate-800"
+                        className="border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                       >
                         {isLoadingMore ? (
                           <LoaderCircle
@@ -677,7 +689,7 @@ export default function DoctorsCatalogPage() {
               {loadError && (
                 <p
                   role="status"
-                  className="mb-4 rounded-lg border border-amber-400/20 bg-amber-400/5 px-3 py-2 text-xs text-amber-200"
+                  className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-400/20 dark:bg-amber-400/5 dark:text-amber-200"
                 >
                   Could not load more specialists: {loadError}
                 </p>
@@ -702,7 +714,7 @@ export default function DoctorsCatalogPage() {
                     onClick={() =>
                       void loadDoctors(doctors.length, undefined, true)
                     }
-                    className="border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800"
+                    className="border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                   >
                     {isLoadingMore ? (
                       <LoaderCircle

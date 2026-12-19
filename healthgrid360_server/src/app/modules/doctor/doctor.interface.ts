@@ -57,6 +57,8 @@ export interface CreateDoctorInput {
 }
 
 export interface DoctorSearchQuery {
+  search?: string;
+  topRated?: boolean;
   department?: string;
   minFee?: number;
   maxFee?: number;

@@ -41,6 +41,35 @@ function isApprovedDoctor(doctor: {
 export async function searchDoctors(query: DoctorSearchQuery) {
   const filter: Record<string, unknown> = getApprovedDoctorFilter();
 
+  if (query.topRated) filter.isVerified = true;
+
+  if (query.search) {
+    const escapedSearch = escapeRegex(query.search);
+    const departmentSlug = query.search
+      .toLowerCase()
+      .replace(/&/g, " ")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    const matchingDepartment = await DepartmentModel.findOne({
+      isActive: true,
+      $or: [
+        { slug: departmentSlug },
+        { name: new RegExp(`^${escapedSearch}$`, "i") },
+      ],
+    })
+      .select("_id")
+      .lean();
+    const searchConditions: Record<string, unknown>[] = [
+      { name: new RegExp(escapedSearch, "i") },
+      { bio: new RegExp(escapedSearch, "i") },
+      { qualifications: new RegExp(escapedSearch, "i") },
+    ];
+    if (matchingDepartment) {
+      searchConditions.push({ departmentId: matchingDepartment._id });
+    }
+    filter.$or = searchConditions;
+  }
+
   if (query.department) {
     if (Types.ObjectId.isValid(query.department)) {
       filter.departmentId = new Types.ObjectId(query.department);
@@ -109,6 +138,7 @@ export async function searchDoctors(query: DoctorSearchQuery) {
   return {
     doctors: doctors.map((doctor) => ({
       ...doctor,
+      averageRating: doctor.rating,
       availableModes: [...(modesByDoctor.get(doctor.userId) ?? [])],
     })),
     pagination: { skip: query.skip, limit: query.limit, total },
@@ -116,15 +146,40 @@ export async function searchDoctors(query: DoctorSearchQuery) {
 }
 
 export async function getTopRatedDoctors(limit = 8) {
-  return DoctorModel.find({
+  const doctors = await DoctorModel.find({
     ...getApprovedDoctorFilter(),
-    rating: { $gt: 0 },
+    isVerified: true,
   })
     .select("-phoneNumber")
     .populate("departmentId", "name slug")
     .sort({ rating: -1, reviewCount: -1, name: 1 })
     .limit(limit)
     .lean();
+  const doctorIds = doctors.map(({ userId }) => userId);
+  const availableSlots =
+    doctorIds.length > 0
+      ? await Slot.find({
+          doctorId: { $in: doctorIds },
+          isAvailable: true,
+          date: { $gte: new Date().toISOString().slice(0, 10) },
+          $expr: {
+            $lt: [{ $ifNull: ["$bookedCount", 0] }, "$capacity"],
+          },
+        })
+          .select("doctorId mode")
+          .lean()
+      : [];
+  const modesByDoctor = new Map<string, Set<"ONLINE" | "IN_PERSON">>();
+  for (const slot of availableSlots) {
+    const modes = modesByDoctor.get(slot.doctorId) ?? new Set();
+    modes.add(slot.mode);
+    modesByDoctor.set(slot.doctorId, modes);
+  }
+
+  return doctors.map((doctor) => ({
+    ...doctor,
+    availableModes: [...(modesByDoctor.get(doctor.userId) ?? [])],
+  }));
 }
 
 export async function getDoctorProfile(id: string) {
