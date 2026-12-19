@@ -10,6 +10,9 @@ export const appointmentIdValidation = z.object({
   params: z.object({ id: z.string().regex(/^[a-f\d]{24}$/i) }),
 });
 
+export const operatorAppointmentCancellationValidation =
+  appointmentIdValidation;
+
 export const updateAppointmentStatusValidation = z.object({
   params: z.object({ id: z.string().regex(/^[a-f\d]{24}$/i) }),
   body: z.object({ status: z.enum(["CONFIRMED", "IN_PROGRESS", "COMPLETED"]) }),

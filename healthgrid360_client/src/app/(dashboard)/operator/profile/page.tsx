@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   BadgeCheck,
+  Bell,
   Camera,
   Check,
   Clock3,
@@ -17,6 +18,7 @@ import {
   LockKeyhole,
   Mic,
   Moon,
+  RefreshCw,
   ShieldAlert,
   ShieldCheck,
   Sun,
@@ -63,6 +65,13 @@ import {
 import { authClient, useSession } from "@/lib/auth-client";
 import { getDashboardHomePath } from "@/lib/dashboard-routes";
 import { calculateProfileScore } from "@/lib/operator-profile";
+import {
+  formatNotificationDate,
+  getUserNotifications,
+  markAllUserNotificationsRead,
+  notificationsReadEvent,
+  type UserNotification,
+} from "@/lib/notifications";
 
 const optionalHttpUrlSchema = z
   .string()
@@ -173,24 +182,6 @@ const verificationStatuses = [
 ] as const;
 type OperatorVerificationStatus = (typeof verificationStatuses)[number];
 
-const verificationBadgeStyles: Record<OperatorVerificationStatus, string> = {
-  NOT_SUBMITTED:
-    "border-slate-300 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300",
-  PENDING:
-    "border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-200",
-  APPROVED:
-    "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200",
-  REJECTED:
-    "border-rose-500/30 bg-rose-500/10 text-rose-800 dark:text-rose-200",
-};
-
-const verificationBadgeLabels: Record<OperatorVerificationStatus, string> = {
-  NOT_SUBMITTED: "Verification not submitted",
-  PENDING: "Under review",
-  APPROVED: "Verified specialist",
-  REJECTED: "Verification needs attention",
-};
-
 const initialValues: ProfileFormValues = {
   name: "",
   image: "",
@@ -214,6 +205,13 @@ const initialValues: ProfileFormValues = {
 const subscribeToNothing = () => () => {};
 const getClientMountedSnapshot = () => true;
 const getServerMountedSnapshot = () => false;
+const subscribeToNotificationHash = (callback: () => void) => {
+  window.addEventListener("hashchange", callback);
+  return () => window.removeEventListener("hashchange", callback);
+};
+const getNotificationHashSnapshot = () =>
+  window.location.hash === "#notifications";
+const getServerNotificationHashSnapshot = () => false;
 const isVerificationStatus = (
   value: unknown,
 ): value is OperatorVerificationStatus =>
@@ -350,6 +348,11 @@ export default function OperatorProfilePage() {
     getClientMountedSnapshot,
     getServerMountedSnapshot,
   );
+  const isNotificationsHashActive = useSyncExternalStore(
+    subscribeToNotificationHash,
+    getNotificationHashSnapshot,
+    getServerNotificationHashSnapshot,
+  );
   const [isLoadingProfile, setIsLoadingProfile] = useState(true);
   const [departments, setDepartments] = useState<MedicalDepartment[]>([]);
   const [isLoadingDepartments, setIsLoadingDepartments] = useState(true);
@@ -359,6 +362,10 @@ export default function OperatorProfilePage() {
   const [isSubmittingVerification, setIsSubmittingVerification] =
     useState(false);
   const [activeTab, setActiveTab] = useState("personal");
+  const [notifications, setNotifications] = useState<UserNotification[]>([]);
+  const [isLoadingNotifications, setIsLoadingNotifications] = useState(false);
+  const [notificationsError, setNotificationsError] = useState("");
+  const [notificationsReloadKey, setNotificationsReloadKey] = useState(0);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [isChangingPassword, setIsChangingPassword] = useState(false);
@@ -387,6 +394,7 @@ export default function OperatorProfilePage() {
   const profileScore = calculateProfileScore(watchedProfile);
   const image = useWatch({ control, name: "image" });
   const fullName = useWatch({ control, name: "name" });
+  const currentTab = isNotificationsHashActive ? "notifications" : activeTab;
   const VerificationStatusIcon =
     verificationStatus === "APPROVED"
       ? BadgeCheck
@@ -396,7 +404,7 @@ export default function OperatorProfilePage() {
           ? ShieldAlert
           : ShieldCheck;
   const verificationSummary = !profileScore.isVerificationEligible
-    ? "Action Required: Complete 7 core medical fields to request Admin verification."
+    ? "Action Required: Complete 8 core medical fields to request Admin verification."
     : verificationStatus === "PENDING"
       ? "Verification Submitted: Awaiting Admin Review."
       : verificationStatus === "APPROVED"
@@ -413,6 +421,71 @@ export default function OperatorProfilePage() {
           : verificationStatus === "REJECTED"
             ? "border-rose-500/30 bg-rose-500/10 text-rose-800 dark:text-rose-200"
             : "border-teal-500/30 bg-teal-500/10 text-teal-800 dark:text-teal-200";
+
+  function changeProfileTab(value: string) {
+    setActiveTab(value);
+    if (
+      value !== "notifications" &&
+      window.location.hash === "#notifications"
+    ) {
+      window.history.replaceState(
+        window.history.state,
+        "",
+        `${window.location.pathname}${window.location.search}`,
+      );
+      window.dispatchEvent(new Event("hashchange"));
+    }
+  }
+
+  useEffect(() => {
+    if (currentTab !== "notifications" || isPending || !session) return;
+
+    let active = true;
+    let loading = false;
+    async function loadNotifications() {
+      if (loading) return;
+      loading = true;
+      setIsLoadingNotifications(true);
+      setNotificationsError("");
+      try {
+        const result = await getUserNotifications();
+        if (!active) return;
+        setNotifications(result.notifications);
+        if (result.unreadCount > 0) {
+          await markAllUserNotificationsRead(result.notifications);
+          window.dispatchEvent(new Event(notificationsReadEvent));
+          if (!active) return;
+          setNotifications(
+            result.notifications.map((notification) => ({
+              ...notification,
+              isRead: true,
+            })),
+          );
+        }
+      } catch (error) {
+        console.error("Loading profile notifications failed", error);
+        if (active) {
+          setNotificationsError(
+            error instanceof Error
+              ? error.message
+              : "Unable to load notifications.",
+          );
+        }
+      } finally {
+        loading = false;
+        if (active) setIsLoadingNotifications(false);
+      }
+    }
+
+    void loadNotifications();
+    const timer = window.setInterval(() => {
+      void loadNotifications();
+    }, 45_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [currentTab, isPending, notificationsReloadKey, session]);
 
   useEffect(() => {
     if (isPending) return;
@@ -514,6 +587,76 @@ export default function OperatorProfilePage() {
       active = false;
     };
   }, [isPending, reset, router, session]);
+
+  useEffect(() => {
+    if (isPending || session?.user.role !== "OPERATOR") return;
+
+    let active = true;
+    let isRefreshing = false;
+    let hasReportedRefreshError = false;
+
+    async function refreshVerificationStatus() {
+      if (
+        !active ||
+        isRefreshing ||
+        document.visibilityState !== "visible"
+      ) {
+        return;
+      }
+
+      isRefreshing = true;
+      try {
+        const response = await apiFetch("/api/slots/access");
+        const payload: unknown = await response.json();
+        if (!response.ok) {
+          throw new Error(
+            apiMessage(payload, "Could not refresh verification status."),
+          );
+        }
+        if (
+          !isRecord(payload) ||
+          !isVerificationStatus(payload.verificationStatus)
+        ) {
+          throw new Error("The server returned an invalid verification status.");
+        }
+
+        if (active) {
+          setVerificationStatus(payload.verificationStatus);
+          hasReportedRefreshError = false;
+        }
+      } catch (error) {
+        if (active && !hasReportedRefreshError) {
+          toast.error(
+            error instanceof ApiFetchError || error instanceof Error
+              ? error.message
+              : "Could not refresh verification status.",
+          );
+          hasReportedRefreshError = true;
+        }
+      } finally {
+        isRefreshing = false;
+      }
+    }
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void refreshVerificationStatus();
+      }
+    };
+    const interval = window.setInterval(
+      () => void refreshVerificationStatus(),
+      30_000,
+    );
+
+    window.addEventListener("focus", refreshVerificationStatus);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refreshVerificationStatus);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [isPending, session?.user.role]);
 
   useEffect(() => {
     if (isPending || session?.user.role !== "OPERATOR") return;
@@ -924,14 +1067,6 @@ export default function OperatorProfilePage() {
             <ShieldCheck className="size-3.5" aria-hidden="true" />
             Specialist · Operator
           </Badge>
-          <Badge
-            variant="outline"
-            aria-live="polite"
-            className={`w-fit gap-1.5 ${verificationBadgeStyles[verificationStatus]}`}
-          >
-            <VerificationStatusIcon className="size-3.5" aria-hidden="true" />
-            {verificationBadgeLabels[verificationStatus]}
-          </Badge>
         </div>
       </header>
 
@@ -960,7 +1095,7 @@ export default function OperatorProfilePage() {
             />
             <p className="text-xs leading-5 text-slate-600 dark:text-slate-400" aria-live="polite">
               {profileScore.isVerificationEligible
-                ? "All 7 required verification fields are complete."
+                ? "All 8 required verification fields are complete."
                 : `Missing required fields: ${profileScore.missingRequired.join(", ")}.`}
             </p>
           </div>
@@ -982,17 +1117,18 @@ export default function OperatorProfilePage() {
 
       <form onSubmit={handleSubmit(saveProfile, onInvalidProfile)} noValidate>
         <Tabs
-          value={activeTab}
-          onValueChange={setActiveTab}
+          value={currentTab}
+          onValueChange={changeProfileTab}
           className="space-y-5"
         >
           <TabsList
             aria-label="Profile settings sections"
-            className="grid h-auto grid-cols-2 gap-1 sm:grid-cols-4"
+            className="grid h-auto grid-cols-2 gap-1 sm:grid-cols-5"
           >
             <TabsTab value="personal">Personal info</TabsTab>
             <TabsTab value="credentials">Credentials</TabsTab>
             <TabsTab value="accessibility">Accessibility</TabsTab>
+            <TabsTab value="notifications">Notifications</TabsTab>
             <TabsTab value="security">Security</TabsTab>
           </TabsList>
 
@@ -1207,7 +1343,9 @@ export default function OperatorProfilePage() {
                 </ProfileField>
                 <ProfileField
                   id="bmdc-certificate"
-                  label="BMDC certificate document link (optional)"
+                  label="BMDC certificate document link"
+                  requiredField
+                  hint="required"
                   error={errors.bmdcCertificateUrl?.message}
                 >
                   <Input
@@ -1226,7 +1364,7 @@ export default function OperatorProfilePage() {
                     id="bmdc-certificate-help"
                     className="mt-1 text-xs text-slate-500 dark:text-slate-400"
                   >
-                    Add a secure link to the registration certificate for admin review.
+                    Add a secure HTTPS link to your registration certificate. This is required for verification.
                   </p>
                 </ProfileField>
                 <ProfileField
@@ -1541,6 +1679,126 @@ export default function OperatorProfilePage() {
             </div>
           </TabsPanel>
 
+          <TabsPanel value="notifications">
+            <Card id="notifications">
+              <CardHeader className="flex flex-row items-start justify-between gap-4">
+                <div>
+                  <CardTitle>Notifications</CardTitle>
+                  <CardDescription className="mt-1">
+                    Your notification history stays here. Opening this tab marks
+                    new notifications as seen.
+                  </CardDescription>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    setNotificationsReloadKey((current) => current + 1)
+                  }
+                  disabled={isLoadingNotifications}
+                >
+                  {isLoadingNotifications ? (
+                    <LoaderCircle
+                      className="mr-2 size-4 animate-spin"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <RefreshCw
+                      className="mr-2 size-4"
+                      aria-hidden="true"
+                    />
+                  )}
+                  Refresh
+                </Button>
+              </CardHeader>
+              <CardContent>
+                {isLoadingNotifications && notifications.length === 0 ? (
+                  <div
+                    role="status"
+                    className="flex items-center justify-center gap-2 py-10 text-sm text-slate-500 dark:text-slate-400"
+                  >
+                    <LoaderCircle
+                      className="size-4 animate-spin"
+                      aria-hidden="true"
+                    />
+                    Loading notifications...
+                  </div>
+                ) : notificationsError && notifications.length === 0 ? (
+                  <div
+                    role="alert"
+                    className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200"
+                  >
+                    <p>{notificationsError}</p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="mt-3"
+                      onClick={() =>
+                        setNotificationsReloadKey((current) => current + 1)
+                      }
+                    >
+                      Try again
+                    </Button>
+                  </div>
+                ) : notifications.length === 0 ? (
+                  <div className="py-10 text-center">
+                    <Bell
+                      className="mx-auto size-6 text-slate-400"
+                      aria-hidden="true"
+                    />
+                    <p className="mt-2 text-sm font-medium text-slate-700 dark:text-slate-200">
+                      No notifications yet
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                      New updates will appear here with their date and time.
+                    </p>
+                  </div>
+                ) : (
+                  <ol
+                    aria-label="Notification history"
+                    className="divide-y divide-slate-200 dark:divide-slate-800"
+                  >
+                    {notifications.map((notification) => (
+                      <li
+                        key={notification.id}
+                        className="flex flex-col gap-2 py-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                              {notification.title}
+                            </h3>
+                            <Badge
+                              variant="outline"
+                              className={
+                                notification.isRead
+                                  ? "text-slate-500"
+                                  : "border-teal-500/30 bg-teal-500/10 text-teal-700 dark:text-teal-300"
+                              }
+                            >
+                              {notification.isRead ? "Seen" : "New"}
+                            </Badge>
+                          </div>
+                          <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">
+                            {notification.message}
+                          </p>
+                        </div>
+                        <time
+                          className="shrink-0 text-xs text-slate-500 dark:text-slate-400"
+                          dateTime={notification.createdAt}
+                        >
+                          {formatNotificationDate(notification.createdAt)}
+                        </time>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </CardContent>
+            </Card>
+          </TabsPanel>
+
           <TabsPanel value="security">
             <Card className="border-slate-200/80 bg-white/80 shadow-sm backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/60">
               <CardHeader>
@@ -1610,44 +1868,41 @@ export default function OperatorProfilePage() {
                 : "Your profile and preferences are up to date."}
             </p>
             <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-              <span
-                className="w-full sm:w-auto"
-                title={
-                  profileScore.missingRequired.length > 0
-                    ? `Missing required fields: ${profileScore.missingRequired.join(", ")}`
-                    : undefined
-                }
-              >
-                <Button
-                  type="button"
-                  disabled={
-                    !profileScore.isVerificationEligible ||
-                    verificationStatus === "PENDING" ||
-                    verificationStatus === "APPROVED" ||
-                    isSubmittingVerification ||
-                    isSavingProfile ||
-                    isUploadingImage
-                  }
-                  onClick={() => void submitProfileForVerification()}
-                  aria-describedby="verification-submit-help"
-                  className="w-full gap-2 bg-cyan-700 text-white hover:bg-cyan-800 dark:bg-cyan-400 dark:text-slate-950 dark:hover:bg-cyan-300 sm:w-auto"
-                >
-                  {isSubmittingVerification ? (
-                    <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-                  ) : (
-                    <ShieldCheck className="size-4" aria-hidden="true" />
-                  )}
-                  {isSubmittingVerification
-                    ? "Submitting…"
-                    : verificationStatus === "PENDING"
-                      ? "Awaiting Admin Review"
-                      : verificationStatus === "APPROVED"
-                        ? "Verified Specialist"
+              {verificationStatus !== "PENDING" &&
+                verificationStatus !== "APPROVED" && (
+                  <span
+                    className="w-full sm:w-auto"
+                    title={
+                      profileScore.missingRequired.length > 0
+                        ? `Missing required fields: ${profileScore.missingRequired.join(", ")}`
+                        : undefined
+                    }
+                  >
+                    <Button
+                      type="button"
+                      disabled={
+                        !profileScore.isVerificationEligible ||
+                        isSubmittingVerification ||
+                        isSavingProfile ||
+                        isUploadingImage
+                      }
+                      onClick={() => void submitProfileForVerification()}
+                      aria-describedby="verification-submit-help"
+                      className="w-full gap-2 bg-cyan-700 text-white hover:bg-cyan-800 dark:bg-cyan-400 dark:text-slate-950 dark:hover:bg-cyan-300 sm:w-auto"
+                    >
+                      {isSubmittingVerification ? (
+                        <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <ShieldCheck className="size-4" aria-hidden="true" />
+                      )}
+                      {isSubmittingVerification
+                        ? "Submitting…"
                         : verificationStatus === "REJECTED"
                           ? "Resubmit for Admin Approval"
                           : "Submit Profile for Admin Approval"}
-                </Button>
-              </span>
+                    </Button>
+                  </span>
+                )}
               <Button
                 type="submit"
                 disabled={isSavingProfile || isUploadingImage || !isDirty}

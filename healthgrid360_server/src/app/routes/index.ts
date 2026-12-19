@@ -35,4 +35,5 @@ apiRouter.use("/payments", paymentRouter);
 apiRouter.use("/notifications", notificationRouter);
 apiRouter.use("/ai", aiRouter);
 apiRouter.use("/admin", adminRouter);
+apiRouter.use("/analytics/operator", operatorAnalyticsRouter);
 apiRouter.use("/operator-analytics", operatorAnalyticsRouter);

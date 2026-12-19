@@ -14,6 +14,7 @@ import {
   LoaderCircle,
   RefreshCw,
   Repeat2,
+  Star,
   UsersRound,
   WalletCards,
 } from "lucide-react";
@@ -133,7 +134,7 @@ function getLoadError(error: unknown): LoadError {
 
 async function fetchAnalytics(range: DateRange): Promise<OperatorAnalytics> {
   const query = new URLSearchParams(range);
-  const response = await apiFetch(`/api/operator-analytics?${query}`);
+  const response = await apiFetch(`/api/analytics/operator?${query}`);
   const payload: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     const message =
@@ -444,7 +445,9 @@ export default function OperatorAnalyticsPage() {
       "",
       `Gross paid revenue: ${revenueByCurrency}`,
       `Completed consultations: ${reportMetrics.completedConsultations}`,
+      `Total appointment volume: ${reportMetrics.totalAppointmentVolume}`,
       `Average completed BDT fee: BDT ${reportMetrics.averageCompletedFeeBdt.toFixed(2)}`,
+      `Average patient rating: ${reportMetrics.averagePatientRating === null ? "No ratings yet" : `${reportMetrics.averagePatientRating.toFixed(1)} / 5 (${reportMetrics.patientRatingCount} reviews)`}`,
       `Paid appointments awaiting completion: ${escrowByCurrency}`,
       `Upcoming booked appointments: ${reportMetrics.upcomingBookedSlots}`,
       `Repeat patient rate: ${reportMetrics.repeatRatePercent}%`,
@@ -520,6 +523,15 @@ export default function OperatorAnalyticsPage() {
       spark: "revenue" as const,
     },
     {
+      label: "Appointment volume",
+      value: isLoading ? null : String(metrics?.totalAppointmentVolume ?? 0),
+      context: "Non-cancelled appointments in this reporting period",
+      icon: UsersRound,
+      accent: "text-slate-700 dark:text-slate-200",
+      iconColor: "text-slate-600 dark:text-slate-300",
+      spark: "consultations" as const,
+    },
+    {
       label: "Completed consultations",
       value: isLoading ? null : String(metrics?.completedConsultations ?? 0),
       context: `Avg. ${money(metrics?.averageCompletedFeeBdt ?? 0)} / completed BDT consultation`,
@@ -527,6 +539,23 @@ export default function OperatorAnalyticsPage() {
       accent: "text-cyan-700 dark:text-cyan-300",
       iconColor: "text-cyan-700 dark:text-cyan-300",
       spark: "consultations" as const,
+    },
+    {
+      label: "Average patient rating",
+      value: isLoading
+        ? null
+        : metrics?.averagePatientRating === null ||
+            metrics?.averagePatientRating === undefined
+          ? "—"
+          : `${metrics.averagePatientRating.toFixed(1)} / 5`,
+      context:
+        metrics?.patientRatingCount
+          ? `${metrics.patientRatingCount} patient reviews`
+          : "No patient ratings recorded",
+      icon: Star,
+      accent: "text-amber-700 dark:text-amber-300",
+      iconColor: "text-amber-700 dark:text-amber-300",
+      spark: null,
     },
     {
       label: "Pending escrow payouts",
@@ -686,7 +715,7 @@ export default function OperatorAnalyticsPage() {
 
       <section
         aria-label="Financial and performance summary"
-        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6"
       >
         {metricsCards.map(
           ({ label, value, context, icon: Icon, accent, iconColor, spark }, index) => (

@@ -171,7 +171,7 @@ export function DashboardHeader({
           <Search className="size-5" aria-hidden="true" />
         </Button>
 
-        <NotificationBell />
+        {role === "OPERATOR" && <NotificationBell />}
 
         <DropdownMenu>
           <DropdownMenuTrigger className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-white p-1.5 pr-2 text-left transition hover:border-teal-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:border-slate-800 dark:bg-slate-900/80 dark:hover:border-slate-700 dark:focus-visible:ring-teal-400">

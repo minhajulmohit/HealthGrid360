@@ -7,6 +7,7 @@ import {
   deleteSlot,
   listDoctorSlots,
   setSlotAvailability,
+  updateSlotSchedule,
 } from "./slot.service.js";
 import { getOperatorSlotAccess } from "./slotAccess.service.js";
 
@@ -50,6 +51,17 @@ export const patchSlot: RequestHandler = catchAsync(
     const slot = await setSlotAvailability(
       routeParam(request, "id"),
       request.body.isAvailable,
+      authenticated(request),
+    );
+    return sendResponse(response, 200, { slot });
+  },
+);
+
+export const patchSlotSchedule: RequestHandler = catchAsync(
+  async (request, response) => {
+    const slot = await updateSlotSchedule(
+      routeParam(request, "id"),
+      request.body,
       authenticated(request),
     );
     return sendResponse(response, 200, { slot });

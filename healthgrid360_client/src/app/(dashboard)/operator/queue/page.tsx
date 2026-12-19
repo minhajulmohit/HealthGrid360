@@ -7,6 +7,7 @@ import {
   Activity,
   AlertCircle,
   CalendarDays,
+  CalendarClock,
   CheckCircle2,
   Clock3,
   LoaderCircle,
@@ -31,6 +32,12 @@ import {
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { ApiFetchError, apiFetch } from "@/lib/api-client";
 import { useSession } from "@/lib/auth-client";
 import {
@@ -101,8 +108,10 @@ function getLoadError(error: unknown): LoadError {
   };
 }
 
-async function fetchOperatorQueue() {
-  const response = await apiFetch("/api/appointments/operator-queue");
+async function fetchOperatorQueue(signal?: AbortSignal) {
+  const response = await apiFetch("/api/appointments/operator-queue", {
+    signal,
+  });
   if (!response.ok) {
     throw new Error(await getApiError(response, "Could not load appointments"));
   }
@@ -126,11 +135,17 @@ export default function PatientQueuePage() {
   const [appointments, setAppointments] = useState<QueueAppointment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<LoadError | null>(null);
+  const [syncWarning, setSyncWarning] = useState("");
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [updatingAppointmentId, setUpdatingAppointmentId] = useState("");
+  const [cancellingAppointmentId, setCancellingAppointmentId] = useState("");
+  const [appointmentToCancel, setAppointmentToCancel] =
+    useState<QueueAppointment | null>(null);
   const [search, setSearch] = useState("");
   const [datePreset, setDatePreset] = useState<DatePreset>("TODAY");
   const [customDate, setCustomDate] = useState("");
+  const [fromTime, setFromTime] = useState("");
+  const [toTime, setToTime] = useState("");
   const [modeFilter, setModeFilter] = useState<QueueModeFilter>("ALL");
   const [statusFilter, setStatusFilter] = useState<QueueStatusFilter>("ALL");
   const [symptomAppointment, setSymptomAppointment] =
@@ -158,23 +173,44 @@ export default function PatientQueuePage() {
     if (sessionPending || !isOperator) return;
 
     let active = true;
-    void fetchOperatorQueue()
-      .then((loadedAppointments) => {
+    let isFetching = false;
+    let hasLoaded = false;
+    const controller = new AbortController();
+
+    async function refreshQueue() {
+      if (isFetching) return;
+      isFetching = true;
+      try {
+        const loadedAppointments = await fetchOperatorQueue(controller.signal);
         if (!active) return;
+        hasLoaded = true;
         setAppointments(loadedAppointments);
         setLoadError(null);
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
-        setAppointments([]);
-        setLoadError(getLoadError(error));
-      })
-      .finally(() => {
+        setSyncWarning("");
+      } catch (error: unknown) {
+        if (!active || controller.signal.aborted) return;
+        const currentError = getLoadError(error);
+        if (hasLoaded) {
+          setSyncWarning(currentError.message);
+        } else {
+          setAppointments([]);
+          setLoadError(currentError);
+        }
+      } finally {
+        isFetching = false;
         if (active) setIsLoading(false);
-      });
+      }
+    }
+
+    void refreshQueue();
+    const interval = window.setInterval(() => void refreshQueue(), 15_000);
+    window.addEventListener("focus", refreshQueue);
 
     return () => {
       active = false;
+      controller.abort();
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refreshQueue);
     };
   }, [isOperator, loadAttempt, sessionPending]);
 
@@ -225,12 +261,21 @@ export default function PatientQueuePage() {
         !selectedDate || appointment.date.slice(0, 10) === selectedDate;
       const matchesMode =
         modeFilter === "ALL" || appointment.mode === modeFilter;
+      const matchesTime =
+        (!fromTime || appointment.endTime > fromTime) &&
+        (!toTime || appointment.startTime < toTime);
       const matchesStatus =
         statusFilter === "ALL" ||
         getQueueStatus(appointment.status) === statusFilter;
-      return matchesSearch && matchesDate && matchesMode && matchesStatus;
+      return (
+        matchesSearch &&
+        matchesDate &&
+        matchesMode &&
+        matchesTime &&
+        matchesStatus
+      );
     });
-  }, [appointments, modeFilter, search, selectedDate, statusFilter]);
+  }, [appointments, fromTime, modeFilter, search, selectedDate, statusFilter, toTime]);
 
   async function updateAppointmentStatus(
     appointmentId: string,
@@ -295,6 +340,54 @@ export default function PatientQueuePage() {
     setIsLoading(true);
     setLoadError(null);
     setLoadAttempt((attempt) => attempt + 1);
+  }
+
+  async function cancelSelectedAppointment() {
+    if (!appointmentToCancel) return;
+    const appointmentId = appointmentToCancel.id;
+    setCancellingAppointmentId(appointmentId);
+    try {
+      const response = await apiFetch(
+        `/api/appointments/${encodeURIComponent(appointmentId)}/operator-cancel`,
+        { method: "PATCH" },
+      );
+      const payload: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(
+          isRecord(payload) && typeof payload.message === "string"
+            ? payload.message
+            : `Could not cancel appointment (HTTP ${response.status}).`,
+        );
+      }
+      const parsed = z
+        .object({ appointment: z.object({ status: z.literal("CANCELLED") }) })
+        .safeParse(payload);
+      if (!parsed.success) {
+        throw new Error("The server returned an invalid cancellation response.");
+      }
+      setAppointments((current) =>
+        current.map((appointment) =>
+          appointment.id === appointmentId
+            ? {
+                ...appointment,
+                status: "CANCELLED",
+                paymentStatus:
+                  appointment.paymentStatus === "PENDING"
+                    ? "CANCELLED"
+                    : appointment.paymentStatus,
+              }
+            : appointment,
+        ),
+      );
+      setAppointmentToCancel(null);
+      toast.success("Unpaid appointment cancelled.");
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Could not cancel appointment.",
+      );
+    } finally {
+      setCancellingAppointmentId("");
+    }
   }
 
   function handlePrescriptionIssued(
@@ -437,7 +530,7 @@ export default function PatientQueuePage() {
             Queue filters
           </CardTitle>
           <CardDescription className="text-slate-500 dark:text-slate-400">
-            Find appointments by patient, date, consultation mode, or progress.
+            Find appointments by patient, date, time range, mode, or progress.
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -511,8 +604,35 @@ export default function PatientQueuePage() {
               <option value="CANCELLED">Cancelled</option>
             </Select>
           </label>
+          <label className="space-y-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
+            From time
+            <Input
+              type="time"
+              value={fromTime}
+              onChange={(event) => setFromTime(event.target.value)}
+              aria-label="Filter appointments ending after this time"
+            />
+          </label>
+          <label className="space-y-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
+            To time
+            <Input
+              type="time"
+              value={toTime}
+              onChange={(event) => setToTime(event.target.value)}
+              aria-label="Filter appointments starting before this time"
+            />
+          </label>
         </CardContent>
       </Card>
+
+      {syncWarning && !loadError && (
+        <p
+          role="status"
+          className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/5 dark:text-amber-200"
+        >
+          Live refresh failed: {syncWarning}. Showing the last loaded queue.
+        </p>
+      )}
 
       {loadError && !isLoading && (
         <Card
@@ -593,6 +713,7 @@ export default function PatientQueuePage() {
               }
               onViewSymptoms={setSymptomAppointment}
               onPrescribe={setPrescriptionAppointment}
+              onCancel={setAppointmentToCancel}
             />
           )}
         </CardContent>
@@ -621,6 +742,44 @@ export default function PatientQueuePage() {
           onIssued={handlePrescriptionIssued}
         />
       )}
+      <Dialog
+        open={Boolean(appointmentToCancel)}
+        onOpenChange={(open) => {
+          if (!open && !cancellingAppointmentId) setAppointmentToCancel(null);
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogTitle>Cancel this appointment?</DialogTitle>
+          <DialogDescription className="mt-2">
+            {appointmentToCancel
+              ? `Cancel ${appointmentToCancel.patient?.name || "this patient's"} appointment on ${appointmentToCancel.date} at ${appointmentToCancel.startTime}? Only unpaid pending or confirmed appointments can be cancelled.`
+              : "Only unpaid pending or confirmed appointments can be cancelled."}
+          </DialogDescription>
+          <div className="mt-6 flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={Boolean(cancellingAppointmentId)}
+              onClick={() => setAppointmentToCancel(null)}
+            >
+              Keep appointment
+            </Button>
+            <Button
+              type="button"
+              disabled={Boolean(cancellingAppointmentId)}
+              onClick={() => void cancelSelectedAppointment()}
+              className="gap-2 bg-rose-700 text-white hover:bg-rose-600"
+            >
+              {cancellingAppointmentId ? (
+                <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <CalendarClock className="size-4" aria-hidden="true" />
+              )}
+              Cancel appointment
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

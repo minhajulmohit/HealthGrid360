@@ -149,7 +149,7 @@ These user routes use the Better Auth `user` collection in the shared
 | GET | `/api/doctors/top-rated` | Public | Return top-rated verified doctors for the home page. |
 | GET | `/api/doctors/:id` | Public | Return a doctor profile and available slots. |
 | POST | `/api/doctors` | Admin or Operator | Create a doctor profile. |
-| POST | `/api/doctors/verification-request` | Operator | Submit an eligible specialist profile for Admin review; requires all seven core profile fields. |
+| POST | `/api/doctors/verification-request` | Operator | Submit an eligible specialist profile for Admin review; requires all eight core profile fields, including an HTTPS BMDC certificate link. |
 | GET | `/api/doctors/verification/pending` | Admin | List paginated doctor profiles awaiting verification. |
 | PATCH | `/api/doctors/:id/verify` | Admin | Approve a complete doctor's BMDC credentials and create an idempotent verification notification. |
 
@@ -158,7 +158,10 @@ Suspended doctors are excluded from public discovery; their operator APIs are
 blocked until reactivated. Public doctor discovery and profile reads include
 verified, non-suspended doctors only.
 Verification requests require a full name, phone number, uploaded avatar, BMDC
-registration number, active specialty, degrees, and default consultation fee.
+registration number and HTTPS certificate link, active specialty, degrees, and
+default consultation fee. Draft profile changes may still be saved without
+completing these fields; the certificate link is required before requesting
+verification or approving the doctor.
 Biography, experience, clinic address, spoken languages, professional links,
 and a YouTube/Vimeo introduction are optional profile-score boosters.
 
@@ -176,22 +179,24 @@ and a YouTube/Vimeo introduction are optional profile-score boosters.
 | GET | `/api/slots/doctor/:doctorId` | Public | Return a doctor's slots for schedule management. |
 | GET | `/api/slots/access` | Operator | Return profile completeness and verification status before slot creation. |
 | POST | `/api/slots` | Operator | Create appointment slots with collision prevention. |
+| PATCH | `/api/slots/:id/schedule` | Operator | Edit an unbooked slot's date, time, fee, currency, mode, or capacity after collision validation. |
 | PATCH | `/api/slots/:id` | Operator | Update slot availability when no existing bookings would be affected. |
 | DELETE | `/api/slots/:id` | Operator | Remove a slot. |
 
-These slot endpoints are implemented in the Express server. Slot creation uses
-the authenticated operator identity from the verified JWT, validates the
-requested time window, and rejects overlaps with active slots. The API also
-prevents pausing or deleting slots that already have bookings. Creation requires
-a complete operator profile and approved doctor verification on the server,
-even when the frontend guard is bypassed.
+These slot endpoints use the authenticated operator identity from the verified
+JWT, validate future time windows, and reject overlaps with all existing slots,
+including paused slots. Schedule writes are serialized per operator and date.
+Booked slots cannot be rescheduled, paused, or deleted. Creation and rescheduling
+require a complete operator profile and approved doctor verification on the
+server, even when the frontend guard is bypassed.
 
 ## Notifications — `/api/notifications`
 
 | Method | Path | Access | Behavior |
 | --- | --- | --- | --- |
-| GET | `/api/notifications` | Authenticated | Return the signed-in user's recent notifications and unread count. |
+| GET | `/api/notifications` | Authenticated | Return the signed-in user's full notification history, newest first, and unread count. |
 | PATCH | `/api/notifications/:id/read` | Authenticated | Mark one of the signed-in user's notifications as read. |
+| PATCH | `/api/notifications/read-all` | Authenticated | Mark all of the signed-in user's notifications as read while retaining their history. |
 
 Doctor approval creates a recipient-scoped success notification. Notification
 reads are restricted to the authenticated recipient; approval event keys
@@ -203,10 +208,11 @@ prevent duplicate notifications when an approval request is retried.
 | --- | --- | --- | --- |
 | POST | `/api/appointments` | Patient | Create a booking after checking for double-booking. |
 | GET | `/api/appointments/my-appointments` | Patient | Return the patient's booking history, including statuses for status pills. |
-| GET | `/api/appointments/operator-queue` | Operator | Return the operator's queue with patient profile and latest triage details. |
+| GET | `/api/appointments/operator-queue` | Operator | Return the operator's queue with patient profile and the latest triage record submitted before each appointment. |
 | PATCH | `/api/appointments/:id/status` | Operator | Transition appointment status through `PENDING` → `CONFIRMED` → `IN_PROGRESS` → `COMPLETED`. |
+| PATCH | `/api/appointments/:id/operator-cancel` | Operator | Cancel an unpaid pending or confirmed appointment with no active payment attempt and release its slot capacity atomically. |
 | PATCH | `/api/appointments/:id/prescription` | Operator | Issue or update a prescription during an active consultation. |
-| PATCH | `/api/appointments/:id/cancel` | Patient | Cancel a pending booking. |
+| PATCH | `/api/appointments/:id/cancel` | Patient | Cancel an unpaid pending booking with no active payment attempt. |
 
 ## Payments — `/api/payments`
 
@@ -242,11 +248,11 @@ until credentials and callback URLs for the selected provider are configured.
 | PATCH | `/api/admin/doctors/:id/verified-badge` | Admin | Enable or disable an approved doctor's public verified badge. |
 | PATCH | `/api/admin/doctors/:id/suspension` | Admin | Suspend or reactivate doctor access. |
 
-## Operator Analytics — `/api/operator-analytics`
+## Operator Analytics — `/api/analytics/operator`
 
 | Method | Path | Access | Behavior |
 | --- | --- | --- | --- |
-| GET | `/api/operator-analytics?fromDate=YYYY-MM-DD&toDate=YYYY-MM-DD` | Operator | Return the authenticated operator's paid revenue, consultation trends, mode split, slot efficiency, payout estimates, retention, and five latest transactions. |
+| GET | `/api/analytics/operator?fromDate=YYYY-MM-DD&toDate=YYYY-MM-DD` | Operator | Return the authenticated operator's appointment volume, paid revenue, existing patient rating aggregate, consultation trends, mode split, slot efficiency, payout estimates, retention, and five latest transactions. `/api/operator-analytics` remains a compatibility alias. |
 
 ## Implementation Requirements
 
@@ -256,6 +262,8 @@ until credentials and callback URLs for the selected provider are configured.
   its permitted roles.
 - Handle `401`, `403`, `404`, and `500` responses gracefully; errors must not
   crash Express.
+- Appointment cancellations use MongoDB transactions to keep appointment status
+  and slot capacity consistent; deploy MongoDB as a replica set.
 - Keep routes, controllers, and models in modular subfolders under
   `healthgrid360_server/src/`.
 

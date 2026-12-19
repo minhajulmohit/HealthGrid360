@@ -3,6 +3,7 @@ import { AppError } from "../../utils/AppError.js";
 import { catchAsync } from "../../utils/catchAsync.js";
 import { sendResponse } from "../../utils/sendResponse.js";
 import {
+  markAllNotificationsRead,
   listUserNotifications,
   markNotificationRead,
 } from "./notification.service.js";
@@ -18,6 +19,16 @@ export const getMyNotifications: RequestHandler = catchAsync(
       response,
       200,
       await listUserNotifications(authenticatedUserId(request)),
+    );
+  },
+);
+
+export const patchAllNotificationsRead: RequestHandler = catchAsync(
+  async (request, response) => {
+    return sendResponse(
+      response,
+      200,
+      await markAllNotificationsRead(authenticatedUserId(request)),
     );
   },
 );

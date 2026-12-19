@@ -8,7 +8,10 @@ import {
   updateAppointmentStatusValidation,
 } from "../src/app/modules/appointment/appointment.validation.js";
 import { operatorAnalyticsQueryValidation } from "../src/app/modules/operatorAnalytics/operatorAnalytics.validation.js";
-import { createSlotValidation } from "../src/app/modules/slot/slot.validation.js";
+import {
+  createSlotValidation,
+  updateSlotScheduleValidation,
+} from "../src/app/modules/slot/slot.validation.js";
 import { updateUserProfileSchema } from "../src/app/modules/user/user.validation.js";
 import { UserModel } from "../src/app/modules/user/user.model.js";
 import {
@@ -55,8 +58,29 @@ test("protected appointment routes reject missing credentials", async () => {
 });
 
 test("operator analytics requires operator authentication", async () => {
+  const [requiredPath, legacyPath] = await Promise.all([
+    fetch(
+      `${baseUrl}/api/analytics/operator?fromDate=2026-12-01&toDate=2026-12-18`,
+    ),
+    fetch(
+      `${baseUrl}/api/operator-analytics?fromDate=2026-12-01&toDate=2026-12-18`,
+    ),
+  ]);
+  const [requiredPayload, legacyPayload] = await Promise.all([
+    requiredPath.json(),
+    legacyPath.json(),
+  ]);
+
+  assert.equal(requiredPath.status, 401);
+  assert.equal(requiredPayload.message, "Authentication required.");
+  assert.equal(legacyPath.status, 401);
+  assert.equal(legacyPayload.message, "Authentication required.");
+});
+
+test("operator appointment cancellation requires operator authentication", async () => {
   const response = await fetch(
-    `${baseUrl}/api/operator-analytics?fromDate=2026-12-01&toDate=2026-12-18`,
+    `${baseUrl}/api/appointments/507f1f77bcf86cd799439011/operator-cancel`,
+    { method: "PATCH" },
   );
   const payload = await response.json();
 
@@ -131,17 +155,21 @@ test("operator image upload rejects missing credentials", async () => {
 });
 
 test("notification and slot-access routes reject missing credentials", async () => {
-  const [notifications, slotAccess] = await Promise.all([
+  const [notifications, notificationsReadAll, slotAccess] = await Promise.all([
     fetch(`${baseUrl}/api/notifications`),
+    fetch(`${baseUrl}/api/notifications/read-all`, { method: "PATCH" }),
     fetch(`${baseUrl}/api/slots/access`),
   ]);
-  const [notificationPayload, slotAccessPayload] = await Promise.all([
+  const [notificationPayload, readAllPayload, slotAccessPayload] = await Promise.all([
     notifications.json(),
+    notificationsReadAll.json(),
     slotAccess.json(),
   ]);
 
   assert.equal(notifications.status, 401);
   assert.equal(notificationPayload.message, "Authentication required.");
+  assert.equal(notificationsReadAll.status, 401);
+  assert.equal(readAllPayload.message, "Authentication required.");
   assert.equal(slotAccess.status, 401);
   assert.equal(slotAccessPayload.message, "Authentication required.");
 });
@@ -206,6 +234,36 @@ test("slot validation accepts a valid consultation time window", () => {
   });
 
   assert.equal(result.success, true);
+});
+
+test("slot schedule updates validate dates, fees, and interval order", () => {
+  const valid = updateSlotScheduleValidation.safeParse({
+    params: { id: "507f1f77bcf86cd799439011" },
+    body: {
+      date: "2026-12-20",
+      startTime: "14:00",
+      endTime: "14:30",
+      fee: 1000,
+      currency: "BDT",
+      mode: "ONLINE",
+      capacity: 1,
+    },
+  });
+  const overlappingInterval = updateSlotScheduleValidation.safeParse({
+    params: { id: "507f1f77bcf86cd799439011" },
+    body: {
+      date: "2026-12-20",
+      startTime: "14:30",
+      endTime: "14:00",
+      fee: 1000,
+      currency: "BDT",
+      mode: "ONLINE",
+      capacity: 1,
+    },
+  });
+
+  assert.equal(valid.success, true);
+  assert.equal(overlappingInterval.success, false);
 });
 
 test("appointment status validation accepts consultation progress", () => {
@@ -296,6 +354,7 @@ test("profile completeness reports required medical fields and accepts a complet
     name: "Dr Example",
     phoneNumber: "+8801712345678",
     medicalRegistrationNumber: "A-12345",
+    bmdcCertificateUrl: "https://example.com/bmdc-certificate.pdf",
     specialty: "Cardiology",
     degrees: "MBBS, FCPS",
     defaultConsultationFee: 1200,
@@ -320,18 +379,20 @@ test("profile completeness reports required medical fields and accepts a complet
       "Phone Number",
       "Profile Photo / Avatar",
       "BMDC Registration Number",
+      "BMDC Certificate Document Link",
       "Educational Degrees",
       "Default Consultation Fee (BDT)",
     ],
   });
 });
 
-test("profile score assigns 70 percent to seven required fields and 30 percent to optional fields", () => {
+test("profile score assigns 70 percent across eight required fields and 30 percent to optional fields", () => {
   const requiredProfile = {
     name: "Dr Example",
     phoneNumber: "+8801712345678",
     image: "https://example.com/avatar.png",
     medicalRegistrationNumber: "A-12345",
+    bmdcCertificateUrl: "https://example.com/bmdc-certificate.pdf",
     specialty: "Cardiology",
     degrees: "MBBS, FCPS",
     defaultConsultationFee: 1200,
@@ -354,6 +415,30 @@ test("profile score assigns 70 percent to seven required fields and 30 percent t
   assert.equal(requiredOnly.missingRequired.length, 0);
   assert.equal(complete.totalPercentage, 100);
   assert.equal(complete.missingOptional.length, 0);
+});
+
+test("a missing or non-HTTPS BMDC certificate prevents verification eligibility", () => {
+  const profile = {
+    name: "Dr Example",
+    phoneNumber: "+8801712345678",
+    image: "https://example.com/avatar.png",
+    medicalRegistrationNumber: "A-12345",
+    specialty: "Cardiology",
+    degrees: "MBBS, FCPS",
+    defaultConsultationFee: 1200,
+  };
+
+  assert.deepEqual(
+    checkProfileCompleteness(profile).missingFields,
+    ["BMDC Certificate Document Link"],
+  );
+  assert.deepEqual(
+    checkProfileCompleteness({
+      ...profile,
+      bmdcCertificateUrl: "http://example.com/bmdc-certificate.pdf",
+    }).missingFields,
+    ["BMDC Certificate Document Link"],
+  );
 });
 
 test("user model uses the ObjectId format stored by Better Auth MongoDB", () => {

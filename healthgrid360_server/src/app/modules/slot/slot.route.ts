@@ -6,6 +6,7 @@ import {
   getDoctorSlots,
   getSlotAccessStatus,
   patchSlot,
+  patchSlotSchedule,
   postSlot,
   removeSlot,
 } from "./slot.controller.js";
@@ -13,6 +14,7 @@ import {
   createSlotValidation,
   getDoctorSlotsValidation,
   slotIdValidation,
+  updateSlotScheduleValidation,
   updateSlotValidation,
 } from "./slot.validation.js";
 
@@ -36,6 +38,14 @@ slotRouter.post(
   requireActiveOperator,
   validateRequest(createSlotValidation),
   postSlot,
+);
+slotRouter.patch(
+  "/:id/schedule",
+  requireAuth,
+  requireRole("OPERATOR"),
+  requireActiveOperator,
+  validateRequest(updateSlotScheduleValidation),
+  patchSlotSchedule,
 );
 slotRouter.patch(
   "/:id",

@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import type { AuthContext } from "../../interfaces/auth.js";
 import { AppError } from "../../utils/AppError.js";
 import type {
+  AppointmentDocument,
   AppointmentStatus,
   CreateAppointmentInput,
   CreateAppointmentPrescriptionInput,
@@ -11,6 +12,7 @@ import { Slot } from "../slot/slot.model.js";
 import { UserModel } from "../user/user.model.js";
 import { AITriage } from "../ai/ai.model.js";
 import { DoctorModel } from "../doctor/doctor.model.js";
+import { PaymentModel } from "../payment/payment.model.js";
 
 function isDuplicateKeyError(error: unknown) {
   return (
@@ -21,11 +23,18 @@ function isDuplicateKeyError(error: unknown) {
   );
 }
 
-async function releaseSlotCapacity(slotId: mongoose.Types.ObjectId) {
-  await Slot.updateOne(
+async function releaseSlotCapacity(
+  slotId: mongoose.Types.ObjectId,
+  session?: mongoose.ClientSession,
+) {
+  const result = await Slot.updateOne(
     { _id: slotId, bookedCount: { $gt: 0 } },
     { $inc: { bookedCount: -1 } },
+    session ? { session } : undefined,
   );
+  if (result.modifiedCount !== 1) {
+    throw new AppError("Slot capacity could not be restored.", 409);
+  }
 }
 
 export async function createAppointment(
@@ -101,26 +110,40 @@ export async function listOperatorQueue(doctorId: string) {
   if (appointments.length === 0) return [];
 
   const patientIds = [...new Set(appointments.map(({ patientId }) => patientId))];
+  const latestAppointmentAt = appointments.reduce((latest, appointment) => {
+    const appointmentAt = new Date(
+      `${appointment.date}T${appointment.startTime}:00+06:00`,
+    );
+    return !Number.isNaN(appointmentAt.getTime()) && appointmentAt > latest
+      ? appointmentAt
+      : latest;
+  }, new Date(0));
   const [patients, triageRecords] = await Promise.all([
     UserModel.find({ _id: { $in: patientIds } })
       .select("_id name email image phoneNumber")
       .lean(),
-    AITriage.aggregate([
-      { $match: { patientId: { $in: patientIds } } },
-      { $sort: { createdAt: -1 } },
-      { $group: { _id: "$patientId", record: { $first: "$$ROOT" } } },
-    ]),
+    AITriage.find({
+      patientId: { $in: patientIds },
+      createdAt: { $lte: latestAppointmentAt },
+    })
+      .sort({ createdAt: -1 })
+      .lean(),
   ]);
   const patientsById = new Map(
     patients.map((patient) => [String(patient._id), patient]),
   );
-  const triageByPatientId = new Map(
-    triageRecords.map(({ _id, record }) => [String(_id), record]),
-  );
 
   return appointments.map((appointment) => {
     const patient = patientsById.get(appointment.patientId);
-    const triage = triageByPatientId.get(appointment.patientId);
+    const appointmentAt = new Date(
+      `${appointment.date}T${appointment.startTime}:00+06:00`,
+    );
+    const triage = triageRecords.find(
+      (record) =>
+        record.patientId === appointment.patientId &&
+        record.createdAt &&
+        record.createdAt <= appointmentAt,
+    );
 
     return {
       ...appointment,
@@ -215,22 +238,74 @@ export async function issueAppointmentPrescription(
   return appointment;
 }
 
-export async function cancelAppointment(id: string, patientId: string) {
+async function cancelOwnedAppointment(
+  id: string,
+  ownerFilter: { patientId?: string; doctorId?: string },
+  allowedStatuses: AppointmentStatus[],
+) {
   const appointmentId = new mongoose.Types.ObjectId(id);
-  const appointment = await AppointmentModel.findOneAndUpdate(
-    { _id: appointmentId, patientId, status: "PENDING" },
-    { $set: { status: "CANCELLED", paymentStatus: "CANCELLED" } },
-    { new: true },
-  );
-  if (appointment) {
-    await releaseSlotCapacity(appointment.slotId);
-    return appointment;
+  const session = await mongoose.startSession();
+  let updatedAppointment: AppointmentDocument | null = null;
+
+  try {
+    await session.withTransaction(async () => {
+      const current = await AppointmentModel.findOne({
+        _id: appointmentId,
+        ...ownerFilter,
+      }).session(session);
+      if (!current) throw new AppError("Appointment not found.", 404);
+      if (!allowedStatuses.includes(current.status)) {
+        throw new AppError(`Appointment cannot be cancelled from ${current.status}.`, 409);
+      }
+
+      const activePayment = await PaymentModel.exists({
+        appointmentId: appointmentId.toString(),
+        status: { $in: ["PENDING", "PAID"] },
+      }).session(session);
+      if (current.paymentStatus === "PAID" || activePayment) {
+        throw new AppError(
+          "Appointments with an active or paid payment require the payment or refund workflow before cancellation.",
+          409,
+        );
+      }
+
+      updatedAppointment = await AppointmentModel.findOneAndUpdate(
+        {
+          _id: appointmentId,
+          ...ownerFilter,
+          status: { $in: allowedStatuses },
+          paymentStatus: { $ne: "PAID" },
+        },
+        {
+          $set: {
+            status: "CANCELLED",
+            ...(current.paymentStatus === "PENDING"
+              ? { paymentStatus: "CANCELLED" }
+              : {}),
+          },
+        },
+        { new: true, session, runValidators: true },
+      );
+      if (!updatedAppointment) {
+        throw new AppError("Appointment changed; reload and retry.", 409);
+      }
+
+      await releaseSlotCapacity(current.slotId, session);
+    });
+  } finally {
+    await session.endSession();
   }
 
-  const ownedAppointment = await AppointmentModel.exists({
-    _id: appointmentId,
-    patientId,
-  });
-  if (!ownedAppointment) throw new AppError("Appointment not found.", 404);
-  throw new AppError("Only pending appointments can be cancelled.", 409);
+  if (!updatedAppointment) {
+    throw new AppError("Appointment could not be cancelled.", 500);
+  }
+  return updatedAppointment;
+}
+
+export async function cancelAppointment(id: string, patientId: string) {
+  return cancelOwnedAppointment(id, { patientId }, ["PENDING"]);
+}
+
+export async function cancelOperatorAppointment(id: string, doctorId: string) {
+  return cancelOwnedAppointment(id, { doctorId }, ["PENDING", "CONFIRMED"]);
 }

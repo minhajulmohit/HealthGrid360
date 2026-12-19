@@ -27,8 +27,11 @@ export const operatorAnalyticsSchema = z.object({
       z.object({ currency: z.string(), amount: z.number() }),
     ),
     revenueChangePercent: z.number().nullable(),
+    totalAppointmentVolume: z.number(),
     completedConsultations: z.number(),
     averageCompletedFeeBdt: z.number(),
+    averagePatientRating: z.number().nullable(),
+    patientRatingCount: z.number(),
     escrowAwaitingCompletion: z.array(
       z.object({ currency: z.string(), amount: z.number() }),
     ),

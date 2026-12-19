@@ -4,6 +4,7 @@ import { catchAsync } from "../../utils/catchAsync.js";
 import { sendResponse } from "../../utils/sendResponse.js";
 import {
   cancelAppointment,
+  cancelOperatorAppointment,
   createAppointment,
   issueAppointmentPrescription,
   listOperatorQueue,
@@ -76,6 +77,16 @@ export const patchAppointmentCancellation: RequestHandler = catchAsync(
     const appointment = await cancelAppointment(
       routeParam(request, "id"),
       authenticated(request).userId,
+    );
+    return sendResponse(response, 200, { appointment });
+  },
+);
+
+export const patchOperatorAppointmentCancellation: RequestHandler = catchAsync(
+  async (request, response) => {
+    const appointment = await cancelOperatorAppointment(
+      routeParam(request, "id"),
+      authenticated(request).doctorId,
     );
     return sendResponse(response, 200, { appointment });
   },

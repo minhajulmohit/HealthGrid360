@@ -2,6 +2,7 @@ import { AppointmentModel } from "../appointment/appointment.model.js";
 import { PaymentModel } from "../payment/payment.model.js";
 import { Slot } from "../slot/slot.model.js";
 import { UserModel } from "../user/user.model.js";
+import { DoctorModel } from "../doctor/doctor.model.js";
 
 type DateRange = { fromDate: string; toDate: string };
 type PaymentRecord = {
@@ -129,6 +130,59 @@ async function findJoinedPayments(
   ]);
 }
 
+async function aggregatePaidRevenue(doctorId: string, range: DateRange) {
+  return PaymentModel.aggregate<{ currency: string; amount: number }>([
+    {
+      $match: {
+        status: "PAID",
+        createdAt: { $gte: getRangeStart(range), $lte: getRangeEnd(range) },
+      },
+    },
+    {
+      $lookup: {
+        from: AppointmentModel.collection.name,
+        let: {
+          appointmentObjectId: {
+            $convert: {
+              input: "$appointmentId",
+              to: "objectId",
+              onError: null,
+              onNull: null,
+            },
+          },
+        },
+        pipeline: [
+          {
+            $match: {
+              $expr: {
+                $and: [
+                  { $eq: ["$_id", "$$appointmentObjectId"] },
+                  { $eq: ["$doctorId", doctorId] },
+                ],
+              },
+            },
+          },
+        ],
+        as: "appointment",
+      },
+    },
+    { $unwind: "$appointment" },
+    {
+      $group: {
+        _id: { $toUpper: "$currency" },
+        amount: { $sum: "$amount" },
+      },
+    },
+    {
+      $project: {
+        _id: 0,
+        currency: "$_id",
+        amount: { $round: ["$amount", 2] },
+      },
+    },
+  ]);
+}
+
 function getTrendBucket(date: string, daily: boolean) {
   return daily ? date.slice(0, 10) : date.slice(0, 7);
 }
@@ -243,7 +297,18 @@ export async function getOperatorAnalyticsData(
 ) {
   const previousRange = getPreviousRange(range);
   const today = getBusinessDate(new Date());
-  const [appointments, previousAppointments, slots, paidPayments, previousPaidPayments, transactions, upcomingAppointments] =
+  const [
+    appointments,
+    previousAppointments,
+    slots,
+    paidPayments,
+    transactions,
+    upcomingAppointments,
+    appointmentSummary,
+    paidByCurrency,
+    previousPaidByCurrency,
+    doctorRating,
+  ] =
     await Promise.all([
       AppointmentModel.find({
         doctorId,
@@ -267,7 +332,6 @@ export async function getOperatorAnalyticsData(
         .select("date startTime capacity bookedCount")
         .lean(),
       findJoinedPayments(doctorId, range, { status: "PAID" }),
-      findJoinedPayments(doctorId, previousRange, { status: "PAID" }),
       findJoinedPayments(doctorId, range, { limit: 5 }),
       AppointmentModel.find({
         doctorId,
@@ -275,6 +339,41 @@ export async function getOperatorAnalyticsData(
         status: { $in: ["PENDING", "CONFIRMED", "IN_PROGRESS"] },
       })
         .select("_id")
+        .lean(),
+      AppointmentModel.aggregate<{
+        totalAppointments: number;
+        completedConsultations: number;
+      }>([
+        {
+          $match: {
+            doctorId,
+            date: { $gte: range.fromDate, $lte: range.toDate },
+            status: { $ne: "CANCELLED" },
+          },
+        },
+        {
+          $group: {
+            _id: null,
+            totalAppointments: { $sum: 1 },
+            completedConsultations: {
+              $sum: {
+                $cond: [{ $eq: ["$status", "COMPLETED"] }, 1, 0],
+              },
+            },
+          },
+        },
+        {
+          $project: {
+            _id: 0,
+            totalAppointments: 1,
+            completedConsultations: 1,
+          },
+        },
+      ]),
+      aggregatePaidRevenue(doctorId, range),
+      aggregatePaidRevenue(doctorId, previousRange),
+      DoctorModel.findOne({ userId: doctorId })
+        .select("rating reviewCount")
         .lean(),
     ]);
 
@@ -302,8 +401,6 @@ export async function getOperatorAnalyticsData(
     ]),
   );
 
-  const paidByCurrency = sumByCurrency(paidPayments);
-  const previousPaidByCurrency = sumByCurrency(previousPaidPayments);
   const escrowByCurrency = sumByCurrency(escrowPayments);
   const totalGrossRevenue = paidByCurrency.find(
     ({ currency }) => currency === "BDT",
@@ -372,7 +469,14 @@ export async function getOperatorAnalyticsData(
       grossRevenue: paidByCurrency,
       previousGrossRevenue: previousPaidByCurrency,
       revenueChangePercent,
-      completedConsultations: completedAppointments.length,
+      totalAppointmentVolume: appointmentSummary[0]?.totalAppointments ?? 0,
+      completedConsultations:
+        appointmentSummary[0]?.completedConsultations ?? 0,
+      averagePatientRating:
+        doctorRating && doctorRating.reviewCount > 0
+          ? doctorRating.rating
+          : null,
+      patientRatingCount: doctorRating?.reviewCount ?? 0,
       averageCompletedFeeBdt: completedBdtAppointments.length
         ? Math.round(
             (totalCompletedBdtFees / completedBdtAppointments.length) * 100,

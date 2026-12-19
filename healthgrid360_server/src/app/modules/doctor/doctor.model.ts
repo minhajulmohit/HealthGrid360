@@ -40,7 +40,14 @@ const doctorSchema = new Schema<Doctor>(
         return this.verificationStatus === "APPROVED";
       },
     },
-    bmdcCertificateUrl: { type: String, trim: true, maxlength: 2048 },
+    bmdcCertificateUrl: {
+      type: String,
+      trim: true,
+      maxlength: 2048,
+      required: function (this: Doctor) {
+        return this.verificationStatus === "APPROVED";
+      },
+    },
     avatarUrl: {
       type: String,
       trim: true,

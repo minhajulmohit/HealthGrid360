@@ -2,6 +2,7 @@
 
 import {
   Activity,
+  Ban,
   CalendarDays,
   CheckCircle2,
   ClipboardPlus,
@@ -31,6 +32,7 @@ type PatientQueueTableProps = {
   onStatusChange: (appointmentId: string, status: AppointmentStatus) => void;
   onViewSymptoms: (appointment: QueueAppointment) => void;
   onPrescribe: (appointment: QueueAppointment) => void;
+  onCancel: (appointment: QueueAppointment) => void;
 };
 
 const statusStyles: Record<AppointmentStatus, string> = {
@@ -93,6 +95,7 @@ export function PatientQueueTable({
   onStatusChange,
   onViewSymptoms,
   onPrescribe,
+  onCancel,
 }: PatientQueueTableProps) {
   if (appointments.length === 0) {
     return (
@@ -140,6 +143,10 @@ export function PatientQueueTable({
             appointment.status === "PENDING" ||
             appointment.status === "CONFIRMED";
           const canPrescribe = appointment.status === "IN_PROGRESS";
+          const canCancel =
+            (appointment.status === "PENDING" ||
+              appointment.status === "CONFIRMED") &&
+            appointment.paymentStatus !== "PAID";
           const statusSelectLabel = `Update ${patientName}'s consultation progress`;
           const isUpdating = updatingAppointmentId === appointment.id;
 
@@ -312,6 +319,18 @@ export function PatientQueueTable({
                       ? "Prescription issued"
                       : "Prescribe & notes"}
                   </Button>
+                  {canCancel && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => onCancel(appointment)}
+                      className="gap-1.5 border-rose-300 text-rose-800 hover:bg-rose-50 dark:border-rose-400/20 dark:text-rose-200 dark:hover:bg-rose-400/10"
+                    >
+                      <Ban className="size-3.5" aria-hidden="true" />
+                      Cancel
+                    </Button>
+                  )}
                 </div>
               </TableCell>
             </TableRow>

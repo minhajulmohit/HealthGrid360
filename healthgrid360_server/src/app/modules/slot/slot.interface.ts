@@ -27,3 +27,5 @@ export interface CreateSlotInput {
   mode: SlotMode;
   capacity: number;
 }
+
+export type UpdateSlotScheduleInput = CreateSlotInput;

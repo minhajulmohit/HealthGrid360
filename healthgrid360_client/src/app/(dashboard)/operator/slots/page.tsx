@@ -11,6 +11,7 @@ import {
   Clock3,
   LoaderCircle,
   MapPin,
+  Pencil,
   Plus,
   RefreshCw,
   Stethoscope,
@@ -184,19 +185,38 @@ async function getApiError(response: Response, fallback: string) {
   return `${fallback} (HTTP ${response.status}).`;
 }
 
-function localDateAfterDays(days: number) {
-  const date = new Date();
-  date.setHours(12, 0, 0, 0);
-  date.setDate(date.getDate() + days);
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+function getDhakaDateTime(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Dhaka",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  const value = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value ?? "";
+
+  return {
+    date: `${value("year")}-${value("month")}-${value("day")}`,
+    time: `${value("hour")}:${value("minute")}`,
+  };
+}
+
+function dhakaDateAfterDays(days: number) {
+  const [year, month, day] = getDhakaDateTime().date.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day + days));
+  return [
+    date.getUTCFullYear(),
+    String(date.getUTCMonth() + 1).padStart(2, "0"),
+    String(date.getUTCDate()).padStart(2, "0"),
+  ].join("-");
 }
 
 function getDefaultValues(): SlotFormValues {
   return {
-    date: localDateAfterDays(1),
+    date: dhakaDateAfterDays(1),
     startTime: "10:00",
     endTime: "10:30",
     fee: "1000",
@@ -284,11 +304,7 @@ async function fetchDoctorSlots(
 }
 
 function getSlotStatus(slot: ConsultationSlot): SlotStatus {
-  const today = localDateAfterDays(0);
-  const now = new Date();
-  const currentTime = `${String(now.getHours()).padStart(2, "0")}:${String(
-    now.getMinutes(),
-  ).padStart(2, "0")}`;
+  const { date: today, time: currentTime } = getDhakaDateTime();
 
   if (slot.date < today || (slot.date === today && slot.endTime <= currentTime)) {
     return "EXPIRED";
@@ -359,6 +375,7 @@ export default function SpecialistSlotManagementPage() {
   });
   const [loadError, setLoadError] = useState<SlotLoadError | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [slotToEdit, setSlotToEdit] = useState<ConsultationSlot | null>(null);
   const [isCheckingSlotAccess, setIsCheckingSlotAccess] = useState(false);
   const [slotToDelete, setSlotToDelete] = useState<ConsultationSlot | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -431,8 +448,9 @@ export default function SpecialistSlotManagementPage() {
     const collides = slots.some((slot) => {
       const status = getSlotStatus(slot);
       if (
+        slot.id === slotToEdit?.id ||
         slot.date !== watchedDate ||
-        (status !== "AVAILABLE" && status !== "BOOKED")
+        status === "EXPIRED"
       ) {
         return false;
       }
@@ -446,7 +464,7 @@ export default function SpecialistSlotManagementPage() {
     return collides
       ? "This time overlaps an active consultation slot."
       : "";
-  }, [slots, watchedDate, watchedEndTime, watchedStartTime]);
+  }, [slotToEdit?.id, slots, watchedDate, watchedEndTime, watchedStartTime]);
 
   const visibleSlots = useMemo(
     () =>
@@ -569,6 +587,8 @@ export default function SpecialistSlotManagementPage() {
         return;
       }
 
+      setSlotToEdit(null);
+      reset(getDefaultValues());
       setIsCreateOpen(true);
     } catch (error) {
       toast.error(
@@ -581,7 +601,32 @@ export default function SpecialistSlotManagementPage() {
     }
   }
 
-  async function createSlot(values: SlotFormValues) {
+  function closeSlotForm() {
+    setIsCreateOpen(false);
+    setSlotToEdit(null);
+    reset(getDefaultValues());
+  }
+
+  function openEditSlot(slot: ConsultationSlot) {
+    if (slot.bookedCount > 0) {
+      toast.error("A slot with existing bookings cannot be edited.");
+      return;
+    }
+
+    setIsCreateOpen(false);
+    setSlotToEdit(slot);
+    reset({
+      date: slot.date,
+      startTime: slot.startTime,
+      endTime: slot.endTime,
+      fee: String(slot.fee),
+      currency: slot.currency,
+      mode: slot.mode,
+      capacity: String(slot.capacity),
+    });
+  }
+
+  async function saveSlot(values: SlotFormValues) {
     if (collisionWarning) {
       setError("startTime", {
         type: "manual",
@@ -603,32 +648,47 @@ export default function SpecialistSlotManagementPage() {
     };
 
     try {
-      const response = await apiFetch("/api/slots", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(newSlotDetails),
-      });
+      const response = await apiFetch(
+        slotToEdit
+          ? `/api/slots/${encodeURIComponent(slotToEdit.id)}/schedule`
+          : "/api/slots",
+        {
+          method: slotToEdit ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(newSlotDetails),
+        },
+      );
 
       if (!response.ok) {
-        throw new Error(await getApiError(response, "Could not create slot"));
+        throw new Error(
+          await getApiError(
+            response,
+            slotToEdit ? "Could not update slot" : "Could not create slot",
+          ),
+        );
       }
     } catch (error) {
-      const message =
-        error instanceof Error ? error.message : "Could not create the slot.";
+      const message = error instanceof Error
+        ? error.message
+        : slotToEdit
+          ? "Could not update the slot."
+          : "Could not create the slot.";
       toast.error(message);
       return;
     }
 
-    toast.success("Slot created successfully!");
-    setIsCreateOpen(false);
-    reset(getDefaultValues());
+    const wasEditing = Boolean(slotToEdit);
+    toast.success(wasEditing ? "Consultation slot updated." : "Slot created successfully!");
+    closeSlotForm();
     try {
       await refreshLiveSlots();
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "Could not refresh the slot list.";
       setLoadError(getSlotLoadError(error));
-      toast.error(`Slot was created, but the list could not be refreshed: ${message}`);
+      toast.error(
+        `Slot was ${wasEditing ? "updated" : "created"}, but the list could not be refreshed: ${message}`,
+      );
     }
   }
 
@@ -701,7 +761,7 @@ export default function SpecialistSlotManagementPage() {
     }
   }
 
-  const today = localDateAfterDays(0);
+  const today = dhakaDateAfterDays(0);
   const showInitialSkeleton =
     sessionPending ||
     (Boolean(doctorMetadata.id) &&
@@ -1055,17 +1115,30 @@ export default function SpecialistSlotManagementPage() {
                         </div>
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Delete slot on ${date.date} at ${formatTime(slot.startTime)}`}
-                          disabled={isDeleting && slotToDelete?.id === slot.id}
-                          onClick={() => setSlotToDelete(slot)}
-                          className="text-slate-500 hover:bg-rose-50 hover:text-rose-700 dark:text-slate-400 dark:hover:bg-rose-500/10 dark:hover:text-rose-300"
-                        >
-                          <Trash2 className="size-4" aria-hidden="true" />
-                        </Button>
+                        <div className="flex justify-end gap-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Edit slot on ${date.date} at ${formatTime(slot.startTime)}`}
+                            disabled={slot.bookedCount > 0}
+                            onClick={() => openEditSlot(slot)}
+                            className="text-slate-500 hover:bg-teal-50 hover:text-teal-700 dark:text-slate-400 dark:hover:bg-teal-500/10 dark:hover:text-teal-300"
+                          >
+                            <Pencil className="size-4" aria-hidden="true" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Delete slot on ${date.date} at ${formatTime(slot.startTime)}`}
+                            disabled={isDeleting && slotToDelete?.id === slot.id}
+                            onClick={() => setSlotToDelete(slot)}
+                            className="text-slate-500 hover:bg-rose-50 hover:text-rose-700 dark:text-slate-400 dark:hover:bg-rose-500/10 dark:hover:text-rose-300"
+                          >
+                            <Trash2 className="size-4" aria-hidden="true" />
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   );
@@ -1076,11 +1149,18 @@ export default function SpecialistSlotManagementPage() {
         </CardContent>
       </Card>
 
-      <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+      <Dialog
+        open={isCreateOpen || Boolean(slotToEdit)}
+        onOpenChange={(open) => {
+          if (!open) closeSlotForm();
+        }}
+      >
         <DialogContent className="max-w-2xl">
           <div className="mb-5 flex items-start justify-between gap-4">
             <div>
-              <DialogTitle>Create consultation slot</DialogTitle>
+              <DialogTitle>
+                {slotToEdit ? "Edit consultation slot" : "Create consultation slot"}
+              </DialogTitle>
               <DialogDescription className="mt-1">
                 Slot ownership is attached from your signed session token.
               </DialogDescription>
@@ -1089,8 +1169,8 @@ export default function SpecialistSlotManagementPage() {
               type="button"
               variant="ghost"
               size="icon"
-              aria-label="Close create slot dialog"
-              onClick={() => setIsCreateOpen(false)}
+              aria-label="Close slot form"
+              onClick={closeSlotForm}
               className="shrink-0 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
             >
               <X className="size-4" aria-hidden="true" />
@@ -1106,7 +1186,7 @@ export default function SpecialistSlotManagementPage() {
           </div>
 
           <form
-            onSubmit={handleSubmit(createSlot)}
+            onSubmit={handleSubmit(saveSlot)}
             className="space-y-4"
             noValidate
           >
@@ -1210,7 +1290,7 @@ export default function SpecialistSlotManagementPage() {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setIsCreateOpen(false)}
+                onClick={closeSlotForm}
                 className="rounded-xl"
               >
                 Cancel
@@ -1225,7 +1305,13 @@ export default function SpecialistSlotManagementPage() {
                 ) : (
                   <Plus className="size-4" aria-hidden="true" />
                 )}
-                {isSubmitting ? "Creating slot…" : "Create slot"}
+                {isSubmitting
+                  ? slotToEdit
+                    ? "Saving changes…"
+                    : "Creating slot…"
+                  : slotToEdit
+                    ? "Save changes"
+                    : "Create slot"}
               </Button>
             </div>
           </form>

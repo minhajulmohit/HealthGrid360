@@ -9,7 +9,8 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "tsx --test test/api.integration.test.ts"
+    "test": "tsx --test test/api.integration.test.ts",
+    "seed:demo-doctors": "tsx src/scripts/seed-demo-doctors.ts"
   },
   "keywords": [],
   "type": "commonjs",

@@ -18,6 +18,8 @@ const aiTriageSchema = new Schema<IAITriageDocument>(
   { timestamps: true },
 );
 
+aiTriageSchema.index({ patientId: 1, createdAt: -1 });
+
 export const AITriage =
   models.AITriage ||
   model<IAITriageDocument>("AITriage", aiTriageSchema);

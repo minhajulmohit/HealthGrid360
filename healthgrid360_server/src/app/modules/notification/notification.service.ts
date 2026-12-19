@@ -28,7 +28,6 @@ export async function createVerificationNotification(
 export async function listUserNotifications(userId: string) {
   const notifications = await NotificationModel.find({ recipientUserId: userId })
     .sort({ createdAt: -1 })
-    .limit(50)
     .lean();
   const unreadCount = await NotificationModel.countDocuments({
     recipientUserId: userId,
@@ -48,6 +47,14 @@ export async function listUserNotifications(userId: string) {
     })),
     unreadCount,
   };
+}
+
+export async function markAllNotificationsRead(userId: string) {
+  const result = await NotificationModel.updateMany(
+    { recipientUserId: userId, isRead: false },
+    { $set: { isRead: true } },
+  );
+  return { modifiedCount: result.modifiedCount };
 }
 
 export async function markNotificationRead(

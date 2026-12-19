@@ -15,22 +15,22 @@ export const getDoctorSlotsValidation = z.object({
   params: z.object({ doctorId: z.string().min(1) }),
 });
 
-export const createSlotValidation = z.object({
-  body: z
-    .object({
-      date: dateSchema,
-      startTime: z.string().regex(timePattern),
-      endTime: z.string().regex(timePattern),
-      fee: z.number().finite().positive(),
-      currency: z.enum(["BDT", "USD"]),
-      mode: z.enum(["ONLINE", "IN_PERSON"]),
-      capacity: z.number().int().min(1).max(100),
-    })
-    .refine((value) => value.startTime < value.endTime, {
-      path: ["endTime"],
-      message: "End time must be later than start time.",
-    }),
-});
+const slotScheduleSchema = z
+  .object({
+    date: dateSchema,
+    startTime: z.string().regex(timePattern),
+    endTime: z.string().regex(timePattern),
+    fee: z.number().finite().positive(),
+    currency: z.enum(["BDT", "USD"]),
+    mode: z.enum(["ONLINE", "IN_PERSON"]),
+    capacity: z.number().int().min(1).max(100),
+  })
+  .refine((value) => value.startTime < value.endTime, {
+    path: ["endTime"],
+    message: "End time must be later than start time.",
+  });
+
+export const createSlotValidation = z.object({ body: slotScheduleSchema });
 
 export const slotIdValidation = z.object({
   params: z.object({ id: z.string().regex(/^[a-f\d]{24}$/i) }),
@@ -39,4 +39,9 @@ export const slotIdValidation = z.object({
 export const updateSlotValidation = z.object({
   params: z.object({ id: z.string().regex(/^[a-f\d]{24}$/i) }),
   body: z.object({ isAvailable: z.boolean() }),
+});
+
+export const updateSlotScheduleValidation = z.object({
+  params: z.object({ id: z.string().regex(/^[a-f\d]{24}$/i) }),
+  body: slotScheduleSchema,
 });

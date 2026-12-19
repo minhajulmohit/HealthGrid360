@@ -3,6 +3,7 @@ export type ProfileCompletenessSource = {
   phoneNumber?: unknown;
   image?: unknown;
   medicalRegistrationNumber?: unknown;
+  bmdcCertificateUrl?: unknown;
   specialty?: unknown;
   degrees?: unknown;
   defaultConsultationFee?: unknown;
@@ -19,6 +20,7 @@ const requiredProfileFields = [
   { key: "phoneNumber", label: "Phone Number" },
   { key: "image", label: "Profile Photo / Avatar" },
   { key: "medicalRegistrationNumber", label: "BMDC Registration Number" },
+  { key: "bmdcCertificateUrl", label: "BMDC Certificate Document Link" },
   { key: "specialty", label: "Primary Specialty / Department" },
   { key: "degrees", label: "Educational Degrees" },
   { key: "defaultConsultationFee", label: "Default Consultation Fee (BDT)" },
@@ -42,6 +44,15 @@ function isHttpUrl(value: unknown): boolean {
   try {
     const url = new URL(value.trim());
     return url.protocol === "https:" || url.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+function isHttpsUrl(value: unknown): boolean {
+  if (typeof value !== "string" || !value.trim()) return false;
+  try {
+    return new URL(value.trim()).protocol === "https:";
   } catch {
     return false;
   }
@@ -79,6 +90,7 @@ function hasRequiredValue(
       value >= 0
     );
   }
+  if (key === "bmdcCertificateUrl") return isHttpsUrl(value);
   if (key === "image") return isHttpUrl(value);
   return hasText(value);
 }
@@ -111,8 +123,11 @@ export function calculateProfileScore(user: ProfileCompletenessSource | null) {
   const completedOptional = optionalProfileFields.length - missingOptional.length;
 
   return {
-    totalPercentage:
-      completedRequired * 10 + completedOptional * 5,
+    totalPercentage: Math.round(
+      (completedRequired * (70 / requiredProfileFields.length) +
+        completedOptional * (30 / optionalProfileFields.length)) *
+        100,
+    ) / 100,
     isVerificationEligible: missingRequired.length === 0,
     missingRequired,
     missingOptional,

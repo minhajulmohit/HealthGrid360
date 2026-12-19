@@ -32,6 +32,20 @@ const slotSchema = new Schema<SlotDocument>(
 );
 
 slotSchema.index({ doctorId: 1, date: 1, isAvailable: 1, startTime: 1 });
+slotSchema.index({ doctorId: 1, date: 1, startTime: 1, endTime: 1 });
 
 export const Slot =
   mongoose.models.Slot || mongoose.model<SlotDocument>("Slot", slotSchema);
+
+const slotScheduleLockSchema = new Schema(
+  {
+    key: { type: String, required: true, unique: true },
+    token: { type: String, required: true },
+    expiresAt: { type: Date, required: true },
+  },
+  { timestamps: true },
+);
+
+export const SlotScheduleLock =
+  mongoose.models.SlotScheduleLock ||
+  mongoose.model("SlotScheduleLock", slotScheduleLockSchema);
