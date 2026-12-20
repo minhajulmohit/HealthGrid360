@@ -45,10 +45,10 @@ function getDepartmentName(doctor: AdminDoctor) {
 }
 
 function formatCurrency(value: number) {
-  return new Intl.NumberFormat("en-BD", {
+  return new Intl.NumberFormat("en-US", {
     style: "currency",
-    currency: "BDT",
-    maximumFractionDigits: 0,
+    currency: "USD",
+    maximumFractionDigits: 2,
   }).format(value);
 }
 

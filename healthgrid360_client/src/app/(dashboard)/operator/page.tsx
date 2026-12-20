@@ -77,9 +77,9 @@ function formatDate(value: string) {
 }
 
 function formatMoney(amount: number) {
-  return `৳${new Intl.NumberFormat("en", {
+  return `$${new Intl.NumberFormat("en-US", {
     maximumFractionDigits: 2,
-  }).format(amount)}`;
+  }).format(amount)} USD`;
 }
 
 function getError(error: unknown): OverviewError {
@@ -225,9 +225,12 @@ export default function OperatorOverviewPage() {
     [appointments],
   );
   const todaysDateLabel = today ? formatDate(today) : "Today";
-  const earnings = todayAnalytics?.metrics.grossRevenue.find(
-    (item) => item.currency.toUpperCase() === "BDT",
-  )?.amount;
+  const earnings =
+    todayAnalytics?.metrics.grossRevenue.find(
+      (item) => item.currency.toUpperCase() === "USD",
+    )?.amount ??
+    todayAnalytics?.metrics.grossRevenue[0]?.amount ??
+    0;
 
   function retryOverview() {
     setIsLoading(true);
@@ -474,7 +477,7 @@ export default function OperatorOverviewPage() {
               Today’s earnings
             </CardTitle>
             <CardDescription>
-              Verified BDT payments recorded for today.
+              Verified USD payments recorded for today.
             </CardDescription>
           </CardHeader>
           <CardContent className="p-5">
@@ -491,7 +494,7 @@ export default function OperatorOverviewPage() {
                 </p>
                 <p className="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">
                   {todayAnalytics?.metrics.grossRevenue
-                    .filter((item) => item.currency.toUpperCase() !== "BDT")
+                    .filter((item) => item.currency.toUpperCase() !== "USD")
                     .map(
                       (item) =>
                         `${item.currency} ${new Intl.NumberFormat("en").format(item.amount)}`,

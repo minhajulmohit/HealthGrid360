@@ -220,7 +220,7 @@ function getDefaultValues(): SlotFormValues {
     startTime: "10:00",
     endTime: "10:30",
     fee: "1000",
-    currency: "BDT",
+    currency: "USD",
     mode: "ONLINE",
     capacity: "1",
   };
@@ -274,7 +274,7 @@ function parseSlotResponse(
       startTime: normalizeTime(slot.startTime),
       endTime: normalizeTime(slot.endTime),
       fee,
-      currency: slot.currency || "BDT",
+      currency: "USD",
       mode: slot.mode === "IN_PERSON" ? "IN_PERSON" : "ONLINE",
       capacity: slot.capacity ?? slot.maxPatientCapacity ?? 1,
       bookedCount: slot.bookedCount ?? 0,
@@ -338,11 +338,13 @@ function formatDate(dateValue: string) {
   };
 }
 
-function formatFee(fee: number, currency: Currency) {
+function formatFee(fee: number) {
   const formatted = new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
     maximumFractionDigits: 2,
   }).format(fee);
-  return currency === "BDT" ? `৳${formatted}` : `$${formatted}`;
+  return `${formatted} USD`;
 }
 
 function modeLabel(mode: SlotMode) {
@@ -620,7 +622,7 @@ export default function SpecialistSlotManagementPage() {
       startTime: slot.startTime,
       endTime: slot.endTime,
       fee: String(slot.fee),
-      currency: slot.currency,
+      currency: "USD",
       mode: slot.mode,
       capacity: String(slot.capacity),
     });
@@ -1085,7 +1087,7 @@ export default function SpecialistSlotManagementPage() {
                         </Badge>
                       </TableCell>
                       <TableCell className="font-semibold text-slate-800 dark:text-slate-200">
-                        {formatFee(slot.fee, slot.currency)}
+                        {formatFee(slot.fee)}
                       </TableCell>
                       <TableCell>
                         <Badge
@@ -1269,7 +1271,6 @@ export default function SpecialistSlotManagementPage() {
                     aria-label="Fee currency"
                     {...register("currency")}
                   >
-                    <option value="BDT">BDT ৳</option>
                     <option value="USD">USD $</option>
                   </Select>
                 </div>

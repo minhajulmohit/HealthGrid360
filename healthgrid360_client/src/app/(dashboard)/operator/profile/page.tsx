@@ -140,9 +140,9 @@ const profileSchema = z.object({
     }),
   defaultConsultationFee: z
     .string()
-    .regex(/^\d*(\.\d{0,2})?$/, "Enter a valid fee in BDT.")
+    .regex(/^\d*(\.\d{0,2})?$/, "Enter a valid fee in USD.")
     .refine((value) => value === "" || Number(value) <= 1000000, {
-      message: "Fee cannot exceed ৳1,000,000.",
+      message: "Fee cannot exceed $1,000,000.",
     }),
   clinicAffiliation: z.string().trim().max(200),
   languagesSpoken: z.string().trim().max(200),
@@ -1405,14 +1405,14 @@ export default function OperatorProfilePage() {
                 </ProfileField>
                 <ProfileField
                   id="consultation-fee"
-                  label="Default consultation fee (BDT)"
+                  label="Default consultation fee (USD)"
                   requiredField
                   hint="required"
                   error={errors.defaultConsultationFee?.message}
                 >
                   <div className="relative">
                     <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-500">
-                      ৳
+                      $
                     </span>
                     <Input
                       id="consultation-fee"

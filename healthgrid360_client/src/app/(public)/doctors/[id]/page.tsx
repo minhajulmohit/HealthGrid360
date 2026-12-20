@@ -35,6 +35,7 @@ import {
   publicDoctorSchema,
   type PublicDoctor,
 } from "@/lib/public-doctors";
+import { formatCurrency } from "@/lib/utils/formatCurrency";
 
 const slotSchema = z.object({
   _id: z.string(),
@@ -151,12 +152,7 @@ function formatTime(value: string) {
 }
 
 function formatFee(amount: number) {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(amount);
+  return formatCurrency(amount, { currency: "USD" });
 }
 
 function getInitials(name: string) {
@@ -442,10 +438,7 @@ function DoctorProfileContent() {
                 <div className="shrink-0 rounded-2xl border border-teal-200 bg-white/70 p-4 dark:border-teal-400/15 dark:bg-slate-950/40 sm:min-w-44">
                   <p className="text-xs text-slate-600 dark:text-slate-400">Consultation fee from</p>
                   <p className="mt-1 text-2xl font-semibold text-slate-900 dark:text-white">
-                    ৳
-                    {new Intl.NumberFormat("en-BD", {
-                      maximumFractionDigits: 2,
-                    }).format(doctor.consultationFee)}
+                    {formatCurrency(doctor.consultationFee, { currency: "USD" })}
                   </p>
                 </div>
               </CardContent>
@@ -698,7 +691,7 @@ function DoctorProfileContent() {
                                       {formatTime(slot.endTime)}
                                     </p>
                                     <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-                                      {formatFee(slot.fee)} USD
+                                      {formatFee(slot.fee)}
                                     </p>
                                   </div>
                                   <Badge

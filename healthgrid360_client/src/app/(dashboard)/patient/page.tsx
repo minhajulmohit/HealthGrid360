@@ -624,8 +624,8 @@ export default function PatientOverviewPage() {
                         <Building2 className="size-3" aria-hidden="true" />
                       )}
                       {nextVisit.mode === "ONLINE"
-                        ? "🔵 Telehealth Video Call"
-                        : "🏢 Chamber Visit"}
+                        ? "Telehealth Video Call"
+                        : "Chamber Visit"}
                     </Badge>
                   </div>
                   <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
