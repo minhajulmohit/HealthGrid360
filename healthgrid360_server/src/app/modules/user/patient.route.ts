@@ -1,8 +1,14 @@
 import { Router } from "express";
 import { requireAuth, requireRole } from "../../middlewares/auth.js";
 import { validateRequest } from "../../middlewares/validateRequest.js";
+import { AppError } from "../../utils/AppError.js";
 import { catchAsync } from "../../utils/catchAsync.js";
+import { sendResponse } from "../../utils/sendResponse.js";
+import { AITriage } from "../ai/ai.model.js";
 import { getMyAppointments } from "../appointment/appointment.controller.js";
+import { AppointmentModel } from "../appointment/appointment.model.js";
+import { DoctorModel } from "../doctor/doctor.model.js";
+import { PaymentModel } from "../payment/payment.model.js";
 import { getMyProfile, patchMyProfile } from "./user.controller.js";
 import { updateUserProfileSchema } from "./user.validation.js";
 
@@ -28,4 +34,96 @@ patientRouter.get(
   requireAuth,
   requireRole("PATIENT"),
   getMyAppointments,
+);
+
+patientRouter.get(
+  "/dashboard-stats",
+  requireAuth,
+  requireRole("PATIENT"),
+  catchAsync(async (request, response) => {
+    if (!request.auth) throw new AppError("Authentication required.", 401);
+    const patientId = request.auth.userId;
+
+    const [appointments, paidPayments, aiTriageCount] = await Promise.all([
+      AppointmentModel.find({ patientId }).sort({ createdAt: -1 }).lean(),
+      PaymentModel.find({ patientId, status: "PAID" })
+        .select("amount currency")
+        .lean(),
+      AITriage.countDocuments({ patientId }),
+    ]);
+
+    const doctorIds = Array.from(
+      new Set(appointments.map((appt) => appt.doctorId).filter(Boolean)),
+    );
+    const doctors = doctorIds.length
+      ? await DoctorModel.find({ userId: { $in: doctorIds } })
+          .select("userId name avatarUrl specialty degrees clinicAffiliation location")
+          .lean()
+      : [];
+    const doctorById = new Map(doctors.map((doc) => [doc.userId, doc]));
+
+    let upcomingCount = 0;
+    let completedCount = 0;
+
+    const enrichedAppointments = appointments.map((appt) => {
+      if (
+        appt.status === "PENDING" ||
+        appt.status === "CONFIRMED" ||
+        appt.status === "IN_PROGRESS"
+      ) {
+        upcomingCount += 1;
+      } else if (appt.status === "COMPLETED") {
+        completedCount += 1;
+      }
+
+      const doctor = doctorById.get(appt.doctorId);
+      return {
+        id: appt._id.toString(),
+        doctorId: appt.doctorId,
+        doctorName: doctor?.name || appt.doctorName || "Specialist",
+        specialty: doctor?.specialty || "General Medicine",
+        avatarUrl: doctor?.avatarUrl ?? null,
+        degrees: doctor?.degrees || "",
+        clinicAffiliation:
+          doctor?.clinicAffiliation || appt.clinicAffiliation || "",
+        location: doctor?.location || "",
+        date: appt.date,
+        startTime: appt.startTime,
+        endTime: appt.endTime,
+        fee: appt.fee,
+        currency: appt.currency,
+        mode: appt.mode,
+        status: appt.status,
+        paymentStatus: appt.paymentStatus ?? "UNPAID",
+        transactionId: appt.transactionId ?? null,
+        videoRoomUrl: null,
+        createdAt: appt.createdAt,
+      };
+    });
+
+    const nextUpcomingVisit =
+      enrichedAppointments
+        .filter((appt) => appt.status === "CONFIRMED")
+        .sort((a, b) =>
+          `${a.date}T${a.startTime}`.localeCompare(`${b.date}T${b.startTime}`),
+        )[0] ?? null;
+
+    const totalSpent = paidPayments.reduce(
+      (sum, payment) => sum + (Number(payment.amount) || 0),
+      0,
+    );
+    const primaryCurrency = paidPayments[0]?.currency === "BDT" ? "BDT" : "USD";
+    const medicalId = `PID-${patientId.slice(-5).toUpperCase()}`;
+
+    sendResponse(response, 200, {
+      medicalId,
+      upcomingCount,
+      completedCount,
+      totalSpent,
+      currency: primaryCurrency,
+      aiTriageCount,
+      nextUpcomingVisit,
+      recentAppointments: enrichedAppointments.slice(0, 4),
+    });
+  }),
 );

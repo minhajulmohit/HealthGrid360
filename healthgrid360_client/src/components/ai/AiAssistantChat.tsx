@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Suspense,
   useEffect,
   useRef,
   useState,
@@ -9,6 +10,7 @@ import {
   type MouseEvent,
 } from "react";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertTriangle,
@@ -392,7 +394,12 @@ function TriageRecommendationCard({ result }: { result: TriageResult }) {
   );
 }
 
-export function AiAssistantChat() {
+function AiAssistantChatInner() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const promptParam = searchParams.get("prompt")?.trim() || null;
+
   const { data: session, isPending: sessionPending } = useSession();
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
     createWelcomeMessage(),
@@ -404,6 +411,7 @@ export function AiAssistantChat() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const inFlightRef = useRef(false);
   const messageIdRef = useRef(1);
+  const autoPromptHandledRef = useRef(false);
 
   const isPatient = session?.user.role === "PATIENT";
   const canSubmit = isPatient && !sessionPending;
@@ -423,6 +431,26 @@ export function AiAssistantChat() {
       textareaRef.current?.focus();
     }
   }, [isSubmitting, canSubmit]);
+
+  useEffect(() => {
+    if (!canSubmit || !promptParam || promptParam.length < 2) return;
+    if (autoPromptHandledRef.current === true) return;
+
+    const timer = window.setTimeout(() => {
+      if (autoPromptHandledRef.current) return;
+      autoPromptHandledRef.current = true;
+      const params = new URLSearchParams(searchParams.toString());
+      params.delete("prompt");
+      const nextSearch = params.toString();
+      router.replace(
+        `${pathname || "/dashboard/patient/ai-assistant"}${nextSearch ? `?${nextSearch}` : ""}`,
+      );
+      void sendSymptoms(promptParam);
+    }, 50);
+
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canSubmit, promptParam]);
 
   async function sendSymptoms(rawText: string) {
     const symptoms = rawText.trim();
@@ -893,5 +921,13 @@ export function AiAssistantChat() {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+export function AiAssistantChat() {
+  return (
+    <Suspense fallback={null}>
+      <AiAssistantChatInner />
+    </Suspense>
   );
 }
