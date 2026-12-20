@@ -10,7 +10,14 @@ export const recommendedDepartmentSchema = z.enum([
   "Dermatology",
   "Orthopedics",
   "General Medicine",
+  "Obstetrics & Gynecology",
+  "Ophthalmology",
+  "Psychiatry",
+  "Endocrinology",
 ]);
+
+export const userLanguageSchema = z.enum(["bn", "en"]);
+export const responseTypeSchema = z.enum(["triage", "greeting", "off_topic"]);
 
 export const triageValidation = z.object({
   body: z.object({
@@ -25,15 +32,40 @@ export const triageValidation = z.object({
       "OTHER",
       "PREFER_NOT_TO_SAY",
     ]).optional(),
+    history: z
+      .array(
+        z.object({
+          role: z.enum(["user", "assistant"]),
+          text: z.string().trim().min(1).max(2000),
+        }),
+      )
+      .max(10)
+      .optional(),
   }).strict(),
   params: z.object({}).optional(),
   query: z.object({}).optional(),
 });
 
 export const triageResultSchema = z.object({
+  responseType: z.literal("triage").optional(),
+  userLanguage: userLanguageSchema.optional(),
+  conversationalMessage: z.string().trim().min(1).max(2000).optional(),
   severity: z.enum(["LOW", "MODERATE", "URGENT"]),
   summary: z.string().trim().min(1).max(500),
   recommendedDepartment: recommendedDepartmentSchema,
+  summaryAdvice: z.string().trim().min(1).max(1000).optional(),
   immediateAdvice: z.string().trim().min(1).max(1000),
   disclaimer: z.literal(TRIAGE_DISCLAIMER),
 }).strict();
+
+export const aiConversationalResultSchema = z.object({
+  responseType: z.enum(["greeting", "off_topic"]),
+  userLanguage: userLanguageSchema,
+  conversationalMessage: z.string().trim().min(1).max(2000),
+  disclaimer: z.literal(TRIAGE_DISCLAIMER),
+}).strict();
+
+export const aiResponseSchema = z.union([
+  triageResultSchema,
+  aiConversationalResultSchema,
+]);

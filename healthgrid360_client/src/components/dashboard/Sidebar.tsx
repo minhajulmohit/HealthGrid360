@@ -46,8 +46,8 @@ const navigation = {
     { label: "Overview", href: "/dashboard/patient", Icon: LayoutDashboard },
     { label: "My Appointments", href: "/dashboard/patient/appointments", Icon: CalendarDays },
     { label: "Payment History", href: "/dashboard/patient/payments", Icon: WalletCards },
-    { label: "AI Health Triage", href: "/dashboard/patient/ai-triage", Icon: Activity },
-    { label: "Profile Settings", href: "/dashboard/patient/profile", Icon: Settings },
+    { label: "AI Health Triage", href: "/dashboard/patient/ai-assistant", Icon: Activity },
+    { label: "Profile Settings", href: "/dashboard/patient/settings", Icon: Settings },
   ],
   OPERATOR: [
     { label: "Overview", href: "/dashboard/operator", Icon: LayoutDashboard },

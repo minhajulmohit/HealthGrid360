@@ -39,6 +39,7 @@ import {
   publicDoctorsResponseSchema,
   type PublicDoctor,
 } from "@/lib/public-doctors";
+import { formatCurrency } from "@/lib/utils/formatCurrency";
 
 type ConsultationFilter = "ALL" | "ONLINE" | "IN_PERSON";
 type FeeFilter = "ALL" | "UNDER_500" | "500_1000" | "1000_PLUS";
@@ -104,9 +105,7 @@ function getInitials(name: string) {
 }
 
 function formatFee(fee: number) {
-  return `৳${new Intl.NumberFormat("en-BD", {
-    maximumFractionDigits: 2,
-  }).format(fee)}`;
+  return formatCurrency(fee, { currency: "USD" });
 }
 
 function DoctorCardSkeleton() {
@@ -657,9 +656,9 @@ export default function DoctorsCatalogPage() {
                 className="border-slate-300 bg-white text-slate-900 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-100"
               >
                 <option value="ALL">Any fee</option>
-                <option value="UNDER_500">Under ৳500</option>
-                <option value="500_1000">৳500 - ৳1000</option>
-                <option value="1000_PLUS">৳1000+</option>
+                <option value="UNDER_500">Under $500</option>
+                <option value="500_1000">$500 - $1,000</option>
+                <option value="1000_PLUS">$1,000+</option>
               </Select>
             </div>
             <div className="space-y-2">

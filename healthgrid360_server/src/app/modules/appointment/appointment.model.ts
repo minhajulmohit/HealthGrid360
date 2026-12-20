@@ -47,7 +47,12 @@ const appointmentSchema = new Schema<AppointmentDocument>(
     startTime: { type: String, required: true },
     endTime: { type: String, required: true },
     fee: { type: Number, required: true, min: 0.01 },
-    currency: { type: String, enum: ["BDT", "USD"], required: true },
+    currency: {
+      type: String,
+      enum: ["USD", "BDT"],
+      required: true,
+      default: "USD",
+    },
     mode: { type: String, enum: ["ONLINE", "IN_PERSON"], required: true },
     patientNotes: { type: String, trim: true, maxlength: 2000, default: "" },
     symptomsLog: { type: String, trim: true, maxlength: 500, default: "" },

@@ -9,7 +9,15 @@ const paymentSchema = new Schema<IPaymentDocument>(
     providerTransactionId: { type: String, required: true, unique: true },
     stripeSessionId: { type: String, trim: true, index: true, sparse: true },
     amount: { type: Number, required: true, min: 0 },
-    currency: { type: String, required: true, uppercase: true },
+    currency: {
+      type: String,
+      enum: ["USD", "BDT"],
+      required: true,
+      uppercase: true,
+      default: function (this: { provider?: string }) {
+        return this.provider === "sslcommerz" ? "BDT" : "USD";
+      },
+    },
     status: {
       type: String,
       enum: ["UNPAID", "PENDING", "PAID", "FAILED", "CANCELLED"],

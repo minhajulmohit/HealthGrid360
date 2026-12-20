@@ -33,15 +33,21 @@ function toUserProfile(user: {
   clinicAffiliation?: string;
   emailVerified: boolean;
   phoneNumber?: string;
+  dateOfBirth?: string;
   age?: UserProfile["age"];
   gender?: UserProfile["gender"];
   bloodGroup?: UserProfile["bloodGroup"];
   emergencyContactName?: string;
   emergencyContactPhone?: string;
+  emergencyContactRelation?: string;
   homeAddress?: string;
+  height?: string;
+  weight?: string;
   knownAllergies?: string;
   chronicConditions?: string;
+  currentMedications?: string;
   pastSurgeries?: string;
+  notificationPreferences?: UserProfile["notificationPreferences"];
   bio?: string;
   medicalRegistrationNumber?: string;
   bmdcCertificateUrl?: string | null;
@@ -63,15 +69,27 @@ function toUserProfile(user: {
     clinicAffiliation: user.clinicAffiliation || null,
     emailVerified: user.emailVerified,
     phoneNumber: user.phoneNumber ?? "",
+    dateOfBirth: user.dateOfBirth ?? "",
     age: user.age ?? null,
     gender: user.gender ?? null,
     bloodGroup: user.bloodGroup ?? null,
     emergencyContactName: user.emergencyContactName ?? "",
     emergencyContactPhone: user.emergencyContactPhone ?? "",
+    emergencyContactRelation: user.emergencyContactRelation ?? "",
     homeAddress: user.homeAddress ?? "",
+    height: user.height ?? "",
+    weight: user.weight ?? "",
     knownAllergies: user.knownAllergies ?? "",
     chronicConditions: user.chronicConditions ?? "",
+    currentMedications: user.currentMedications ?? "",
     pastSurgeries: user.pastSurgeries ?? "",
+    notificationPreferences: {
+      emailAppointmentReminders:
+        user.notificationPreferences?.emailAppointmentReminders ?? true,
+      smsAlerts: user.notificationPreferences?.smsAlerts ?? false,
+      telehealthUpdates:
+        user.notificationPreferences?.telehealthUpdates ?? true,
+    },
     bio: user.bio ?? "",
     medicalRegistrationNumber: user.medicalRegistrationNumber ?? "",
     bmdcCertificateUrl: user.bmdcCertificateUrl ?? "",
@@ -143,15 +161,21 @@ export async function updateUserProfile(
     "videoIntroUrl",
   ];
   const patientFields: (keyof UpdateUserProfileInput)[] = [
+    "dateOfBirth",
     "age",
     "gender",
     "bloodGroup",
     "emergencyContactName",
     "emergencyContactPhone",
+    "emergencyContactRelation",
     "homeAddress",
+    "height",
+    "weight",
     "knownAllergies",
     "chronicConditions",
+    "currentMedications",
     "pastSurgeries",
+    "notificationPreferences",
   ];
   const sharedFields: (keyof UpdateUserProfileInput)[] = [
     "phoneNumber",

@@ -11,6 +11,7 @@ import { notificationRouter } from "../modules/notification/notification.route.j
 import { operatorAnalyticsRouter } from "../modules/operatorAnalytics/operatorAnalytics.route.js";
 import { slotRouter } from "../modules/slot/slot.route.js";
 import { userRouter } from "../modules/user/user.route.js";
+import { patientRouter } from "../modules/user/patient.route.js";
 import { uploadRouter } from "../modules/upload/upload.route.js";
 
 export const apiRouter = Router();
@@ -26,6 +27,7 @@ apiRouter.get("/health", (_request, response) => {
 
 apiRouter.use("/auth", authRouter);
 apiRouter.use("/users", userRouter);
+apiRouter.use("/patient", patientRouter);
 apiRouter.use("/upload", uploadRouter);
 apiRouter.use("/doctors", doctorRouter);
 apiRouter.use("/departments", departmentRouter);

@@ -57,7 +57,9 @@ const pageTitles: Record<string, string> = {
   "/dashboard/patient/appointments": "My appointments",
   "/dashboard/patient/payments": "Payment history",
   "/dashboard/patient/profile": "Profile settings",
+  "/dashboard/patient/settings": "Profile settings",
   "/dashboard/patient/ai-triage": "AI health triage",
+  "/dashboard/patient/ai-assistant": "AI health assistant",
   "/dashboard/operator": "Operator overview",
   "/dashboard/operator/analytics": "Operator analytics",
   "/dashboard/operator/queue": "Patient queue",
@@ -172,7 +174,7 @@ export function DashboardHeader({
           <Search className="size-5" aria-hidden="true" />
         </Button>
 
-        {role === "OPERATOR" && <NotificationBell />}
+        {(role === "OPERATOR" || role === "PATIENT") && <NotificationBell />}
 
         <DropdownMenu>
           <DropdownMenuTrigger className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-white p-1.5 pr-2 text-left transition hover:border-teal-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:border-slate-800 dark:bg-slate-900/80 dark:hover:border-slate-700 dark:focus-visible:ring-teal-400">
@@ -208,7 +210,9 @@ export function DashboardHeader({
                   href={
                     role === "OPERATOR"
                       ? "/dashboard/operator/profile"
-                      : "/profile"
+                      : role === "PATIENT"
+                        ? "/dashboard/patient/settings"
+                        : "/profile"
                   }
                 />
               }

@@ -9,8 +9,10 @@ export type DashboardRole = keyof typeof DASHBOARD_HOME_PATHS;
 const legacyPathMappings = [
   { legacy: "/patient/appointments", canonical: "/dashboard/patient/appointments" },
   { legacy: "/patient/profile", canonical: "/dashboard/patient/profile" },
+  { legacy: "/patient/settings", canonical: "/dashboard/patient/settings" },
   { legacy: "/patient/history", canonical: "/dashboard/patient/payments" },
   { legacy: "/patient/ai-triage", canonical: "/dashboard/patient/ai-triage" },
+  { legacy: "/patient/ai-assistant", canonical: "/dashboard/patient/ai-assistant" },
   { legacy: "/operator/patients", canonical: "/dashboard/operator/queue" },
   { legacy: "/operator/queue", canonical: "/dashboard/operator/queue" },
   { legacy: "/operator/slots", canonical: "/dashboard/operator/slots" },

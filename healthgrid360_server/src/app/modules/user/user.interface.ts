@@ -9,15 +9,21 @@ export interface UserProfile {
   clinicAffiliation: string | null;
   emailVerified: boolean;
   phoneNumber: string;
+  dateOfBirth: string;
   age: number | null;
   gender: PatientGender | null;
   bloodGroup: BloodGroup | null;
   emergencyContactName: string;
   emergencyContactPhone: string;
+  emergencyContactRelation: string;
   homeAddress: string;
+  height: string;
+  weight: string;
   knownAllergies: string;
   chronicConditions: string;
+  currentMedications: string;
   pastSurgeries: string;
+  notificationPreferences: NotificationPreferences;
   bio: string;
   medicalRegistrationNumber: string;
   bmdcCertificateUrl: string;
@@ -61,6 +67,12 @@ export interface AccessibilityPreferences {
   reducedMotion: boolean;
 }
 
+export interface NotificationPreferences {
+  emailAppointmentReminders: boolean;
+  smsAlerts: boolean;
+  telehealthUpdates: boolean;
+}
+
 export interface ProfessionalLinks {
   linkedin: string;
   researchGate: string;
@@ -97,15 +109,21 @@ export interface UpdateUserProfileInput {
   image?: string | null;
   clinicAffiliation?: string;
   phoneNumber?: string;
+  dateOfBirth?: string;
   age?: number | null;
   gender?: PatientGender | null;
   bloodGroup?: BloodGroup | null;
   emergencyContactName?: string;
   emergencyContactPhone?: string;
+  emergencyContactRelation?: string;
   homeAddress?: string;
+  height?: string;
+  weight?: string;
   knownAllergies?: string;
   chronicConditions?: string;
+  currentMedications?: string;
   pastSurgeries?: string;
+  notificationPreferences?: NotificationPreferences;
   bio?: string;
   medicalRegistrationNumber?: string;
   bmdcCertificateUrl?: string | null;

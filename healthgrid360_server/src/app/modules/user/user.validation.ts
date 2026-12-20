@@ -19,6 +19,14 @@ const accessibilityPreferencesSchema = z
   })
   .strict();
 
+const notificationPreferencesSchema = z
+  .object({
+    emailAppointmentReminders: z.boolean(),
+    smsAlerts: z.boolean(),
+    telehealthUpdates: z.boolean(),
+  })
+  .strict();
+
 const optionalHttpUrl = z
   .string()
   .trim()
@@ -73,6 +81,7 @@ export const updateUserProfileSchema = z.object({
       image: imageSchema.optional(),
       clinicAffiliation: z.string().trim().max(200).optional(),
       phoneNumber: z.string().trim().max(32).optional(),
+      dateOfBirth: z.string().trim().max(32).optional(),
       age: z.number().int().min(0).max(130).nullable().optional(),
       gender: z
         .enum(["FEMALE", "MALE", "OTHER", "PREFER_NOT_TO_SAY"])
@@ -84,10 +93,15 @@ export const updateUserProfileSchema = z.object({
         .optional(),
       emergencyContactName: z.string().trim().max(120).optional(),
       emergencyContactPhone: z.string().trim().max(32).optional(),
+      emergencyContactRelation: z.string().trim().max(80).optional(),
       homeAddress: z.string().trim().max(500).optional(),
+      height: z.string().trim().max(32).optional(),
+      weight: z.string().trim().max(32).optional(),
       knownAllergies: z.string().trim().max(2000).optional(),
       chronicConditions: z.string().trim().max(2000).optional(),
+      currentMedications: z.string().trim().max(2000).optional(),
       pastSurgeries: z.string().trim().max(2000).optional(),
+      notificationPreferences: notificationPreferencesSchema.optional(),
       bio: z.string().trim().max(1600).optional(),
       medicalRegistrationNumber: z.string().trim().max(80).optional(),
       bmdcCertificateUrl: z

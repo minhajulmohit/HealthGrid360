@@ -1,28 +1,33 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import {
   AlertCircle,
   ArrowUpRight,
-  Building2,
-  CalendarDays,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
   CreditCard,
-  Download,
-  FileText,
   LoaderCircle,
-  ReceiptText,
+  Receipt,
   RefreshCw,
   Search,
   ShieldCheck,
-  Video,
-  Wallet,
 } from "lucide-react";
 import { toast } from "sonner";
 import { InvoiceModal } from "@/components/dashboard/patient/InvoiceModal";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { PaymentHistoryTable } from "@/components/dashboard/patient/PaymentHistoryTable";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,97 +39,35 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiFetchError, apiFetch } from "@/lib/api-client";
 import { useSession } from "@/lib/auth-client";
 import { getDashboardHomePath } from "@/lib/dashboard-routes";
-import { downloadPaymentInvoicePdf } from "@/lib/invoice-pdf";
 import {
   patientPaymentsResponseSchema,
   type PatientPayment,
   type PatientPaymentsResponse,
 } from "@/lib/patient-payments";
+import { formatCurrency } from "@/lib/utils/formatCurrency";
 
-type StatusFilter =
-  | "ALL"
-  | "PAID"
-  | "UNPAID"
-  | "PENDING"
-  | "REFUNDED"
-  | "FAILED"
-  | "CANCELLED";
+type StatusFilter = "ALL" | "PAID" | "UNPAID" | "FAILED";
+type DateRangeFilter = "ALL" | "7D" | "30D" | "90D";
+type SortOrder = "NEWEST" | "OLDEST";
 
-const statusLabels: Record<Exclude<StatusFilter, "ALL">, string> = {
-  PAID: "PAID",
-  UNPAID: "UNPAID",
-  PENDING: "UNPAID",
-  REFUNDED: "Refunded",
-  FAILED: "Failed",
-  CANCELLED: "Cancelled",
-};
-
-const statusClasses: Record<Exclude<StatusFilter, "ALL">, string> = {
-  PAID: "border-emerald-500/30 bg-emerald-500/15 text-emerald-300",
-  UNPAID: "border-amber-500/30 bg-amber-500/15 text-amber-300",
-  PENDING: "border-amber-500/30 bg-amber-500/15 text-amber-300",
-  REFUNDED: "border-rose-500/30 bg-rose-500/15 text-rose-300",
-  FAILED: "border-rose-500/30 bg-rose-500/15 text-rose-300",
-  CANCELLED: "border-slate-700 bg-slate-800/80 text-slate-400",
-};
-
-function getErrorMessage(error: unknown) {
+function getErrorMessage(error: unknown): string {
   if (error instanceof ApiFetchError) return error.message;
   return error instanceof Error
     ? error.message
     : "Unable to load payment history.";
 }
 
-function formatCurrency(amount: number, currency: string) {
-  const displayCurrency = currency === "BDT" ? "USD" : currency;
-  if (displayCurrency === "USD") {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "USD",
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(amount);
+function formatTotalSpent(summary: PatientPaymentsResponse["summary"]): string {
+  if (summary.settledByCurrency.length === 0) {
+    return formatCurrency(0, { currency: "USD" });
   }
-  return `${displayCurrency} ${amount.toLocaleString("en-US")}`;
-}
-
-function formatDate(value: string) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Date unavailable";
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }).format(date);
-}
-
-function getInitials(name: string | undefined) {
-  return (
-    name
-      ?.trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase() ?? "")
-      .join("") || "DR"
-  );
-}
-
-function getActiveGateway(provider: PatientPaymentsResponse["activeProvider"]) {
-  if (provider === "sslcommerz") return "SSLCommerz";
-  if (provider === "stripe") return "Stripe";
-  return "Not configured";
+  return summary.settledByCurrency
+    .map(({ currency, amount }) => formatCurrency(amount, { currency }))
+    .join(" · ");
 }
 
 function PatientPaymentsSkeleton() {
@@ -134,179 +77,28 @@ function PatientPaymentsSkeleton() {
         {Array.from({ length: 3 }, (_, index) => (
           <Card
             key={index}
-            className="rounded-2xl border border-slate-800 bg-slate-900/60 py-0 backdrop-blur-xl"
+            className="rounded-2xl border border-slate-200 bg-white/90 py-0 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/60"
           >
             <CardContent className="space-y-3 p-5">
-              <Skeleton className="size-10 rounded-xl" />
-              <Skeleton className="h-4 w-36" />
-              <Skeleton className="h-7 w-28" />
+              <Skeleton className="size-10 rounded-xl bg-slate-200 dark:bg-slate-800" />
+              <Skeleton className="h-4 w-36 bg-slate-200 dark:bg-slate-800" />
+              <Skeleton className="h-7 w-28 bg-slate-200 dark:bg-slate-800" />
             </CardContent>
           </Card>
         ))}
       </div>
-      <Card className="rounded-2xl border border-slate-800 bg-slate-900/60 py-0 backdrop-blur-xl">
+      <Card className="rounded-2xl border border-slate-200 bg-white/90 py-0 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/60">
         <CardContent className="space-y-4 p-5">
-          <Skeleton className="h-10 w-full max-w-2xl" />
+          <Skeleton className="h-10 w-full max-w-2xl bg-slate-200 dark:bg-slate-800" />
           {Array.from({ length: 5 }, (_, index) => (
-            <Skeleton key={index} className="h-12 w-full" />
+            <Skeleton
+              key={index}
+              className="h-12 w-full bg-slate-200 dark:bg-slate-800"
+            />
           ))}
         </CardContent>
       </Card>
     </div>
-  );
-}
-
-function totalExpenses(summary: PatientPaymentsResponse["summary"]) {
-  if (summary.settledByCurrency.length === 0) return "No settled payments";
-  return summary.settledByCurrency
-    .map(({ currency, amount }) => formatCurrency(amount, currency))
-    .join(" · ");
-}
-
-function PaymentStatusBadge({ status }: { status: PatientPayment["status"] }) {
-  return (
-    <Badge className={`border ${statusClasses[status]}`}>
-      {statusLabels[status]}
-    </Badge>
-  );
-}
-
-function PaymentHistoryTable({
-  payments,
-  onOpenInvoice,
-}: {
-  payments: PatientPayment[];
-  onOpenInvoice: (payment: PatientPayment) => void;
-}) {
-  return (
-    <Table>
-      <TableHeader>
-        <TableRow className="hover:bg-transparent dark:hover:bg-transparent">
-          <TableHead className="min-w-52">Transaction &amp; date</TableHead>
-          <TableHead className="min-w-56">Specialist</TableHead>
-          <TableHead className="min-w-40">Consultation mode</TableHead>
-          <TableHead className="min-w-32">Payment method</TableHead>
-          <TableHead className="min-w-32">Amount paid</TableHead>
-          <TableHead className="min-w-32">Status</TableHead>
-          <TableHead className="min-w-48 text-right">Invoice</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {payments.map((payment) => {
-          const specialist = payment.appointment?.doctor;
-          const isOnline = payment.appointment?.mode === "ONLINE";
-          return (
-            <TableRow key={payment.id}>
-              <TableCell>
-                <p className="max-w-56 truncate font-mono text-xs font-semibold text-slate-800 dark:text-slate-200">
-                  {payment.transactionId}
-                </p>
-                <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                  <CalendarDays className="size-3.5" aria-hidden="true" />
-                  {formatDate(payment.createdAt)}
-                </p>
-              </TableCell>
-              <TableCell>
-                <div className="flex items-center gap-2.5">
-                  <Avatar className="size-9 border border-slate-200 dark:border-slate-700">
-                    {specialist?.avatarUrl && (
-                      <AvatarImage
-                        src={specialist.avatarUrl}
-                        alt=""
-                        referrerPolicy="no-referrer"
-                      />
-                    )}
-                    <AvatarFallback className="bg-teal-50 text-[10px] font-semibold text-teal-800 dark:bg-teal-400/10 dark:text-teal-200">
-                      {getInitials(specialist?.name)}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="min-w-0">
-                    <p className="max-w-48 truncate text-sm font-medium text-slate-800 dark:text-slate-200">
-                      {specialist?.name || "Provider details unavailable"}
-                    </p>
-                    <p className="max-w-48 truncate text-xs text-slate-500 dark:text-slate-400">
-                      {specialist?.specialty || "Specialty unavailable"}
-                    </p>
-                  </div>
-                </div>
-              </TableCell>
-              <TableCell>
-                {payment.appointment ? (
-                  <Badge
-                    className={
-                      isOnline
-                        ? "border-cyan-500/25 bg-cyan-500/10 text-cyan-800 dark:text-cyan-300"
-                        : "border-emerald-500/25 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
-                    }
-                  >
-                    {isOnline ? (
-                      <Video aria-hidden="true" />
-                    ) : (
-                      <Building2 aria-hidden="true" />
-                    )}
-                    {isOnline ? "Telehealth video" : "In-person clinic"}
-                  </Badge>
-                ) : (
-                  <span className="text-xs text-muted-foreground">
-                    Appointment unavailable
-                  </span>
-                )}
-              </TableCell>
-              <TableCell>
-                <Badge
-                  className={
-                    payment.provider === "sslcommerz"
-                      ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
-                      : "border-violet-500/25 bg-violet-500/10 text-violet-800 dark:text-violet-300"
-                  }
-                >
-                  {payment.provider === "sslcommerz" ? "SSLCommerz" : "Stripe"}
-                </Badge>
-              </TableCell>
-              <TableCell className="font-semibold text-slate-800 dark:text-slate-200">
-                {formatCurrency(payment.amount, payment.currency)}
-              </TableCell>
-              <TableCell>
-                <PaymentStatusBadge status={payment.status} />
-              </TableCell>
-              <TableCell className="text-right">
-                <div className="inline-flex items-center justify-end gap-2">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`Preview invoice for ${payment.transactionId}`}
-                    onClick={() => onOpenInvoice(payment)}
-                    className="text-slate-300 hover:bg-slate-800 hover:text-white"
-                  >
-                    <FileText aria-hidden="true" />
-                    <span className="hidden 2xl:inline">Preview</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={payment.status !== "PAID"}
-                    aria-label={`Download PDF Invoice for ${payment.transactionId}`}
-                    onClick={() => {
-                      downloadPaymentInvoicePdf(payment);
-                      toast.success(
-                        `Invoice PDF downloaded for ${payment.transactionId}`,
-                      );
-                    }}
-                    className="border-slate-700 bg-slate-900/60 text-slate-100 hover:border-indigo-400/50 hover:bg-indigo-500/15 hover:text-indigo-200 disabled:opacity-40"
-                  >
-                    <Download aria-hidden="true" />
-                    <span className="hidden xl:inline">Download PDF Invoice</span>
-                    <span className="xl:hidden">PDF</span>
-                  </Button>
-                </div>
-              </TableCell>
-            </TableRow>
-          );
-        })}
-      </TableBody>
-    </Table>
   );
 }
 
@@ -315,20 +107,33 @@ function PatientPaymentsContent() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const sessionIdParam = searchParams.get("session_id")?.trim() || null;
+  const statusParam = searchParams.get("status")?.trim().toLowerCase() || null;
   const verifiedSessionRef = useRef<string | null>(null);
+
   const { data: session, isPending: sessionPending } = useSession();
   const role = session?.user?.role;
   const isPatient = role === "PATIENT";
+
   const [data, setData] = useState<PatientPaymentsResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isVerifyingStripe, setIsVerifyingStripe] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
   const [selectedPayment, setSelectedPayment] = useState<PatientPayment | null>(
     null,
   );
+  const [retryingPaymentId, setRetryingPaymentId] = useState<string | null>(
+    null,
+  );
   const [retryAttempt, setRetryAttempt] = useState(0);
+
+  // Filters & Pagination
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
+  const [dateRange, setDateRange] = useState<DateRangeFilter>("ALL");
+  const [sortOrder, setSortOrder] = useState<SortOrder>("NEWEST");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [referenceNow, setReferenceNow] = useState(() => Date.now());
 
   const loadPayments = useCallback(async (signal?: AbortSignal) => {
     setIsLoading(true);
@@ -355,6 +160,7 @@ function PatientPaymentsContent() {
         );
       }
       setData(result.data);
+      setReferenceNow(Date.now());
     } catch (error) {
       if (signal?.aborted) return;
       setLoadError(getErrorMessage(error));
@@ -374,8 +180,10 @@ function PatientPaymentsContent() {
     }
   }, [isPatient, role, router, session, sessionPending]);
 
+  // Verify Stripe Checkout Session on redirect (?status=success&session_id=...)
   useEffect(() => {
     if (sessionPending || !isPatient || !sessionIdParam) return;
+    if (statusParam && statusParam !== "success") return;
     if (verifiedSessionRef.current === sessionIdParam) return;
     verifiedSessionRef.current = sessionIdParam;
 
@@ -398,9 +206,7 @@ function PatientPaymentsContent() {
           throw new Error(message);
         }
         if (!cancelled) {
-          toast.success(
-            "Stripe payment verified! Your appointment is confirmed.",
-          );
+          toast.success("Payment Verified & Appointment Confirmed!");
           await loadPayments();
         }
       } catch (error) {
@@ -419,7 +225,15 @@ function PatientPaymentsContent() {
     return () => {
       cancelled = true;
     };
-  }, [isPatient, loadPayments, pathname, router, sessionIdParam, sessionPending]);
+  }, [
+    isPatient,
+    loadPayments,
+    pathname,
+    router,
+    sessionIdParam,
+    sessionPending,
+    statusParam,
+  ]);
 
   useEffect(() => {
     if (sessionPending || !isPatient) return;
@@ -434,56 +248,149 @@ function PatientPaymentsContent() {
     };
   }, [isPatient, loadPayments, retryAttempt, sessionPending]);
 
+  const pendingInvoiceCount = useMemo(() => {
+    return (data?.payments ?? []).filter(
+      (p) => p.status === "UNPAID" || p.status === "PENDING",
+    ).length;
+  }, [data?.payments]);
+
   const filteredPayments = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase();
-    return (data?.payments ?? []).filter((payment) => {
+    const rangeMs =
+      dateRange === "7D"
+        ? 7 * 86_400_000
+        : dateRange === "30D"
+          ? 30 * 86_400_000
+          : dateRange === "90D"
+            ? 90 * 86_400_000
+            : null;
+
+    const matching = (data?.payments ?? []).filter((payment) => {
       const matchesStatus =
         statusFilter === "ALL" ||
-        payment.status === statusFilter ||
-        (statusFilter === "UNPAID" && payment.status === "PENDING");
+        (statusFilter === "PAID" && payment.status === "PAID") ||
+        (statusFilter === "UNPAID" &&
+          (payment.status === "UNPAID" || payment.status === "PENDING")) ||
+        (statusFilter === "FAILED" &&
+          (payment.status === "FAILED" || payment.status === "CANCELLED"));
+
+      const doctorName = payment.appointment?.doctor?.name ?? "";
+      const specialty = payment.appointment?.doctor?.specialty ?? "";
       const matchesQuery =
         !normalizedQuery ||
         payment.transactionId.toLocaleLowerCase().includes(normalizedQuery) ||
-        (payment.appointment?.doctor?.name ?? "")
-          .toLocaleLowerCase()
-          .includes(normalizedQuery);
-      return matchesStatus && matchesQuery;
+        doctorName.toLocaleLowerCase().includes(normalizedQuery) ||
+        specialty.toLocaleLowerCase().includes(normalizedQuery);
+
+      const createdMs = Date.parse(payment.createdAt);
+      const matchesDate =
+        rangeMs === null ||
+        Number.isNaN(createdMs) ||
+        referenceNow - createdMs <= rangeMs;
+
+      return matchesStatus && matchesQuery && matchesDate;
     });
-  }, [data?.payments, query, statusFilter]);
 
-  const waitingForAccess = sessionPending || (!session && !loadError);
+    return [...matching].sort((a, b) => {
+      const timeA = Date.parse(a.createdAt) || 0;
+      const timeB = Date.parse(b.createdAt) || 0;
+      return sortOrder === "NEWEST" ? timeB - timeA : timeA - timeB;
+    });
+  }, [data?.payments, dateRange, query, referenceNow, sortOrder, statusFilter]);
 
-  function openInvoice(payment: PatientPayment) {
-    setSelectedPayment(payment);
-    if (payment.status !== "PAID") {
-      toast.info("This transaction is not settled; the document will be marked accordingly.");
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredPayments.length / itemsPerPage),
+  );
+  const safePage = Math.min(currentPage, totalPages);
+
+  const paginatedPayments = useMemo(() => {
+    const startIndex = (safePage - 1) * itemsPerPage;
+    return filteredPayments.slice(startIndex, startIndex + itemsPerPage);
+  }, [filteredPayments, itemsPerPage, safePage]);
+
+  async function handleRetryPayment(payment: PatientPayment) {
+    setRetryingPaymentId(payment.id);
+    try {
+      const response = await apiFetch("/api/payments/initiate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ appointmentId: payment.appointmentId }),
+      });
+
+      const body: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        const message =
+          typeof body === "object" &&
+          body !== null &&
+          "message" in body &&
+          typeof body.message === "string"
+            ? body.message
+            : "Could not initiate Stripe Checkout.";
+        throw new Error(message);
+      }
+
+      const payloadData =
+        typeof body === "object" && body !== null && "data" in body
+          ? (body.data as Record<string, unknown>)
+          : (body as Record<string, unknown> | null);
+
+      const checkoutUrl =
+        (typeof payloadData?.checkoutUrl === "string" &&
+          payloadData.checkoutUrl) ||
+        (typeof payloadData?.gatewayPageUrl === "string" &&
+          payloadData.gatewayPageUrl) ||
+        (typeof payloadData?.url === "string" && payloadData.url) ||
+        null;
+
+      if (!checkoutUrl) {
+        throw new Error("Payment gateway did not return a checkout URL.");
+      }
+
+      window.location.href = checkoutUrl;
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    } finally {
+      setRetryingPaymentId(null);
     }
   }
 
+  function handleOpenInvoice(payment: PatientPayment) {
+    setSelectedPayment(payment);
+    if (payment.status !== "PAID") {
+      toast.info(
+        "This transaction is not settled; the invoice preview reflects its current status.",
+      );
+    }
+  }
+
+  const waitingForAccess = sessionPending || (!session && !loadError);
+
   return (
-    <main className="mx-auto w-full max-w-7xl space-y-7 px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
-      <header className="relative overflow-hidden rounded-3xl border border-slate-800 bg-gradient-to-br from-slate-950 via-slate-900 to-teal-950 px-6 py-7 text-white shadow-xl shadow-slate-950/20 sm:px-8 sm:py-9">
+    <main className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+      {/* Header Banner */}
+      <header className="relative overflow-hidden rounded-3xl border border-slate-200 bg-gradient-to-br from-teal-50 via-white to-cyan-50 px-6 py-7 text-slate-900 shadow-sm shadow-slate-900/5 dark:border-slate-800 dark:from-slate-950 dark:via-slate-900 dark:to-teal-950 dark:text-white dark:shadow-xl dark:shadow-slate-950/15 sm:px-8">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-20 [background-image:linear-gradient(to_right,rgba(148,163,184,.2)_1px,transparent_1px),linear-gradient(to_bottom,rgba(148,163,184,.2)_1px,transparent_1px)] [background-size:28px_28px]"
+          className="pointer-events-none absolute inset-0 opacity-20 [background-image:linear-gradient(to_right,rgba(148,163,184,.25)_1px,transparent_1px),linear-gradient(to_bottom,rgba(148,163,184,.25)_1px,transparent_1px)] [background-size:28px_28px]"
         />
         <div className="relative flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-2xl">
-            <Badge className="mb-4 border-teal-300/20 bg-teal-300/10 text-teal-100">
-              <ShieldCheck aria-hidden="true" />
-              Secure billing
+            <Badge className="mb-3 border-teal-200 bg-teal-100/80 text-teal-800 dark:border-teal-300/20 dark:bg-teal-300/10 dark:text-teal-100">
+              <ShieldCheck className="size-3.5" aria-hidden="true" />
+              HealthGrid 360 Billing &amp; Invoices
             </Badge>
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
               Payment History &amp; Invoices
             </h1>
-            <p className="mt-2 text-sm leading-6 text-slate-300 sm:text-base">
-              Review your consultation payments and open printable transaction
-              receipts.
+            <p className="mt-1.5 text-sm leading-6 text-slate-600 dark:text-slate-300">
+              Track consultation payments, verify Stripe transactions, and
+              download PDF receipts anytime.
             </p>
           </div>
           <Link
             href="/doctors"
-            className="inline-flex min-h-10 items-center justify-center gap-2 self-start rounded-lg bg-teal-400 px-4 py-2 text-sm font-semibold text-teal-950 transition hover:bg-teal-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 sm:self-auto"
+            className="inline-flex min-h-10 items-center justify-center gap-2 self-start rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 dark:bg-teal-400 dark:text-teal-950 dark:hover:bg-teal-300 dark:focus-visible:ring-white dark:focus-visible:ring-offset-slate-950 sm:self-auto"
           >
             Book a consultation
             <ArrowUpRight className="size-4" aria-hidden="true" />
@@ -494,7 +401,7 @@ function PatientPaymentsContent() {
       {isVerifyingStripe && (
         <div
           role="status"
-          className="flex items-center gap-3 rounded-2xl border border-indigo-400/30 bg-indigo-500/10 px-4 py-3 text-sm text-indigo-200 backdrop-blur-xl"
+          className="flex items-center gap-3 rounded-2xl border border-indigo-300 bg-indigo-50 px-4 py-3 text-sm text-indigo-800 backdrop-blur-xl dark:border-indigo-400/30 dark:bg-indigo-500/10 dark:text-indigo-200"
         >
           <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
           <span>Verifying your Stripe Checkout session in real time…</span>
@@ -504,7 +411,7 @@ function PatientPaymentsContent() {
       {waitingForAccess || isLoading ? (
         <PatientPaymentsSkeleton />
       ) : loadError && !data ? (
-        <Card className="rounded-2xl border border-rose-400/30 bg-rose-50/70 py-0 dark:border-rose-900/50 dark:bg-rose-950/20">
+        <Card className="rounded-2xl border border-rose-300 bg-rose-50/80 py-0 dark:border-rose-900/50 dark:bg-rose-950/20">
           <CardContent
             role="alert"
             className="flex flex-col items-center px-6 py-12 text-center"
@@ -521,10 +428,10 @@ function PatientPaymentsContent() {
             </p>
             <Button
               type="button"
-              className="mt-5"
+              className="mt-5 gap-2"
               onClick={() => setRetryAttempt((attempt) => attempt + 1)}
             >
-              <RefreshCw aria-hidden="true" />
+              <RefreshCw className="size-4" aria-hidden="true" />
               Try again
             </Button>
           </CardContent>
@@ -536,39 +443,45 @@ function PatientPaymentsContent() {
               role="status"
               className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm"
             >
-              <span>{loadError} Showing your last loaded payment history.</span>
+              <span>
+                {loadError} Showing your last loaded payment history.
+              </span>
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
                 onClick={() => setRetryAttempt((attempt) => attempt + 1)}
               >
-                <RefreshCw aria-hidden="true" />
+                <RefreshCw className="size-3.5" aria-hidden="true" />
                 Retry
               </Button>
             </div>
           )}
 
-          <section aria-label="Payment summary" className="grid gap-4 md:grid-cols-3">
+          {/* 1. Top Analytics Summary Cards */}
+          <section
+            aria-label="Payment analytics summary"
+            className="grid gap-4 md:grid-cols-3"
+          >
             <motion.div
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.2 }}
             >
-              <Card className="h-full rounded-2xl border border-slate-800 bg-slate-900/60 py-0 text-slate-100 shadow-sm shadow-teal-950/20 backdrop-blur-xl">
+              <Card className="h-full rounded-2xl border border-slate-200 bg-white/90 py-0 text-slate-900 shadow-sm backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-100">
                 <CardContent className="flex items-start gap-4 p-5">
-                  <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-teal-400/10 text-teal-300">
-                    <Wallet aria-hidden="true" />
+                  <div className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-teal-200 bg-teal-50 text-teal-700 dark:border-teal-500/25 dark:bg-teal-400/10 dark:text-teal-300">
+                    <CreditCard className="size-5" aria-hidden="true" />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-sm text-slate-400">
-                      Total healthcare expenses
+                    <p className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Total Spent
                     </p>
-                    <p className="mt-1 break-words text-xl font-semibold tracking-tight">
-                      {data ? totalExpenses(data.summary) : "—"}
+                    <p className="mt-1 break-words text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
+                      {data ? formatTotalSpent(data.summary) : "$0.00"}
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
-                      Settled transactions only
+                      Settled consultation fees
                     </p>
                   </div>
                 </CardContent>
@@ -580,20 +493,20 @@ function PatientPaymentsContent() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.2, delay: 0.04 }}
             >
-              <Card className="h-full rounded-2xl border border-slate-800 bg-slate-900/60 py-0 text-slate-100 shadow-sm shadow-teal-950/20 backdrop-blur-xl">
+              <Card className="h-full rounded-2xl border border-slate-200 bg-white/90 py-0 text-slate-900 shadow-sm backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-100">
                 <CardContent className="flex items-start gap-4 p-5">
-                  <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-cyan-400/10 text-cyan-300">
-                    <ReceiptText aria-hidden="true" />
+                  <div className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/25 dark:bg-emerald-400/10 dark:text-emerald-300">
+                    <CheckCircle2 className="size-5" aria-hidden="true" />
                   </div>
                   <div>
-                    <p className="text-sm text-slate-400">
-                      Completed transactions
+                    <p className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Completed Consultations
                     </p>
-                    <p className="mt-1 text-xl font-semibold tracking-tight">
+                    <p className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
                       {data?.summary.settledCount ?? 0}
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
-                      Settled invoice receipts
+                      Verified paid invoices
                     </p>
                   </div>
                 </CardContent>
@@ -605,20 +518,20 @@ function PatientPaymentsContent() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.2, delay: 0.08 }}
             >
-              <Card className="h-full rounded-2xl border border-slate-800 bg-slate-900/60 py-0 text-slate-100 shadow-sm shadow-teal-950/20 backdrop-blur-xl">
+              <Card className="h-full rounded-2xl border border-slate-200 bg-white/90 py-0 text-slate-900 shadow-sm backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-100">
                 <CardContent className="flex items-start gap-4 p-5">
-                  <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-violet-400/10 text-violet-300">
-                    <CreditCard aria-hidden="true" />
+                  <div className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/25 dark:bg-amber-400/10 dark:text-amber-300">
+                    <Clock className="size-5" aria-hidden="true" />
                   </div>
                   <div>
-                    <p className="text-sm text-slate-400">
-                      Active payment gateway
+                    <p className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Pending / Unpaid Invoices
                     </p>
-                    <p className="mt-1 text-xl font-semibold tracking-tight">
-                      {getActiveGateway(data?.activeProvider ?? null)}
+                    <p className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
+                      {pendingInvoiceCount}
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
-                      Current checkout configuration
+                      Awaiting checkout completion
                     </p>
                   </div>
                 </CardContent>
@@ -626,14 +539,33 @@ function PatientPaymentsContent() {
             </motion.div>
           </section>
 
-          <Card className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/60 py-0 text-slate-100 shadow-sm backdrop-blur-xl">
-            <CardHeader className="gap-1 border-b border-slate-800 p-5 sm:p-6">
-              <CardTitle className="text-lg">Transaction history</CardTitle>
-              <CardDescription className="text-slate-400">
-                Search by transaction ID or specialist, then filter by payment
-                status.
-              </CardDescription>
-              <div className="grid gap-3 pt-3 sm:grid-cols-[minmax(0,1fr)_220px]">
+          {/* 2. Search, Filter & Transactions Table Card */}
+          <Card className="overflow-hidden rounded-3xl border border-slate-200 bg-white/90 py-0 text-slate-900 shadow-xl shadow-slate-900/5 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-100 dark:shadow-2xl dark:shadow-black/40">
+            <CardHeader className="gap-2 border-b border-slate-200 p-5 dark:border-slate-800 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="text-lg font-semibold text-slate-900 dark:text-white">
+                    Payment Transactions
+                  </CardTitle>
+                  <CardDescription className="text-slate-500 dark:text-slate-400">
+                    Search by Transaction ID, Doctor Name, or Department and
+                    filter by status or date.
+                  </CardDescription>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isLoading}
+                  onClick={() => setRetryAttempt((attempt) => attempt + 1)}
+                  className="gap-1.5 rounded-xl border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                >
+                  <RefreshCw className="size-3.5" aria-hidden="true" />
+                  Refresh
+                </Button>
+              </div>
+
+              <div className="grid gap-3 pt-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_180px_170px_170px]">
                 <div className="relative">
                   <Search
                     className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400"
@@ -642,93 +574,162 @@ function PatientPaymentsContent() {
                   <Input
                     type="search"
                     value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    placeholder="Search transaction ID or specialist"
-                    aria-label="Search transaction ID or specialist"
-                    className="border-slate-800 bg-slate-950/60 pl-9 text-slate-100 placeholder:text-slate-500"
+                    onChange={(event) => {
+                      setQuery(event.target.value);
+                      setCurrentPage(1);
+                    }}
+                    placeholder="Search Transaction ID, Doctor, or Department..."
+                    aria-label="Search Transaction ID, Doctor, or Department"
+                    className="pl-9"
                   />
                 </div>
+
                 <Select
                   value={statusFilter}
-                  onChange={(event) =>
-                    setStatusFilter(event.target.value as StatusFilter)
-                  }
-                  aria-label="Filter payment status"
-                  className="border-slate-800 bg-slate-950/60 text-slate-100"
+                  onChange={(event) => {
+                    setStatusFilter(event.target.value as StatusFilter);
+                    setCurrentPage(1);
+                  }}
+                  aria-label="Filter by payment status"
                 >
-                  <option value="ALL">All statuses</option>
+                  <option value="ALL">All Statuses</option>
                   <option value="PAID">PAID</option>
                   <option value="UNPAID">UNPAID</option>
-                  <option value="REFUNDED">Refunded</option>
-                  <option value="FAILED">Failed</option>
-                  <option value="CANCELLED">Cancelled</option>
+                  <option value="FAILED">FAILED</option>
+                </Select>
+
+                <Select
+                  value={dateRange}
+                  onChange={(event) => {
+                    setDateRange(event.target.value as DateRangeFilter);
+                    setCurrentPage(1);
+                  }}
+                  aria-label="Filter by date range"
+                >
+                  <option value="ALL">All Dates</option>
+                  <option value="7D">Last 7 Days</option>
+                  <option value="30D">Last 30 Days</option>
+                  <option value="90D">Last 90 Days</option>
+                </Select>
+
+                <Select
+                  value={sortOrder}
+                  onChange={(event) => {
+                    setSortOrder(event.target.value as SortOrder);
+                    setCurrentPage(1);
+                  }}
+                  aria-label="Sort by date"
+                >
+                  <option value="NEWEST">Newest first</option>
+                  <option value="OLDEST">Oldest first</option>
                 </Select>
               </div>
             </CardHeader>
 
             <CardContent className="p-0">
-              {data?.payments.length === 0 ? (
+              {filteredPayments.length === 0 ? (
                 <div className="flex flex-col items-center px-6 py-14 text-center">
-                  <div className="flex size-14 items-center justify-center rounded-2xl border border-teal-400/20 bg-teal-400/10 text-teal-700 dark:text-teal-300">
-                    <ReceiptText className="size-7" aria-hidden="true" />
+                  <div className="flex size-14 items-center justify-center rounded-2xl border border-teal-200 bg-teal-50 text-teal-700 dark:border-teal-400/20 dark:bg-teal-400/10 dark:text-teal-300">
+                    <Receipt className="size-7" aria-hidden="true" />
                   </div>
-                  <h2 className="mt-5 text-lg font-semibold">
-                    No Financial Transactions Found
+                  <h2 className="mt-5 text-lg font-semibold text-slate-900 dark:text-white">
+                    {data?.payments.length === 0
+                      ? "No Financial Transactions Found"
+                      : "No Matching Transactions"}
                   </h2>
-                  <p className="mt-2 max-w-md text-sm text-muted-foreground">
-                    Your consultation payments and receipts will appear here
-                    after you book and pay for an appointment.
+                  <p className="mt-2 max-w-md text-sm text-slate-500 dark:text-slate-400">
+                    {data?.payments.length === 0
+                      ? "Your consultation payments and invoices will appear here after you book an appointment."
+                      : "Try clearing your search query or adjusting the status and date filters."}
                   </p>
-                  <Link
-                    href="/doctors"
-                    className="mt-5 inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2"
+                  <Button
+                    render={<Link href="/doctors" />}
+                    className="mt-5 gap-2 rounded-xl bg-teal-600 text-white hover:bg-teal-500 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
                   >
-                    Search &amp; book a doctor
+                    <span>Book Your First Appointment</span>
                     <ArrowUpRight className="size-4" aria-hidden="true" />
-                  </Link>
-                </div>
-              ) : filteredPayments.length === 0 ? (
-                <div className="px-6 py-12 text-center">
-                  <Search
-                    className="mx-auto size-8 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                  <p className="mt-3 text-sm font-medium">
-                    No transactions match these filters.
-                  </p>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Try changing your search or status filter.
-                  </p>
+                  </Button>
                 </div>
               ) : (
-                <div className="px-1 sm:px-2">
-                  <PaymentHistoryTable
-                    payments={filteredPayments}
-                    onOpenInvoice={openInvoice}
-                  />
-                </div>
+                <>
+                  <div className="overflow-x-auto px-2 py-1 sm:px-3">
+                    <PaymentHistoryTable
+                      payments={paginatedPayments}
+                      retryingPaymentId={retryingPaymentId}
+                      onOpenInvoice={handleOpenInvoice}
+                      onRetryPayment={(payment) =>
+                        void handleRetryPayment(payment)
+                      }
+                    />
+                  </div>
+
+                  {/* 5. Pagination Controls */}
+                  <div className="flex flex-col gap-3 border-t border-slate-200 px-5 py-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                      <span>Rows per page:</span>
+                      <Select
+                        value={String(itemsPerPage)}
+                        onChange={(event) => {
+                          setItemsPerPage(Number(event.target.value));
+                          setCurrentPage(1);
+                        }}
+                        aria-label="Items per page"
+                        className="h-8 w-20 px-2 text-xs"
+                      >
+                        <option value="5">5</option>
+                        <option value="10">10</option>
+                        <option value="20">20</option>
+                      </Select>
+                      <span className="ml-2">
+                        Showing {(safePage - 1) * itemsPerPage + 1}–
+                        {Math.min(
+                          safePage * itemsPerPage,
+                          filteredPayments.length,
+                        )}{" "}
+                        of {filteredPayments.length}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={safePage <= 1}
+                        onClick={() =>
+                          setCurrentPage((page) => Math.max(1, page - 1))
+                        }
+                        className="gap-1 rounded-xl border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                      >
+                        <ChevronLeft className="size-4" aria-hidden="true" />
+                        Previous
+                      </Button>
+                      <span className="px-2 text-xs font-medium text-slate-600 dark:text-slate-300">
+                        Page {safePage} of {totalPages}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={safePage >= totalPages}
+                        onClick={() =>
+                          setCurrentPage((page) =>
+                            Math.min(totalPages, page + 1),
+                          )
+                        }
+                        className="gap-1 rounded-xl border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                      >
+                        Next
+                        <ChevronRight className="size-4" aria-hidden="true" />
+                      </Button>
+                    </div>
+                  </div>
+                </>
               )}
             </CardContent>
           </Card>
         </>
       )}
-
-      <div className="flex justify-end">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={isLoading || waitingForAccess}
-          onClick={() => setRetryAttempt((attempt) => attempt + 1)}
-        >
-          {isLoading ? (
-            <LoaderCircle className="animate-spin" aria-hidden="true" />
-          ) : (
-            <RefreshCw aria-hidden="true" />
-          )}
-          Refresh payment history
-        </Button>
-      </div>
 
       <InvoiceModal
         payment={selectedPayment}

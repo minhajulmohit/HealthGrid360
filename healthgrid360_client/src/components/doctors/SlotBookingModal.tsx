@@ -32,6 +32,10 @@ import {
   readAiTriageSummary,
 } from "@/lib/ai-triage";
 import { useSession } from "@/lib/auth-client";
+import {
+  formatCurrency,
+  type PaymentGateway,
+} from "@/lib/utils/formatCurrency";
 
 const bookingResponseSchema = z.object({
   url: z.string().url(),
@@ -63,15 +67,6 @@ interface SlotBookingModalProps {
   onOpenChange: (open: boolean) => void;
   doctor: BookingDoctor | null;
   slot: BookingSlot | null;
-}
-
-function formatUsdFee(amount: number) {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(amount);
 }
 
 function formatSlotDate(value: string) {
@@ -162,8 +157,14 @@ function SlotBookingModalBody({
   const router = useRouter();
   const { data: session } = useSession();
   const [patientNotes, setPatientNotes] = useState("");
+  const [paymentGateway, setPaymentGateway] = useState<PaymentGateway>(
+    slot.currency === "BDT" ? "sslcommerz" : "stripe",
+  );
   const [aiTriageSummary] = useState<string>(() => readSavedTriageSummary());
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const formattedFee = formatCurrency(slot.fee, { gateway: paymentGateway });
+  const selectedCurrencyLabel = paymentGateway === "stripe" ? "USD" : "BDT";
 
   async function handleProceedToStripe() {
     if (!session) {
@@ -277,12 +278,54 @@ function SlotBookingModalBody({
 
         <div className="mt-4 flex items-center justify-between border-t border-slate-800/80 pt-3">
           <span className="text-xs font-medium uppercase tracking-wider text-slate-400">
-            Consultation Fee (USD)
+            Consultation Fee ({selectedCurrencyLabel})
           </span>
           <span className="text-xl font-semibold tabular-nums text-white">
-            {formatUsdFee(slot.fee)}
+            {formattedFee}
           </span>
         </div>
+
+        <fieldset className="mt-4 space-y-2 border-t border-slate-800/80 pt-3">
+          <legend className="text-xs font-medium uppercase tracking-wider text-slate-400">
+            Payment Gateway
+          </legend>
+          <div className="grid grid-cols-2 gap-2.5 pt-1">
+            <label
+              className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition ${
+                paymentGateway === "stripe"
+                  ? "border-indigo-400 bg-indigo-500/15 text-indigo-100"
+                  : "border-slate-800 bg-slate-900/60 text-slate-400 hover:border-slate-700"
+              }`}
+            >
+              <input
+                type="radio"
+                name="paymentGateway"
+                value="stripe"
+                checked={paymentGateway === "stripe"}
+                onChange={() => setPaymentGateway("stripe")}
+                className="accent-indigo-500"
+              />
+              <span>Stripe ($ USD)</span>
+            </label>
+            <label
+              className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition ${
+                paymentGateway === "sslcommerz"
+                  ? "border-teal-400 bg-teal-500/15 text-teal-100"
+                  : "border-slate-800 bg-slate-900/60 text-slate-400 hover:border-slate-700"
+              }`}
+            >
+              <input
+                type="radio"
+                name="paymentGateway"
+                value="sslcommerz"
+                checked={paymentGateway === "sslcommerz"}
+                onChange={() => setPaymentGateway("sslcommerz")}
+                className="accent-teal-500"
+              />
+              <span>SSLCommerz (৳ BDT)</span>
+            </label>
+          </div>
+        </fieldset>
       </div>
 
       {!session ? (
@@ -355,7 +398,8 @@ function SlotBookingModalBody({
             className="h-11 w-full bg-indigo-500 text-sm font-semibold text-white shadow-lg shadow-indigo-950/40 transition hover:bg-indigo-400"
           >
             <CreditCard className="size-4" aria-hidden="true" />
-            Proceed to Stripe Payment · {formatUsdFee(slot.fee)}
+            Proceed to {paymentGateway === "stripe" ? "Stripe" : "SSLCommerz"}{" "}
+            Payment · {formattedFee}
           </Button>
 
           <p className="flex items-center justify-center gap-1.5 text-center text-[11px] text-slate-500">

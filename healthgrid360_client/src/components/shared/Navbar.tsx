@@ -26,6 +26,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import {
+  Activity,
   CalendarDays,
   ChevronDown,
   CreditCard,
@@ -77,13 +78,14 @@ const ROLE_MENU_ITEMS = {
   PATIENT: [
     { label: "Dashboard", href: "/dashboard/patient", Icon: LayoutDashboard },
     { label: "My Appointments", href: "/dashboard/patient/appointments", Icon: CalendarDays },
-    { label: "Profile Settings", href: "/dashboard/patient/profile", Icon: Settings },
+    { label: "AI Assistant", href: "/dashboard/patient/ai-assistant", Icon: Activity },
+    { label: "Profile Settings", href: "/dashboard/patient/settings", Icon: Settings },
   ],
   OPERATOR: [
     { label: "Dashboard", href: "/dashboard/operator", Icon: LayoutDashboard },
     { label: "Patient Queue", href: "/dashboard/operator/queue", Icon: Users },
     { label: "Slot Management", href: "/dashboard/operator/slots", Icon: CalendarDays },
-    { label: "Profile Settings", href: "/profile", Icon: Settings },
+    { label: "Profile Settings", href: "/dashboard/operator/profile", Icon: Settings },
   ],
   ADMIN: [
     { label: "Dashboard", href: "/dashboard/admin", Icon: LayoutDashboard },

@@ -28,6 +28,7 @@ import {
   publicDoctorSchema,
   type PublicDoctor,
 } from "@/lib/public-doctors";
+import { formatCurrency } from "@/lib/utils/formatCurrency";
 
 const topDoctorsResponseSchema = z.object({
   doctors: z.array(publicDoctorSchema),
@@ -70,9 +71,7 @@ function getInitials(name: string) {
 }
 
 function formatFee(fee: number) {
-  return `৳${new Intl.NumberFormat("en-BD", {
-    maximumFractionDigits: 2,
-  }).format(fee)}`;
+  return formatCurrency(fee, { currency: "USD" });
 }
 
 function getAverageRating(doctor: PublicDoctor) {

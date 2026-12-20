@@ -1,0 +1,70 @@
+import * as React from "react";
+import { cva, type VariantProps } from "class-variance-authority";
+import { cn } from "cn";
+
+const alertVariants = cva(
+  "relative grid w-full grid-cols-[0_1fr] items-start gap-y-0.5 rounded-2xl border px-4 py-3.5 text-sm has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] has-[>svg]:gap-x-3 [&>svg]:size-4 [&>svg]:translate-y-0.5 [&>svg]:text-current backdrop-blur-xl",
+  {
+    variants: {
+      variant: {
+        default:
+          "border-slate-200 bg-white/90 text-slate-900 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-100",
+        info:
+          "border-sky-200 bg-sky-50/90 text-sky-950 [&>svg]:text-sky-600 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-100 dark:[&>svg]:text-sky-300",
+        warning:
+          "border-amber-200 bg-amber-50/90 text-amber-950 [&>svg]:text-amber-600 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100 dark:[&>svg]:text-amber-300",
+        destructive:
+          "border-rose-200 bg-rose-50/90 text-rose-950 [&>svg]:text-rose-600 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-100 dark:[&>svg]:text-rose-300",
+      },
+    },
+    defaultVariants: {
+      variant: "default",
+    },
+  },
+);
+
+function Alert({
+  className,
+  variant,
+  ...props
+}: React.ComponentProps<"div"> & VariantProps<typeof alertVariants>) {
+  return (
+    <div
+      data-slot="alert"
+      role="alert"
+      className={cn(alertVariants({ variant }), className)}
+      {...props}
+    />
+  );
+}
+
+function AlertTitle({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="alert-title"
+      className={cn(
+        "col-start-2 line-clamp-1 min-h-4 font-semibold tracking-tight",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+function AlertDescription({
+  className,
+  ...props
+}: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="alert-description"
+      className={cn(
+        "col-start-2 grid justify-items-start gap-1 text-sm leading-relaxed text-current/85",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export { Alert, AlertTitle, AlertDescription };

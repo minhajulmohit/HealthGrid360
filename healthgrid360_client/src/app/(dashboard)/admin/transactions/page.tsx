@@ -42,6 +42,7 @@ import {
 import { ApiFetchError, apiFetch } from "@/lib/api-client";
 import { useSession } from "@/lib/auth-client";
 import { getDashboardHomePath } from "@/lib/dashboard-routes";
+import { formatCurrency } from "@/lib/utils/formatCurrency";
 
 const adminTransactionSchema = z.object({
   id: z.string(),
@@ -111,15 +112,6 @@ const statusStyles: Record<AdminTransaction["status"], string> = {
   FAILED: "border-rose-500/30 bg-rose-500/15 text-rose-300",
   CANCELLED: "border-slate-700 bg-slate-800/80 text-slate-400",
 };
-
-function formatUsd(amount: number) {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(amount);
-}
 
 function formatDateTime(value: string) {
   const date = new Date(value);
@@ -375,12 +367,16 @@ export default function AdminTransactionsPage() {
                       Total Revenue Volume
                     </p>
                     <p className="mt-1 text-2xl font-semibold tabular-nums text-white">
-                      {formatUsd(summary?.totalRevenueUsd ?? 0)}
+                      {formatCurrency(summary?.totalRevenueUsd ?? 0, {
+                        currency: "USD",
+                      })}
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
                       {secondaryCurrencies.length > 0
                         ? secondaryCurrencies
-                            .map((c) => `${c.currency} ${c.total.toLocaleString()}`)
+                            .map((c) =>
+                              formatCurrency(c.total, { currency: c.currency }),
+                            )
                             .join(" · ")
                         : "Settled USD platform volume"}
                     </p>
@@ -564,7 +560,7 @@ export default function AdminTransactionsPage() {
                           Gateway
                         </TableHead>
                         <TableHead className="min-w-28 text-right text-slate-400">
-                          Amount (USD)
+                          Amount
                         </TableHead>
                         <TableHead className="min-w-28 text-slate-400">
                           Status
@@ -633,7 +629,10 @@ export default function AdminTransactionsPage() {
                             </Badge>
                           </TableCell>
                           <TableCell className="text-right font-semibold tabular-nums text-white">
-                            {formatUsd(txn.amount)}
+                            {formatCurrency(txn.amount, {
+                              currency: txn.currency,
+                              gateway: txn.provider,
+                            })}
                           </TableCell>
                           <TableCell>
                             <Badge

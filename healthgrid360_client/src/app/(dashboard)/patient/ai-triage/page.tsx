@@ -17,7 +17,7 @@ export default function PatientAiTriagePage() {
         care.
       </p>
       <Button
-        render={<Link href="/ai-assistant" />}
+        render={<Link href="/dashboard/patient/ai-assistant" />}
         className="mt-6 gap-2 bg-teal-600 text-white hover:bg-teal-500"
       >
         Open AI assistant

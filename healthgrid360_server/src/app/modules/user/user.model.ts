@@ -3,6 +3,7 @@ import type { UserRole } from "../../interfaces/auth.js";
 import type {
   AccessibilityPreferences,
   BloodGroup,
+  NotificationPreferences,
   PatientGender,
   ProfessionalLinks,
 } from "./user.interface.js";
@@ -11,15 +12,21 @@ export interface UserDocument extends mongoose.Document<mongoose.Types.ObjectId>
   name: string;
   email: string;
   phoneNumber?: string;
+  dateOfBirth?: string;
   age?: number | null;
   gender?: PatientGender | null;
   bloodGroup?: BloodGroup | null;
   emergencyContactName?: string;
   emergencyContactPhone?: string;
+  emergencyContactRelation?: string;
   homeAddress?: string;
+  height?: string;
+  weight?: string;
   knownAllergies?: string;
   chronicConditions?: string;
+  currentMedications?: string;
   pastSurgeries?: string;
+  notificationPreferences?: NotificationPreferences;
   bio?: string;
   medicalRegistrationNumber?: string;
   bmdcCertificateUrl?: string;
@@ -50,6 +57,7 @@ const userSchema = new Schema<UserDocument>(
     },
     image: { type: String, default: null },
     phoneNumber: { type: String, default: "" },
+    dateOfBirth: { type: String, default: "", maxlength: 32 },
     age: { type: Number, min: 0, max: 130, default: null },
     gender: {
       type: String,
@@ -63,10 +71,25 @@ const userSchema = new Schema<UserDocument>(
     },
     emergencyContactName: { type: String, default: "", maxlength: 120 },
     emergencyContactPhone: { type: String, default: "", maxlength: 32 },
+    emergencyContactRelation: { type: String, default: "", maxlength: 80 },
     homeAddress: { type: String, default: "", maxlength: 500 },
+    height: { type: String, default: "", maxlength: 32 },
+    weight: { type: String, default: "", maxlength: 32 },
     knownAllergies: { type: String, default: "", maxlength: 2000 },
     chronicConditions: { type: String, default: "", maxlength: 2000 },
+    currentMedications: { type: String, default: "", maxlength: 2000 },
     pastSurgeries: { type: String, default: "", maxlength: 2000 },
+    notificationPreferences: {
+      type: new Schema<NotificationPreferences>(
+        {
+          emailAppointmentReminders: { type: Boolean, default: true },
+          smsAlerts: { type: Boolean, default: false },
+          telehealthUpdates: { type: Boolean, default: true },
+        },
+        { _id: false },
+      ),
+      default: undefined,
+    },
     bio: { type: String, default: "", maxlength: 1600 },
     medicalRegistrationNumber: { type: String, default: "", maxlength: 80 },
     bmdcCertificateUrl: { type: String, default: "", maxlength: 2048 },
