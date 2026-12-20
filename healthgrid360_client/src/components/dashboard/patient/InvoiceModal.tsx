@@ -3,12 +3,14 @@
 import {
   Building2,
   CheckCircle2,
+  Download,
   FileText,
   Printer,
   ShieldCheck,
   Video,
   X,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,6 +19,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { downloadPaymentInvoicePdf } from "@/lib/invoice-pdf";
 import { type PatientPayment } from "@/lib/patient-payments";
 
 type InvoiceModalProps = {
@@ -26,9 +29,11 @@ type InvoiceModalProps = {
 
 function formatCurrency(amount: number, currency: PatientPayment["currency"]) {
   if (currency === "BDT") {
-    return `৳${new Intl.NumberFormat("en-BD", {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: "USD",
       maximumFractionDigits: 2,
-    }).format(amount)}`;
+    }).format(amount);
   }
   return new Intl.NumberFormat("en-US", {
     style: "currency",
@@ -63,9 +68,11 @@ function gatewayName(provider: PatientPayment["provider"]) {
 function paymentStatusLabel(status: PatientPayment["status"]) {
   switch (status) {
     case "PAID":
-      return "Settled";
+      return "PAID";
+    case "UNPAID":
+      return "UNPAID";
     case "PENDING":
-      return "Pending";
+      return "UNPAID";
     case "REFUNDED":
       return "Refunded";
     case "FAILED":
@@ -198,6 +205,10 @@ export function InvoiceModal({ payment, onClose }: InvoiceModalProps) {
                       {specialist.specialty}
                     </p>
                   )}
+                  <p className="mt-0.5 font-mono text-[11px] font-semibold text-teal-800">
+                    Reg. No. (BMDC):{" "}
+                    {specialist?.bmdcNumber || "Pending Verification"}
+                  </p>
                   {appointment && (
                     <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-600">
                       {appointment.mode === "ONLINE" ? (
@@ -284,11 +295,22 @@ export function InvoiceModal({ payment, onClose }: InvoiceModalProps) {
               </Button>
               <Button
                 type="button"
+                variant="outline"
                 onClick={() => window.print()}
-                className="bg-teal-700 text-white hover:bg-teal-800"
               >
                 <Printer aria-hidden="true" />
-                Print / Save as PDF
+                Print Receipt
+              </Button>
+              <Button
+                type="button"
+                onClick={() => {
+                  downloadPaymentInvoicePdf(payment);
+                  toast.success(`Downloaded invoice PDF for ${payment.transactionId}`);
+                }}
+                className="bg-teal-700 text-white hover:bg-teal-800"
+              >
+                <Download aria-hidden="true" />
+                Download PDF Invoice
               </Button>
             </div>
           </>

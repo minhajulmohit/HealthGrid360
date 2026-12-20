@@ -10,6 +10,7 @@ import {
   patchAppointmentStatus,
   patchOperatorAppointmentCancellation,
   postAppointment,
+  postBookAppointment,
 } from "./appointment.controller.js";
 import {
   appointmentIdValidation,
@@ -33,7 +34,7 @@ appointmentRouter.post(
   requireAuth,
   requireRole("PATIENT"),
   validateRequest(createAppointmentValidation),
-  postAppointment,
+  postBookAppointment,
 );
 appointmentRouter.get(
   "/my-appointments",

@@ -7,7 +7,14 @@ export const patientPaymentSchema = z.object({
   provider: z.enum(["sslcommerz", "stripe"]),
   amount: z.number(),
   currency: z.enum(["BDT", "USD"]),
-  status: z.enum(["PENDING", "PAID", "FAILED", "CANCELLED", "REFUNDED"]),
+  status: z.enum([
+    "UNPAID",
+    "PENDING",
+    "PAID",
+    "FAILED",
+    "CANCELLED",
+    "REFUNDED",
+  ]),
   createdAt: z.string(),
   serviceCharge: z.number().nullable(),
   patient: z
@@ -30,6 +37,7 @@ export const patientPaymentSchema = z.object({
           name: z.string(),
           avatarUrl: z.string().nullable(),
           specialty: z.string().nullable(),
+          bmdcNumber: z.string().nullable().optional(),
           clinicAffiliation: z.string().nullable(),
           location: z.string().nullable(),
         })

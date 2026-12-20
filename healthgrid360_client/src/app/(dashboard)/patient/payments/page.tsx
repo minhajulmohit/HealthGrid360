@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import {
   AlertCircle,
@@ -10,6 +10,7 @@ import {
   Building2,
   CalendarDays,
   CreditCard,
+  Download,
   FileText,
   LoaderCircle,
   ReceiptText,
@@ -45,33 +46,38 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ApiFetchError, apiFetch } from "@/lib/api-client";
 import { useSession } from "@/lib/auth-client";
 import { getDashboardHomePath } from "@/lib/dashboard-routes";
+import { downloadPaymentInvoicePdf } from "@/lib/invoice-pdf";
 import {
   patientPaymentsResponseSchema,
   type PatientPayment,
   type PatientPaymentsResponse,
 } from "@/lib/patient-payments";
 
-type StatusFilter = "ALL" | "PAID" | "PENDING" | "REFUNDED" | "FAILED" | "CANCELLED";
+type StatusFilter =
+  | "ALL"
+  | "PAID"
+  | "UNPAID"
+  | "PENDING"
+  | "REFUNDED"
+  | "FAILED"
+  | "CANCELLED";
 
 const statusLabels: Record<Exclude<StatusFilter, "ALL">, string> = {
-  PAID: "Settled",
-  PENDING: "Pending escrow",
+  PAID: "PAID",
+  UNPAID: "UNPAID",
+  PENDING: "UNPAID",
   REFUNDED: "Refunded",
   FAILED: "Failed",
   CANCELLED: "Cancelled",
 };
 
 const statusClasses: Record<Exclude<StatusFilter, "ALL">, string> = {
-  PAID:
-    "border-emerald-500/25 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300",
-  PENDING:
-    "border-amber-500/25 bg-amber-500/10 text-amber-800 dark:text-amber-300",
-  REFUNDED:
-    "border-rose-500/25 bg-rose-500/10 text-rose-800 dark:text-rose-300",
-  FAILED:
-    "border-rose-500/25 bg-rose-500/10 text-rose-800 dark:text-rose-300",
-  CANCELLED:
-    "border-slate-300 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400",
+  PAID: "border-emerald-500/30 bg-emerald-500/15 text-emerald-300",
+  UNPAID: "border-amber-500/30 bg-amber-500/15 text-amber-300",
+  PENDING: "border-amber-500/30 bg-amber-500/15 text-amber-300",
+  REFUNDED: "border-rose-500/30 bg-rose-500/15 text-rose-300",
+  FAILED: "border-rose-500/30 bg-rose-500/15 text-rose-300",
+  CANCELLED: "border-slate-700 bg-slate-800/80 text-slate-400",
 };
 
 function getErrorMessage(error: unknown) {
@@ -82,19 +88,16 @@ function getErrorMessage(error: unknown) {
 }
 
 function formatCurrency(amount: number, currency: string) {
-  if (currency === "BDT") {
-    return `৳${new Intl.NumberFormat("en-BD", {
-      maximumFractionDigits: 2,
-    }).format(amount)}`;
-  }
-  if (currency === "USD") {
+  const displayCurrency = currency === "BDT" ? "USD" : currency;
+  if (displayCurrency === "USD") {
     return new Intl.NumberFormat("en-US", {
       style: "currency",
-      currency,
+      currency: "USD",
+      minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     }).format(amount);
   }
-  return `${currency} ${amount.toLocaleString("en-US")}`;
+  return `${displayCurrency} ${amount.toLocaleString("en-US")}`;
 }
 
 function formatDate(value: string) {
@@ -267,18 +270,37 @@ function PaymentHistoryTable({
                 <PaymentStatusBadge status={payment.status} />
               </TableCell>
               <TableCell className="text-right">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  aria-label={`Download invoice PDF for ${payment.transactionId}`}
-                  onClick={() => onOpenInvoice(payment)}
-                  className="border-slate-300 text-slate-700 hover:border-teal-500/40 hover:bg-teal-50 hover:text-teal-900 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-teal-950/40"
-                >
-                  <FileText aria-hidden="true" />
-                  <span className="hidden xl:inline">Download invoice PDF</span>
-                  <span className="xl:hidden">Invoice</span>
-                </Button>
+                <div className="inline-flex items-center justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Preview invoice for ${payment.transactionId}`}
+                    onClick={() => onOpenInvoice(payment)}
+                    className="text-slate-300 hover:bg-slate-800 hover:text-white"
+                  >
+                    <FileText aria-hidden="true" />
+                    <span className="hidden 2xl:inline">Preview</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={payment.status !== "PAID"}
+                    aria-label={`Download PDF Invoice for ${payment.transactionId}`}
+                    onClick={() => {
+                      downloadPaymentInvoicePdf(payment);
+                      toast.success(
+                        `Invoice PDF downloaded for ${payment.transactionId}`,
+                      );
+                    }}
+                    className="border-slate-700 bg-slate-900/60 text-slate-100 hover:border-indigo-400/50 hover:bg-indigo-500/15 hover:text-indigo-200 disabled:opacity-40"
+                  >
+                    <Download aria-hidden="true" />
+                    <span className="hidden xl:inline">Download PDF Invoice</span>
+                    <span className="xl:hidden">PDF</span>
+                  </Button>
+                </div>
               </TableCell>
             </TableRow>
           );
@@ -288,13 +310,18 @@ function PaymentHistoryTable({
   );
 }
 
-export default function PatientPaymentsPage() {
+function PatientPaymentsContent() {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const sessionIdParam = searchParams.get("session_id")?.trim() || null;
+  const verifiedSessionRef = useRef<string | null>(null);
   const { data: session, isPending: sessionPending } = useSession();
   const role = session?.user?.role;
   const isPatient = role === "PATIENT";
   const [data, setData] = useState<PatientPaymentsResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isVerifyingStripe, setIsVerifyingStripe] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
@@ -348,6 +375,53 @@ export default function PatientPaymentsPage() {
   }, [isPatient, role, router, session, sessionPending]);
 
   useEffect(() => {
+    if (sessionPending || !isPatient || !sessionIdParam) return;
+    if (verifiedSessionRef.current === sessionIdParam) return;
+    verifiedSessionRef.current = sessionIdParam;
+
+    let cancelled = false;
+    async function verifyStripeSession() {
+      setIsVerifyingStripe(true);
+      try {
+        const response = await apiFetch(
+          `/api/payments/verify-stripe?session_id=${encodeURIComponent(sessionIdParam!)}`,
+        );
+        if (!response.ok) {
+          const body: unknown = await response.json().catch(() => null);
+          const message =
+            typeof body === "object" &&
+            body !== null &&
+            "message" in body &&
+            typeof body.message === "string"
+              ? body.message
+              : "Could not verify Stripe payment.";
+          throw new Error(message);
+        }
+        if (!cancelled) {
+          toast.success(
+            "Stripe payment verified! Your appointment is confirmed.",
+          );
+          await loadPayments();
+        }
+      } catch (error) {
+        if (!cancelled) {
+          toast.error(getErrorMessage(error));
+        }
+      } finally {
+        if (!cancelled) {
+          setIsVerifyingStripe(false);
+          router.replace(pathname || "/dashboard/patient/payments");
+        }
+      }
+    }
+
+    void verifyStripeSession();
+    return () => {
+      cancelled = true;
+    };
+  }, [isPatient, loadPayments, pathname, router, sessionIdParam, sessionPending]);
+
+  useEffect(() => {
     if (sessionPending || !isPatient) return;
     const controller = new AbortController();
     const timer = window.setTimeout(
@@ -364,7 +438,9 @@ export default function PatientPaymentsPage() {
     const normalizedQuery = query.trim().toLocaleLowerCase();
     return (data?.payments ?? []).filter((payment) => {
       const matchesStatus =
-        statusFilter === "ALL" || payment.status === statusFilter;
+        statusFilter === "ALL" ||
+        payment.status === statusFilter ||
+        (statusFilter === "UNPAID" && payment.status === "PENDING");
       const matchesQuery =
         !normalizedQuery ||
         payment.transactionId.toLocaleLowerCase().includes(normalizedQuery) ||
@@ -414,6 +490,16 @@ export default function PatientPaymentsPage() {
           </Link>
         </div>
       </header>
+
+      {isVerifyingStripe && (
+        <div
+          role="status"
+          className="flex items-center gap-3 rounded-2xl border border-indigo-400/30 bg-indigo-500/10 px-4 py-3 text-sm text-indigo-200 backdrop-blur-xl"
+        >
+          <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+          <span>Verifying your Stripe Checkout session in real time…</span>
+        </div>
+      )}
 
       {waitingForAccess || isLoading ? (
         <PatientPaymentsSkeleton />
@@ -540,10 +626,10 @@ export default function PatientPaymentsPage() {
             </motion.div>
           </section>
 
-          <Card className="overflow-hidden rounded-2xl border border-slate-200/70 bg-white/80 py-0 shadow-sm dark:border-slate-800 dark:bg-slate-900/60 dark:backdrop-blur-xl">
-            <CardHeader className="gap-1 border-b border-slate-200/70 p-5 dark:border-slate-800 sm:p-6">
+          <Card className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/60 py-0 text-slate-100 shadow-sm backdrop-blur-xl">
+            <CardHeader className="gap-1 border-b border-slate-800 p-5 sm:p-6">
               <CardTitle className="text-lg">Transaction history</CardTitle>
-              <CardDescription>
+              <CardDescription className="text-slate-400">
                 Search by transaction ID or specialist, then filter by payment
                 status.
               </CardDescription>
@@ -559,7 +645,7 @@ export default function PatientPaymentsPage() {
                     onChange={(event) => setQuery(event.target.value)}
                     placeholder="Search transaction ID or specialist"
                     aria-label="Search transaction ID or specialist"
-                    className="pl-9"
+                    className="border-slate-800 bg-slate-950/60 pl-9 text-slate-100 placeholder:text-slate-500"
                   />
                 </div>
                 <Select
@@ -568,10 +654,11 @@ export default function PatientPaymentsPage() {
                     setStatusFilter(event.target.value as StatusFilter)
                   }
                   aria-label="Filter payment status"
+                  className="border-slate-800 bg-slate-950/60 text-slate-100"
                 >
                   <option value="ALL">All statuses</option>
-                  <option value="PAID">Settled / Success</option>
-                  <option value="PENDING">Pending escrow</option>
+                  <option value="PAID">PAID</option>
+                  <option value="UNPAID">UNPAID</option>
                   <option value="REFUNDED">Refunded</option>
                   <option value="FAILED">Failed</option>
                   <option value="CANCELLED">Cancelled</option>
@@ -648,5 +735,13 @@ export default function PatientPaymentsPage() {
         onClose={() => setSelectedPayment(null)}
       />
     </main>
+  );
+}
+
+export default function PatientPaymentsPage() {
+  return (
+    <Suspense fallback={<PatientPaymentsSkeleton />}>
+      <PatientPaymentsContent />
+    </Suspense>
   );
 }

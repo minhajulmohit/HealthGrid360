@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertCircle,
@@ -82,7 +82,10 @@ const appointmentSchema = z
     currency: z.enum(["BDT", "USD"]),
     mode: z.enum(["ONLINE", "IN_PERSON"]),
     status: appointmentStatusSchema,
-    paymentStatus: z.enum(["PENDING", "PAID", "FAILED", "CANCELLED"]).optional(),
+    paymentStatus: z
+      .enum(["UNPAID", "PENDING", "PAID", "FAILED", "CANCELLED"])
+      .optional(),
+    transactionId: z.string().nullable().optional(),
     videoRoomUrl: z.string().nullable().optional(),
     doctor: z
       .object({
@@ -375,13 +378,19 @@ function PrescriptionDialog({
   );
 }
 
-export default function PatientAppointmentsPage() {
+function PatientAppointmentsContent() {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const sessionIdParam = searchParams.get("session_id")?.trim() || null;
+  const statusParam = searchParams.get("status")?.trim() || null;
+  const handledRedirectRef = useRef<string | null>(null);
   const { data: session, isPending: sessionPending } = useSession();
   const role = session?.user?.role;
   const isPatient = role === "PATIENT";
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isVerifyingStripe, setIsVerifyingStripe] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [filter, setFilter] = useState<AppointmentFilter>("ALL");
   const [cancellingId, setCancellingId] = useState<string | null>(null);
@@ -429,6 +438,64 @@ export default function PatientAppointmentsPage() {
       router.replace(getDashboardHomePath(role) || "/login");
     }
   }, [isPatient, role, router, session, sessionPending]);
+
+  useEffect(() => {
+    if (sessionPending || !isPatient) return;
+    const redirectKey = `${statusParam ?? ""}:${sessionIdParam ?? ""}`;
+    if (!statusParam && !sessionIdParam) return;
+    if (handledRedirectRef.current === redirectKey) return;
+    handledRedirectRef.current = redirectKey;
+
+    if (statusParam === "cancelled" && !sessionIdParam) {
+      toast.info(
+        "Stripe checkout was cancelled. Your slot is not confirmed until payment completes.",
+      );
+      router.replace(pathname || "/dashboard/patient/appointments");
+      return;
+    }
+
+    if (!sessionIdParam) return;
+    let cancelled = false;
+    async function verifyRedirectPayment() {
+      setIsVerifyingStripe(true);
+      try {
+        const response = await apiFetch(
+          `/api/payments/verify-stripe?session_id=${encodeURIComponent(sessionIdParam!)}`,
+        );
+        if (!response.ok) {
+          throw new Error(await getResponseError(response));
+        }
+        if (!cancelled) {
+          toast.success(
+            "Stripe payment verified! Your appointment is confirmed.",
+          );
+          await loadAppointments(false);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          toast.error(getErrorMessage(error));
+        }
+      } finally {
+        if (!cancelled) {
+          setIsVerifyingStripe(false);
+          router.replace(pathname || "/dashboard/patient/appointments");
+        }
+      }
+    }
+
+    void verifyRedirectPayment();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    isPatient,
+    loadAppointments,
+    pathname,
+    router,
+    sessionIdParam,
+    sessionPending,
+    statusParam,
+  ]);
 
   useEffect(() => {
     if (sessionPending || !isPatient) return;
@@ -555,6 +622,16 @@ export default function PatientAppointmentsPage() {
         </Tabs>
 
         <div className="mt-5">
+          {isVerifyingStripe && (
+            <div
+              role="status"
+              className="mb-4 flex items-center gap-3 rounded-2xl border border-indigo-400/30 bg-indigo-500/10 px-4 py-3 text-sm text-indigo-200 backdrop-blur-xl"
+            >
+              <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+              <span>Verifying your Stripe payment in real time…</span>
+            </div>
+          )}
+
           {waitingForAccess || isLoading ? (
             <AppointmentSkeleton />
           ) : loadError && appointments.length === 0 ? (
@@ -752,6 +829,23 @@ export default function PatientAppointmentsPage() {
                             <span className="text-sm font-semibold">
                               {formatFee(appointment.fee, appointment.currency)}
                             </span>
+                            {appointment.paymentStatus && (
+                              <Badge
+                                className={
+                                  appointment.paymentStatus === "PAID"
+                                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                                    : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                                }
+                              >
+                                {appointment.paymentStatus === "PAID"
+                                  ? "PAID"
+                                  : appointment.paymentStatus === "CANCELLED"
+                                    ? "CANCELLED"
+                                    : appointment.paymentStatus === "FAILED"
+                                      ? "FAILED"
+                                      : "UNPAID"}
+                              </Badge>
+                            )}
                           </div>
 
                           {(appointment.doctor?.clinicAffiliation ||
@@ -864,5 +958,13 @@ export default function PatientAppointmentsPage() {
         onClose={() => setPrescriptionAppointment(null)}
       />
     </main>
+  );
+}
+
+export default function PatientAppointmentsPage() {
+  return (
+    <Suspense fallback={<AppointmentSkeleton />}>
+      <PatientAppointmentsContent />
+    </Suspense>
   );
 }

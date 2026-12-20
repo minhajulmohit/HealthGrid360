@@ -1,13 +1,19 @@
 import type { Document } from "mongoose";
 
 export type PaymentProvider = "sslcommerz" | "stripe";
-export type PaymentStatus = "PENDING" | "PAID" | "FAILED" | "CANCELLED";
+export type PaymentStatus =
+  | "UNPAID"
+  | "PENDING"
+  | "PAID"
+  | "FAILED"
+  | "CANCELLED";
 
 export interface IPayment {
   appointmentId: string;
   patientId: string;
   provider: PaymentProvider;
   providerTransactionId: string;
+  stripeSessionId?: string;
   amount: number;
   currency: string;
   status: PaymentStatus;

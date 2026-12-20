@@ -237,31 +237,184 @@ export async function getAnalytics(range: AdminDateRange) {
 }
 
 export async function getTransactions(
-  query: AdminListQuery & { status?: string },
+  query: AdminListQuery & {
+    status?: string;
+    provider?: string;
+    search?: string;
+  },
 ): Promise<AdminTransactionList> {
-  const filter = {
-    ...getDateFilter(query),
+  const baseDateFilter = getDateFilter(query);
+  const filter: Record<string, unknown> = {
+    ...baseDateFilter,
     ...(query.status ? { status: query.status } : {}),
+    ...(query.provider ? { provider: query.provider } : {}),
   };
-  const [payments, total] = await Promise.all([
+
+  if (query.search) {
+    const expression = new RegExp(escapeRegex(query.search), "i");
+    const matchingPatients = await UserModel.find({
+      $or: [{ email: expression }, { name: expression }],
+    })
+      .select("_id")
+      .lean();
+    const patientIds = matchingPatients.map((user) => user._id.toString());
+    filter.$or = [
+      { providerTransactionId: expression },
+      ...(patientIds.length > 0 ? [{ patientId: { $in: patientIds } }] : []),
+    ];
+  }
+
+  const [
+    payments,
+    total,
+    volumeByCurrencyAgg,
+    totalTransactions,
+    paidCount,
+    unpaidCount,
+    stripeCount,
+  ] = await Promise.all([
     PaymentModel.find(filter)
       .sort({ createdAt: -1 })
       .skip((query.page - 1) * query.limit)
       .limit(query.limit)
       .lean(),
     PaymentModel.countDocuments(filter),
+    PaymentModel.aggregate([
+      { $match: { ...baseDateFilter, status: "PAID" } },
+      {
+        $group: {
+          _id: "$currency",
+          total: { $sum: "$amount" },
+          transactions: { $sum: 1 },
+        },
+      },
+      { $sort: { _id: 1 } },
+    ]),
+    PaymentModel.countDocuments(baseDateFilter),
+    PaymentModel.countDocuments({ ...baseDateFilter, status: "PAID" }),
+    PaymentModel.countDocuments({
+      ...baseDateFilter,
+      status: { $in: ["UNPAID", "PENDING"] },
+    }),
+    PaymentModel.countDocuments({ ...baseDateFilter, provider: "stripe" }),
   ]);
 
+  const patientIds = [
+    ...new Set(
+      payments
+        .map((payment) => payment.patientId)
+        .filter((id): id is string => Boolean(id) && mongoose.isValidObjectId(id)),
+    ),
+  ];
+  const appointmentIds = [
+    ...new Set(
+      payments
+        .map((payment) => String(payment.appointmentId))
+        .filter((id) => mongoose.isValidObjectId(id)),
+    ),
+  ];
+
+  const [patients, appointments] = await Promise.all([
+    patientIds.length > 0
+      ? UserModel.find({ _id: { $in: patientIds } })
+          .select("_id name email image")
+          .lean()
+      : Promise.resolve([]),
+    appointmentIds.length > 0
+      ? AppointmentModel.find({ _id: { $in: appointmentIds } })
+          .select("_id doctorId doctorName date mode")
+          .lean()
+      : Promise.resolve([]),
+  ]);
+
+  const doctorIds = [
+    ...new Set(appointments.map((appointment) => appointment.doctorId)),
+  ];
+  const doctors =
+    doctorIds.length > 0
+      ? await DoctorModel.find({ userId: { $in: doctorIds } })
+          .select("userId name bmdcNumber departmentId")
+          .lean()
+      : [];
+  const departmentIds = [
+    ...new Set(doctors.map((doctor) => doctor.departmentId.toString())),
+  ];
+  const departments =
+    departmentIds.length > 0
+      ? await DepartmentModel.find({ _id: { $in: departmentIds } })
+          .select("_id name")
+          .lean()
+      : [];
+
+  const patientsById = new Map(
+    patients.map((patient) => [patient._id.toString(), patient]),
+  );
+  const appointmentsById = new Map(
+    appointments.map((appointment) => [String(appointment._id), appointment]),
+  );
+  const doctorsById = new Map(
+    doctors.map((doctor) => [doctor.userId, doctor]),
+  );
+  const departmentsById = new Map(
+    departments.map((department) => [department._id.toString(), department]),
+  );
+
+  const totalVolumeByCurrency = volumeByCurrencyAgg.map(
+    (item: { _id: string; total: number; transactions: number }) => ({
+      currency: item._id || "USD",
+      total: Math.round(item.total * 100) / 100,
+      transactions: item.transactions,
+    }),
+  );
+  const usdEntry = totalVolumeByCurrency.find((entry) => entry.currency === "USD");
+
   return {
-    transactions: payments.map((payment) => ({
-      id: String(payment._id),
-      appointmentId: String(payment.appointmentId),
-      amount: payment.amount,
-      currency: payment.currency,
-      status: payment.status,
-      provider: payment.provider,
-      createdAt: payment.createdAt,
-    })),
+    transactions: payments.map((payment) => {
+      const patient = patientsById.get(payment.patientId);
+      const appointment = appointmentsById.get(String(payment.appointmentId));
+      const doctor = appointment
+        ? doctorsById.get(appointment.doctorId)
+        : undefined;
+      const department = doctor
+        ? departmentsById.get(doctor.departmentId.toString())
+        : undefined;
+
+      return {
+        id: String(payment._id),
+        appointmentId: String(payment.appointmentId),
+        transactionId: payment.providerTransactionId,
+        amount: payment.amount,
+        currency: payment.currency,
+        status: payment.status,
+        provider: payment.provider,
+        createdAt: payment.createdAt,
+        appointmentDate: appointment?.date ?? null,
+        mode: appointment?.mode ?? null,
+        patient: patient
+          ? {
+              id: patient._id.toString(),
+              name: patient.name,
+              email: patient.email,
+              image: patient.image ?? null,
+            }
+          : null,
+        doctor: appointment
+          ? {
+              name: doctor?.name || appointment.doctorName || "Specialist",
+              bmdcNumber: doctor?.bmdcNumber ?? null,
+              specialty: department?.name ?? null,
+            }
+          : null,
+      };
+    }),
+    summary: {
+      totalRevenueUsd: usdEntry?.total ?? 0,
+      totalVolumeByCurrency,
+      totalTransactions,
+      paidCount,
+      unpaidCount,
+      stripeCount,
+    },
     pagination: {
       page: query.page,
       limit: query.limit,

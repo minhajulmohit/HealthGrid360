@@ -8,7 +8,12 @@ export type AppointmentStatus =
   | "COMPLETED"
   | "CANCELLED";
 
-export type PaymentStatus = "PENDING" | "PAID" | "FAILED" | "CANCELLED";
+export type PaymentStatus =
+  | "UNPAID"
+  | "PENDING"
+  | "PAID"
+  | "FAILED"
+  | "CANCELLED";
 
 export interface PrescriptionMedication {
   name: string;
@@ -44,12 +49,16 @@ export interface AppointmentDocument extends Document {
   symptomsLog?: string;
   status: AppointmentStatus;
   paymentStatus?: PaymentStatus;
+  transactionId?: string;
+  stripeSessionId?: string;
   prescription?: AppointmentPrescription;
   createdAt: Date;
 }
 
 export interface CreateAppointmentInput {
   slotId: string;
+  doctorId?: string;
+  date?: string;
   patientNotes?: string;
   symptomsLog?: string;
 }

@@ -29,3 +29,9 @@ export const paymentRedirectValidation = z.object({
     session_id: z.string().trim().min(1).max(256),
   }),
 });
+
+export const verifyStripeValidation = z.object({
+  query: z.object({
+    session_id: z.string().trim().min(1, "session_id is required.").max(256),
+  }),
+});

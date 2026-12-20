@@ -3,6 +3,7 @@ import { AppError } from "../../utils/AppError.js";
 import { catchAsync } from "../../utils/catchAsync.js";
 import { sendResponse } from "../../utils/sendResponse.js";
 import {
+  bookAppointmentWithStripe,
   cancelAppointment,
   cancelOperatorAppointment,
   createAppointment,
@@ -29,6 +30,16 @@ export const postAppointment: RequestHandler = catchAsync(
       authenticated(request),
     );
     return sendResponse(response, 201, { appointment });
+  },
+);
+
+export const postBookAppointment: RequestHandler = catchAsync(
+  async (request, response) => {
+    const result = await bookAppointmentWithStripe(
+      request.body,
+      authenticated(request),
+    );
+    return sendResponse(response, 201, result);
   },
 );
 

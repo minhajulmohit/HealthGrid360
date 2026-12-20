@@ -14,6 +14,11 @@ import { AITriage } from "../ai/ai.model.js";
 import { DoctorModel } from "../doctor/doctor.model.js";
 import { DepartmentModel } from "../department/department.model.js";
 import { PaymentModel } from "../payment/payment.model.js";
+import {
+  generateTransactionId,
+  getClientBaseUrl,
+  getStripeClient,
+} from "../payment/stripe.config.js";
 
 function isDuplicateKeyError(error: unknown) {
   return (
@@ -35,6 +40,216 @@ async function releaseSlotCapacity(
   );
   if (result.modifiedCount !== 1) {
     throw new AppError("Slot capacity could not be restored.", 409);
+  }
+}
+
+export async function bookAppointmentWithStripe(
+  input: CreateAppointmentInput,
+  auth: AuthContext,
+) {
+  const slotId = new mongoose.Types.ObjectId(input.slotId);
+  const slot = await Slot.findById(slotId);
+  if (!slot) {
+    throw new AppError("Slot not found.", 404);
+  }
+
+  // Validate optional client-supplied doctorId/date against the authoritative slot record.
+  if (input.doctorId && input.doctorId !== slot.doctorId) {
+    throw new AppError("Requested doctor does not match this slot.", 400);
+  }
+  if (input.date && input.date !== slot.date) {
+    throw new AppError("Requested date does not match this slot.", 400);
+  }
+
+  const fee = Number(slot.fee);
+  if (!Number.isFinite(fee) || fee <= 0) {
+    throw new AppError("The selected slot does not have a valid consultation fee.", 400);
+  }
+
+  // Challenge 2 Anti-Collision Check:
+  // Ensure doctorId + date + slotId is not already PAID or CONFIRMED.
+  const collidingBooking = await AppointmentModel.exists({
+    doctorId: slot.doctorId,
+    date: slot.date,
+    slotId,
+    $or: [{ paymentStatus: "PAID" }, { status: "CONFIRMED" }],
+  });
+  if (collidingBooking) {
+    throw new AppError(
+      "This time slot is already booked and confirmed for the selected doctor and date.",
+      400,
+    );
+  }
+
+  const doctor = await DoctorModel.findOne({
+    userId: slot.doctorId,
+    verificationStatus: "APPROVED",
+    isSuspended: { $ne: true },
+  })
+    .select("userId name clinicAffiliation bmdcNumber")
+    .lean();
+  if (!doctor) {
+    throw new AppError("This specialist is not currently accepting bookings.", 409);
+  }
+
+  // Check whether this patient already has a record for the same slot.
+  const existingForPatient = await AppointmentModel.findOne({
+    patientId: auth.userId,
+    slotId,
+  });
+  if (
+    existingForPatient &&
+    (existingForPatient.paymentStatus === "PAID" ||
+      existingForPatient.status === "CONFIRMED")
+  ) {
+    throw new AppError(
+      "You already have a confirmed booking for this time slot.",
+      400,
+    );
+  }
+
+  const needsCapacityIncrement =
+    !existingForPatient || existingForPatient.status === "CANCELLED";
+
+  if (needsCapacityIncrement) {
+    const reserved = await Slot.findOneAndUpdate(
+      {
+        _id: slotId,
+        isAvailable: true,
+        $expr: { $lt: ["$bookedCount", "$capacity"] },
+      },
+      { $inc: { bookedCount: 1 } },
+      { new: true },
+    );
+    if (!reserved) {
+      throw new AppError("This slot is unavailable or fully booked.", 400);
+    }
+  }
+
+  const transactionId = generateTransactionId();
+  const doctorDisplayName = doctor.name || slot.doctorName || "Specialist";
+  let appointment: AppointmentDocument | null = null;
+  let createdNewAppointment = false;
+
+  try {
+    if (existingForPatient) {
+      existingForPatient.doctorName = doctorDisplayName;
+      existingForPatient.clinicAffiliation =
+        slot.clinicAffiliation || doctor.clinicAffiliation || "";
+      existingForPatient.date = slot.date;
+      existingForPatient.startTime = slot.startTime;
+      existingForPatient.endTime = slot.endTime;
+      existingForPatient.fee = fee;
+      existingForPatient.currency = "USD";
+      existingForPatient.mode = slot.mode;
+      existingForPatient.patientNotes = input.patientNotes ?? "";
+      existingForPatient.symptomsLog = input.symptomsLog ?? "";
+      existingForPatient.status = "PENDING";
+      existingForPatient.paymentStatus = "UNPAID";
+      existingForPatient.transactionId = transactionId;
+      existingForPatient.stripeSessionId = undefined;
+      appointment = await existingForPatient.save();
+    } else {
+      appointment = await AppointmentModel.create({
+        patientId: auth.userId,
+        slotId,
+        doctorId: slot.doctorId,
+        doctorName: doctorDisplayName,
+        clinicAffiliation:
+          slot.clinicAffiliation || doctor.clinicAffiliation || "",
+        date: slot.date,
+        startTime: slot.startTime,
+        endTime: slot.endTime,
+        fee,
+        currency: "USD",
+        mode: slot.mode,
+        patientNotes: input.patientNotes ?? "",
+        symptomsLog: input.symptomsLog ?? "",
+        status: "PENDING",
+        paymentStatus: "UNPAID",
+        transactionId,
+      });
+      createdNewAppointment = true;
+    }
+
+    if (!appointment) {
+      throw new AppError("Failed to prepare pending appointment record.", 500);
+    }
+
+    const patient = await UserModel.findById(auth.userId)
+      .select("email")
+      .lean();
+    const stripe = getStripeClient();
+    const clientUrl = getClientBaseUrl();
+
+    const session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      customer_email: patient?.email || undefined,
+      line_items: [
+        {
+          price_data: {
+            currency: "usd",
+            product_data: {
+              name: `Consultation with ${doctorDisplayName}`,
+            },
+            unit_amount: Math.round(fee * 100),
+          },
+          quantity: 1,
+        },
+      ],
+      metadata: {
+        appointmentId: appointment._id.toString(),
+        transactionId,
+      },
+      success_url: `${clientUrl}/patient/appointments?status=success&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${clientUrl}/patient/appointments?status=cancelled`,
+    });
+
+    if (!session.url) {
+      throw new AppError("Stripe did not return a checkout session URL.", 502);
+    }
+
+    appointment.stripeSessionId = session.id;
+    await appointment.save();
+
+    await PaymentModel.create({
+      appointmentId: appointment._id.toString(),
+      patientId: auth.userId,
+      provider: "stripe",
+      providerTransactionId: transactionId,
+      stripeSessionId: session.id,
+      amount: fee,
+      currency: "USD",
+      status: "UNPAID",
+      providerPayload: {
+        stripeSessionId: session.id,
+        checkoutUrl: session.url,
+      },
+    });
+
+    return {
+      url: session.url,
+      transactionId,
+      appointment,
+    };
+  } catch (error) {
+    // Roll back any newly created pending appointment and slot lock on failure.
+    if (createdNewAppointment && appointment?._id) {
+      await AppointmentModel.deleteOne({ _id: appointment._id }).catch(() => null);
+    }
+    if (needsCapacityIncrement) {
+      await releaseSlotCapacity(slotId).catch(() => null);
+    }
+
+    if (isDuplicateKeyError(error)) {
+      throw new AppError("This slot booking collided with an existing record.", 400);
+    }
+    if (error instanceof AppError) throw error;
+    const message =
+      error instanceof Error
+        ? error.message
+        : "Unable to initialize Stripe Checkout session.";
+    throw new AppError(message, 502);
   }
 }
 
@@ -333,11 +548,11 @@ async function cancelOwnedAppointment(
 
       const activePayment = await PaymentModel.exists({
         appointmentId: appointmentId.toString(),
-        status: { $in: ["PENDING", "PAID"] },
+        status: "PAID",
       }).session(session);
       if (current.paymentStatus === "PAID" || activePayment) {
         throw new AppError(
-          "Appointments with an active or paid payment require the payment or refund workflow before cancellation.",
+          "Appointments with a paid payment require the refund workflow before cancellation.",
           409,
         );
       }
@@ -352,7 +567,8 @@ async function cancelOwnedAppointment(
         {
           $set: {
             status: "CANCELLED",
-            ...(current.paymentStatus === "PENDING"
+            ...(current.paymentStatus === "PENDING" ||
+            current.paymentStatus === "UNPAID"
               ? { paymentStatus: "CANCELLED" }
               : {}),
           },
@@ -362,6 +578,14 @@ async function cancelOwnedAppointment(
       if (!updatedAppointment) {
         throw new AppError("Appointment changed; reload and retry.", 409);
       }
+
+      await PaymentModel.updateMany(
+        {
+          appointmentId: appointmentId.toString(),
+          status: { $in: ["UNPAID", "PENDING"] },
+        },
+        { $set: { status: "CANCELLED" } },
+      ).session(session);
 
       await releaseSlotCapacity(current.slotId, session);
     });

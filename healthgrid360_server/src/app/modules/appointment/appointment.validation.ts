@@ -3,6 +3,11 @@ import { z } from "zod";
 export const createAppointmentValidation = z.object({
   body: z.object({
     slotId: z.string().regex(/^[a-f\d]{24}$/i),
+    doctorId: z.string().trim().min(1).max(128).optional(),
+    date: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
     patientNotes: z.string().trim().max(2000).optional(),
     symptomsLog: z.string().trim().max(500).optional(),
   }),

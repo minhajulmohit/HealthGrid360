@@ -5,9 +5,11 @@ import {
   handlePaymentFailure,
   handleSslSuccess,
   handleStripeSuccess,
+  handleStripeWebhook,
   getActivePaymentMethod,
   initiatePayment,
   listPatientPayments,
+  verifyStripeCheckoutSession,
 } from "./payment.service.js";
 import { AppError } from "../../utils/AppError.js";
 
@@ -76,4 +78,32 @@ export const paymentCancelController = catchAsync(async (request: Request, respo
     success: true,
     transactionId: payment.providerTransactionId,
   });
+});
+
+export const stripeWebhookController = catchAsync(async (request: Request, response: Response) => {
+  const signature = request.headers["stripe-signature"];
+  const sigHeader = Array.isArray(signature) ? signature[0] : signature;
+  const rawBody = Buffer.isBuffer(request.body)
+    ? request.body
+    : Buffer.from(
+        typeof request.body === "string"
+          ? request.body
+          : JSON.stringify(request.body ?? {}),
+      );
+  const result = await handleStripeWebhook(rawBody, sigHeader);
+  sendResponse(response, 200, result);
+});
+
+export const verifyStripeController = catchAsync(async (request: Request, response: Response) => {
+  if (!request.auth) throw new AppError("Authentication required.", 401);
+  const sessionId =
+    typeof request.query.session_id === "string"
+      ? request.query.session_id.trim()
+      : "";
+  if (!sessionId) throw new AppError("Missing session_id query parameter.", 400);
+  const result = await verifyStripeCheckoutSession(sessionId, {
+    userId: request.auth.userId,
+    role: request.auth.role,
+  });
+  sendResponse(response, 200, result);
 });

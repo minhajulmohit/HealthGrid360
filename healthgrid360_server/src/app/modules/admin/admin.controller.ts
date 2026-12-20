@@ -32,6 +32,8 @@ export const getAdminTransactions: RequestHandler = async (
         fromDate?: string;
         toDate?: string;
         status?: string;
+        provider?: string;
+        search?: string;
       }
     | undefined;
   if (!query) throw new AppError("Validated transaction query is unavailable.", 500);
@@ -44,6 +46,8 @@ export const getAdminTransactions: RequestHandler = async (
       fromDate: query.fromDate,
       toDate: query.toDate,
       status: query.status,
+      provider: query.provider,
+      search: query.search,
     }),
   );
 };

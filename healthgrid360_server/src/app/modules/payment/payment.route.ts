@@ -8,11 +8,13 @@ import {
   paymentCancelController,
   paymentFailController,
   paymentSuccessController,
+  verifyStripeController,
 } from "./payment.controller.js";
 import {
   initiatePaymentValidation,
   paymentCallbackValidation,
   paymentRedirectValidation,
+  verifyStripeValidation,
 } from "./payment.validation.js";
 
 export const paymentRouter = Router();
@@ -28,6 +30,13 @@ paymentRouter.get(
   requireAuth,
   requireRole("PATIENT"),
   getPaymentMethodsController,
+);
+paymentRouter.get(
+  "/verify-stripe",
+  requireAuth,
+  requireRole("PATIENT", "ADMIN"),
+  validateRequest(verifyStripeValidation),
+  verifyStripeController,
 );
 paymentRouter.post(
   "/initiate",

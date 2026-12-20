@@ -25,7 +25,10 @@ import {
   doctorDirectoryQuerySchema,
   doctorSuspensionUpdateSchema,
   doctorVerificationUpdateSchema,
+  transactionsQuerySchema,
 } from "../src/app/modules/admin/admin.validation.js";
+import { verifyStripeValidation } from "../src/app/modules/payment/payment.validation.js";
+import { generateTransactionId } from "../src/app/modules/payment/stripe.config.js";
 import { doctorSearchValidation } from "../src/app/modules/doctor/doctor.validation.js";
 
 let server: ReturnType<typeof app.listen>;
@@ -590,4 +593,55 @@ test("a missing or non-HTTPS BMDC certificate prevents verification eligibility"
 
 test("user model uses the ObjectId format stored by Better Auth MongoDB", () => {
   assert.equal(UserModel.schema.path("_id")?.instance, "ObjectId");
+});
+
+test("Stripe booking and verify-stripe endpoints reject missing authentication", async () => {
+  const [bookRes, verifyRes] = await Promise.all([
+    fetch(`${baseUrl}/api/appointments/book`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ slotId: "507f1f77bcf86cd799439011" }),
+    }),
+    fetch(`${baseUrl}/api/payments/verify-stripe?session_id=cs_test_123`),
+  ]);
+
+  assert.equal(bookRes.status, 401);
+  assert.equal(verifyRes.status, 401);
+});
+
+test("Stripe webhook route accepts raw JSON and rejects missing signature header", async () => {
+  const response = await fetch(`${baseUrl}/api/payments/webhook`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ id: "evt_test_1", type: "checkout.session.completed" }),
+  });
+  const payload = await response.json();
+
+  assert.equal(response.status, 400);
+  assert.match(payload.message, /Stripe-Signature/i);
+});
+
+test("Stripe validations and transaction ID generator match Assignment 10 specs", () => {
+  const booking = createAppointmentValidation.safeParse({
+    body: {
+      slotId: "507f1f77bcf86cd799439011",
+      doctorId: "doc_123",
+      date: "2026-12-25",
+      patientNotes: "Fever and headache",
+    },
+  });
+  const badVerify = verifyStripeValidation.safeParse({ query: {} });
+  const goodVerify = verifyStripeValidation.safeParse({
+    query: { session_id: "cs_test_abc123" },
+  });
+  const adminQuery = transactionsQuerySchema.safeParse({
+    query: { search: "TXN-", provider: "stripe", status: "UNPAID" },
+  });
+  const txnId = generateTransactionId();
+
+  assert.equal(booking.success, true);
+  assert.equal(badVerify.success, false);
+  assert.equal(goodVerify.success, true);
+  assert.equal(adminQuery.success, true);
+  assert.match(txnId, /^TXN-\d+-[A-F0-9]{6}$/);
 });

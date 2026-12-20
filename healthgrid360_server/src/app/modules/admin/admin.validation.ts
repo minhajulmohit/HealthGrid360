@@ -60,7 +60,11 @@ export const transactionsQuerySchema = z.object({
       ...rangeFields,
       page: z.coerce.number().int().min(1).default(1),
       limit: z.coerce.number().int().min(1).max(100).default(25),
-      status: z.enum(["PENDING", "PAID", "FAILED", "CANCELLED"]).optional(),
+      status: z
+        .enum(["UNPAID", "PENDING", "PAID", "FAILED", "CANCELLED"])
+        .optional(),
+      provider: z.enum(["stripe", "sslcommerz"]).optional(),
+      search: z.string().trim().max(120).optional(),
     })
     .refine(
       ({ fromDate, toDate }) =>

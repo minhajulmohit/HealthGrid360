@@ -59,9 +59,21 @@ const appointmentSchema = new Schema<AppointmentDocument>(
     },
     paymentStatus: {
       type: String,
-      enum: ["PENDING", "PAID", "FAILED", "CANCELLED"],
-      default: "PENDING",
+      enum: ["UNPAID", "PENDING", "PAID", "FAILED", "CANCELLED"],
+      default: "UNPAID",
       required: false,
+    },
+    transactionId: {
+      type: String,
+      trim: true,
+      unique: true,
+      sparse: true,
+    },
+    stripeSessionId: {
+      type: String,
+      trim: true,
+      index: true,
+      sparse: true,
     },
     prescription: { type: prescriptionSchema, default: undefined },
   },
@@ -69,6 +81,7 @@ const appointmentSchema = new Schema<AppointmentDocument>(
 );
 
 appointmentSchema.index({ patientId: 1, slotId: 1 }, { unique: true });
+appointmentSchema.index({ doctorId: 1, date: 1, slotId: 1 });
 appointmentSchema.index({ doctorId: 1, status: 1, date: 1, startTime: 1 });
 appointmentSchema.index({ patientId: 1, createdAt: -1 });
 
