@@ -27,6 +27,7 @@ import {
   MoreVertical,
   RefreshCw,
   Search,
+  Star,
   Stethoscope,
   Video,
   X,
@@ -98,6 +99,7 @@ const appointmentSchema = z
     currency: z.enum(["BDT", "USD"]),
     mode: z.enum(["ONLINE", "IN_PERSON"]),
     status: appointmentStatusSchema,
+    patientRating: z.number().int().min(1).max(5).optional(),
     paymentStatus: z
       .enum(["UNPAID", "PENDING", "PAID", "FAILED", "CANCELLED"])
       .optional(),
@@ -446,6 +448,82 @@ function PrescriptionDialog({
   );
 }
 
+function RatingDialog({
+  appointment,
+  rating,
+  isSubmitting,
+  onRatingChange,
+  onSubmit,
+  onClose,
+}: {
+  appointment: Appointment | null;
+  rating: number;
+  isSubmitting: boolean;
+  onRatingChange: (rating: number) => void;
+  onSubmit: () => void;
+  onClose: () => void;
+}) {
+  const doctorName =
+    appointment?.doctor?.name || appointment?.doctorName || "your specialist";
+
+  return (
+    <Dialog
+      open={Boolean(appointment)}
+      onOpenChange={(open) => {
+        if (!open && !isSubmitting) onClose();
+      }}
+    >
+      <DialogContent className="max-w-md">
+        <div className="space-y-2">
+          <DialogTitle>Rate your consultation</DialogTitle>
+          <DialogDescription>
+            Share your experience with {doctorName}.
+          </DialogDescription>
+        </div>
+        <div
+          className="mt-5 flex justify-center gap-2"
+          role="radiogroup"
+          aria-label="Consultation rating"
+        >
+          {[1, 2, 3, 4, 5].map((value) => (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={rating === value}
+              onClick={() => onRatingChange(value)}
+              className="rounded-lg p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+            >
+              <Star
+                className={`size-8 ${
+                  value <= rating
+                    ? "fill-amber-400 text-amber-400"
+                    : "text-slate-300 dark:text-slate-600"
+                }`}
+                aria-hidden="true"
+              />
+              <span className="sr-only">{value} star{value === 1 ? "" : "s"}</span>
+            </button>
+          ))}
+        </div>
+        <div className="mt-5 flex justify-end gap-2">
+          <Button type="button" variant="outline" disabled={isSubmitting} onClick={onClose}>
+            Later
+          </Button>
+          <Button type="button" disabled={isSubmitting} onClick={onSubmit}>
+            {isSubmitting ? (
+              <LoaderCircle className="mr-2 size-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <Star className="mr-2 size-4" aria-hidden="true" />
+            )}
+            {isSubmitting ? "Submitting..." : "Submit Rating"}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function CancelAppointmentDialog({
   appointment,
   isCancelling,
@@ -574,6 +652,9 @@ function PatientAppointmentsContent() {
   const [payingId, setPayingId] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [cancelTarget, setCancelTarget] = useState<Appointment | null>(null);
+  const [ratingTarget, setRatingTarget] = useState<Appointment | null>(null);
+  const [ratingValue, setRatingValue] = useState(5);
+  const [isSubmittingRating, setIsSubmittingRating] = useState(false);
   const [prescriptionAppointment, setPrescriptionAppointment] =
     useState<Appointment | null>(null);
   const [videoInfoAppointment, setVideoInfoAppointment] =
@@ -792,6 +873,38 @@ function PatientAppointmentsContent() {
       toast.error(getErrorMessage(error));
     } finally {
       setPayingId(null);
+    }
+  }
+
+  async function handleSubmitRating() {
+    if (!ratingTarget) return;
+    setIsSubmittingRating(true);
+    try {
+      const response = await apiFetch(
+        `/api/appointments/${encodeURIComponent(ratingTarget.id)}/rate`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ rating: ratingValue }),
+        },
+      );
+      if (!response.ok) {
+        throw new Error(await getResponseError(response));
+      }
+      setAppointments((current) =>
+        current.map((item) =>
+          item.id === ratingTarget.id
+            ? { ...item, patientRating: ratingValue }
+            : item,
+        ),
+      );
+      setRatingTarget(null);
+      toast.success("Your consultation rating was submitted.");
+      await loadAppointments(false);
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    } finally {
+      setIsSubmittingRating(false);
     }
   }
 
@@ -1278,6 +1391,23 @@ function PatientAppointmentsContent() {
                             </Button>
                           )}
 
+                          {appointment.status === "COMPLETED" &&
+                            !appointment.patientRating && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                  setRatingValue(5);
+                                  setRatingTarget(appointment);
+                                }}
+                                className="gap-1.5 rounded-xl border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
+                              >
+                                <Star className="size-3.5" aria-hidden="true" />
+                                Rate Consultation
+                              </Button>
+                            )}
+
                           {/* Cancel Appointment (for PENDING / CONFIRMED) */}
                           {(appointment.status === "PENDING" ||
                             appointment.status === "CONFIRMED") && (
@@ -1317,6 +1447,15 @@ function PatientAppointmentsContent() {
       <PrescriptionDialog
         appointment={prescriptionAppointment}
         onClose={() => setPrescriptionAppointment(null)}
+      />
+
+      <RatingDialog
+        appointment={ratingTarget}
+        rating={ratingValue}
+        isSubmitting={isSubmittingRating}
+        onRatingChange={setRatingValue}
+        onSubmit={() => void handleSubmitRating()}
+        onClose={() => setRatingTarget(null)}
       />
 
       <CancelAppointmentDialog

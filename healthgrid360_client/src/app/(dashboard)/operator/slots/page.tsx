@@ -274,7 +274,7 @@ function parseSlotResponse(
       startTime: normalizeTime(slot.startTime),
       endTime: normalizeTime(slot.endTime),
       fee,
-      currency: "USD",
+      currency: slot.currency ?? "USD",
       mode: slot.mode === "IN_PERSON" ? "IN_PERSON" : "ONLINE",
       capacity: slot.capacity ?? slot.maxPatientCapacity ?? 1,
       bookedCount: slot.bookedCount ?? 0,
@@ -338,13 +338,12 @@ function formatDate(dateValue: string) {
   };
 }
 
-function formatFee(fee: number) {
-  const formatted = new Intl.NumberFormat("en-US", {
+function formatFee(fee: number, currency: Currency) {
+  return new Intl.NumberFormat(currency === "BDT" ? "bn-BD" : "en-US", {
     style: "currency",
-    currency: "USD",
+    currency,
     maximumFractionDigits: 2,
   }).format(fee);
-  return `${formatted} USD`;
 }
 
 function modeLabel(mode: SlotMode) {
@@ -622,7 +621,7 @@ export default function SpecialistSlotManagementPage() {
       startTime: slot.startTime,
       endTime: slot.endTime,
       fee: String(slot.fee),
-      currency: "USD",
+      currency: slot.currency ?? "USD",
       mode: slot.mode,
       capacity: String(slot.capacity),
     });
@@ -1087,7 +1086,7 @@ export default function SpecialistSlotManagementPage() {
                         </Badge>
                       </TableCell>
                       <TableCell className="font-semibold text-slate-800 dark:text-slate-200">
-                        {formatFee(slot.fee)}
+                        {formatFee(slot.fee, slot.currency)}
                       </TableCell>
                       <TableCell>
                         <Badge
@@ -1272,6 +1271,7 @@ export default function SpecialistSlotManagementPage() {
                     {...register("currency")}
                   >
                     <option value="USD">USD $</option>
+                    <option value="BDT">BDT ৳</option>
                   </Select>
                 </div>
                 <FieldError>{errors.fee?.message}</FieldError>

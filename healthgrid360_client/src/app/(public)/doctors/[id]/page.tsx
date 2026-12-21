@@ -151,8 +151,8 @@ function formatTime(value: string) {
   }).format(new Date(2000, 0, 1, hours, minutes));
 }
 
-function formatFee(amount: number) {
-  return formatCurrency(amount, { currency: "USD" });
+function formatFee(amount: number, currency: "USD" | "BDT") {
+  return formatCurrency(amount, { currency });
 }
 
 function getInitials(name: string) {
@@ -438,7 +438,9 @@ function DoctorProfileContent() {
                 <div className="shrink-0 rounded-2xl border border-teal-200 bg-white/70 p-4 dark:border-teal-400/15 dark:bg-slate-950/40 sm:min-w-44">
                   <p className="text-xs text-slate-600 dark:text-slate-400">Consultation fee from</p>
                   <p className="mt-1 text-2xl font-semibold text-slate-900 dark:text-white">
-                    {formatCurrency(doctor.consultationFee, { currency: "USD" })}
+                    {formatCurrency(doctor.consultationFee, {
+                      currency: doctor.currency,
+                    })}
                   </p>
                 </div>
               </CardContent>
@@ -691,7 +693,7 @@ function DoctorProfileContent() {
                                       {formatTime(slot.endTime)}
                                     </p>
                                     <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-                                      {formatFee(slot.fee)}
+                                      {formatFee(slot.fee, slot.currency)}
                                     </p>
                                   </div>
                                   <Badge
