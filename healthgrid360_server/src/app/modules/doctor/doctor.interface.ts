@@ -8,6 +8,7 @@ export interface Doctor {
   qualifications: string[];
   experienceYears?: number;
   consultationFee: number;
+  currency?: "USD" | "BDT";
   location?: string;
   bio?: string;
   bmdcNumber?: string;
@@ -21,6 +22,7 @@ export interface Doctor {
     website?: string;
   };
   videoIntroUrl?: string;
+  averageRating?: number;
   rating: number;
   reviewCount: number;
   isVerified: boolean;
@@ -41,6 +43,7 @@ export interface CreateDoctorInput {
   phoneNumber?: string;
   experienceYears?: number;
   consultationFee: number;
+  currency?: "USD" | "BDT";
   location?: string;
   bio?: string;
   bmdcNumber?: string;

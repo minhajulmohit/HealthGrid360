@@ -1,6 +1,9 @@
 import "dotenv/config";
 import { app } from "./app.js";
-import { connectDatabase } from "./app/config/db.js";
+import {
+  AppointmentIndexPreflightError,
+  connectDatabase,
+} from "./app/config/db.js";
 
 const port = Number(process.env.PORT) || 5000;
 
@@ -12,9 +15,14 @@ async function startServer() {
 }
 
 startServer().catch((error: unknown) => {
+  if (error instanceof AppointmentIndexPreflightError) {
+    console.error(error.message);
+    process.exitCode = 1;
+    return;
+  }
   const errorName = error instanceof Error ? error.name : "UnknownError";
   console.error(
-    `MongoDB connection failed (${errorName}). Check the MongoDB URI and database availability.`,
+    `Database initialization failed (${errorName}). Check MongoDB connectivity and index initialization.`,
   );
   process.exitCode = 1;
 });

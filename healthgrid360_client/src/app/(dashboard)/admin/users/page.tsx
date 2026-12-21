@@ -63,6 +63,12 @@ const updateUserResponseSchema = z.object({
 type AdminUser = z.infer<typeof adminUserSchema>;
 type RoleFilter = "ALL" | AdminUser["role"];
 
+function getRoleLabel(role: AdminUser["role"]) {
+  if (role === "OPERATOR") return "Specialist / Doctor";
+  if (role === "ADMIN") return "Admin";
+  return "Patient";
+}
+
 async function responseMessage(response: Response, fallback: string) {
   const payload: unknown = await response.json().catch(() => null);
   if (
@@ -264,8 +270,8 @@ export default function AdminUsersPage() {
             User Management
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-slate-600 dark:text-slate-400">
-            Search platform accounts and update their patient, operator, or
-            administrator role.
+            Search platform accounts and update their patient, specialist or
+            doctor, or admin role.
           </p>
         </div>
         <Button
@@ -328,8 +334,8 @@ export default function AdminUsersPage() {
             >
               <option value="ALL">All roles</option>
               <option value="PATIENT">Patients</option>
-              <option value="OPERATOR">Operators</option>
-              <option value="ADMIN">Administrators</option>
+              <option value="OPERATOR">Specialists / Doctors</option>
+              <option value="ADMIN">Admins</option>
             </Select>
           </div>
 
@@ -415,7 +421,7 @@ export default function AdminUsersPage() {
                             variant="outline"
                             className={roleClassName(account.role)}
                           >
-                            {account.role}
+                            {getRoleLabel(account.role)}
                           </Badge>
                         </TableCell>
                         <TableCell>
@@ -446,8 +452,8 @@ export default function AdminUsersPage() {
                             className="ml-auto max-w-48"
                           >
                             <option value="PATIENT">Patient</option>
-                            <option value="OPERATOR">Operator</option>
-                            <option value="ADMIN">Administrator</option>
+                            <option value="OPERATOR">Specialist / Doctor</option>
+                            <option value="ADMIN">Admin</option>
                           </Select>
                         </TableCell>
                       </TableRow>

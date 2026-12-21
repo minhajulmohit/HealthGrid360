@@ -249,7 +249,10 @@ function ChartTooltip({
   active,
   payload,
   label,
-}: TooltipContentProps<number, string>) {
+  currency = "BDT",
+}: TooltipContentProps<number, string> & {
+  currency?: "BDT" | "USD";
+}) {
   if (!active || !payload?.length) return null;
   return (
     <div className="rounded-xl border border-white/60 bg-white/90 px-3 py-2.5 text-xs shadow-xl shadow-slate-900/10 backdrop-blur-xl dark:border-slate-700 dark:bg-slate-900/90">
@@ -264,9 +267,11 @@ function ChartTooltip({
             key={key}
             className="flex items-center justify-between gap-5 py-0.5 text-slate-600 dark:text-slate-300"
           >
-            <span>{key === "revenue" ? "Revenue" : "Consultations"}</span>
+            <span>
+              {key === "revenue" ? `Revenue (${currency})` : "Consultations"}
+            </span>
             <span className="font-semibold tabular-nums text-slate-900 dark:text-white">
-              {key === "revenue" ? money(value) : value}
+              {key === "revenue" ? money(value, currency) : value}
             </span>
           </p>
         );
@@ -332,6 +337,7 @@ export default function OperatorAnalyticsPage() {
 
   const [today, setToday] = useState("");
   const [timeRange, setTimeRange] = useState<TimeRange>("MONTH");
+  const [trendCurrency, setTrendCurrency] = useState<"BDT" | "USD">("BDT");
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
   const [analytics, setAnalytics] = useState<OperatorAnalytics | null>(null);
@@ -507,6 +513,11 @@ export default function OperatorAnalyticsPage() {
 
   const revenueValues =
     currentAnalytics?.revenueTrend.map((point) => point.revenue) ?? [];
+  const revenueTrendData =
+    currentAnalytics?.revenueTrend.map((point) => ({
+      ...point,
+      revenue: point.revenueByCurrency[trendCurrency],
+    })) ?? [];
   const consultationValues =
     currentAnalytics?.revenueTrend.map((point) => point.consultations) ?? [];
   const metricsCards = [
@@ -831,20 +842,46 @@ export default function OperatorAnalyticsPage() {
               ) : showError ? null : (
                 <div className="grid gap-4 xl:grid-cols-[1.7fr_0.9fr]">
                   <Card className="border border-slate-200 bg-white/70 shadow-none dark:border-slate-800 dark:bg-slate-950/30">
-                    <CardHeader className="pb-1">
-                      <CardTitle className="text-sm text-slate-900 dark:text-slate-100">
-                        Revenue &amp; patient volume
-                      </CardTitle>
-                      <CardDescription>
-                        Paid BDT receipts and non-cancelled appointments
-                      </CardDescription>
+                    <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 pb-1">
+                      <div>
+                        <CardTitle className="text-sm text-slate-900 dark:text-slate-100">
+                          Revenue &amp; patient volume
+                        </CardTitle>
+                        <CardDescription>
+                          Paid {trendCurrency} receipts and non-cancelled
+                          appointments
+                        </CardDescription>
+                      </div>
+                      <div
+                        className="flex gap-1"
+                        aria-label="Revenue trend currency"
+                      >
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={trendCurrency === "BDT" ? "default" : "outline"}
+                          aria-pressed={trendCurrency === "BDT"}
+                          onClick={() => setTrendCurrency("BDT")}
+                        >
+                          BDT ৳
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={trendCurrency === "USD" ? "default" : "outline"}
+                          aria-pressed={trendCurrency === "USD"}
+                          onClick={() => setTrendCurrency("USD")}
+                        >
+                          USD $
+                        </Button>
+                      </div>
                     </CardHeader>
                     <CardContent className="px-2 pb-4 pt-2 sm:px-4">
                       {currentAnalytics?.revenueTrend.length ? (
                         <div className="h-[280px] w-full" aria-label="Revenue and consultation trend chart">
                           <ResponsiveContainer width="100%" height="100%">
                             <ComposedChart
-                              data={currentAnalytics.revenueTrend}
+                              data={revenueTrendData}
                               margin={{ top: 12, right: 8, left: 0, bottom: 0 }}
                             >
                               <defs>
@@ -887,8 +924,8 @@ export default function OperatorAnalyticsPage() {
                                 tick={{ fill: "#94a3b8", fontSize: 11 }}
                                 tickFormatter={(value: number) =>
                                   value >= 1000
-                                    ? `৳${Math.round(value / 1000)}k`
-                                    : `৳${value}`
+                                    ? `${trendCurrency === "BDT" ? "৳" : "$"}${Math.round(value / 1000)}k`
+                                    : `${trendCurrency === "BDT" ? "৳" : "$"}${value}`
                                 }
                               />
                               <YAxis
@@ -901,7 +938,14 @@ export default function OperatorAnalyticsPage() {
                                 tick={{ fill: "#94a3b8", fontSize: 11 }}
                               />
                               <Tooltip
-                                content={ChartTooltip}
+                                content={(
+                                  props: TooltipContentProps<number, string>,
+                                ) => (
+                                  <ChartTooltip
+                                    {...props}
+                                    currency={trendCurrency}
+                                  />
+                                )}
                                 cursor={{
                                   stroke: "rgba(20,184,166,0.35)",
                                   strokeDasharray: "4 4",
@@ -936,7 +980,7 @@ export default function OperatorAnalyticsPage() {
                       <div className="mt-2 flex flex-wrap gap-4 px-2 text-xs text-slate-500 dark:text-slate-400">
                         <span className="inline-flex items-center gap-2">
                           <span className="size-2 rounded-full bg-teal-700" />
-                          Revenue (BDT)
+                          Revenue ({trendCurrency})
                         </span>
                         <span className="inline-flex items-center gap-2">
                           <span className="size-2 rounded-full bg-cyan-500" />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import {
   ArrowUpRight,
   Clock3,
@@ -353,12 +353,29 @@ export default function ContactPage() {
                 <ContactChannel
                   Icon={Phone}
                   title="Support hotline"
-                  detail="No direct support number has been provided. Please use the support ticket form."
+                  detail={
+                    <>
+                      <a className="font-medium underline" href="tel:+880170000000">
+                        +880 1700-000000
+                      </a>{" "}
+                      is the demo contact number; this line is not monitored.
+                    </>
+                  }
                 />
                 <ContactChannel
                   Icon={Mail}
                   title="Support email"
-                  detail="No support email address has been provided. Please use the support ticket form."
+                  detail={
+                    <>
+                      <a
+                        className="font-medium underline"
+                        href="mailto:support@healthgrid360.com"
+                      >
+                        support@healthgrid360.com
+                      </a>{" "}
+                      is the demo contact address.
+                    </>
+                  }
                 />
               </CardContent>
             </Card>
@@ -449,7 +466,7 @@ function ContactChannel({
 }: {
   Icon: typeof Headset;
   title: string;
-  detail: string;
+  detail: ReactNode;
 }) {
   return (
     <div className="flex gap-3">

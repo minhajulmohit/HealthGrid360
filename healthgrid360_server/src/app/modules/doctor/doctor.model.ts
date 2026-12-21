@@ -29,6 +29,7 @@ const doctorSchema = new Schema<Doctor>(
     },
     experienceYears: { type: Number, min: 0, max: 80 },
     consultationFee: { type: Number, required: true, min: 0 },
+    currency: { type: String, enum: ["USD", "BDT"], default: "USD" },
     location: { type: String, trim: true, maxlength: 160 },
     bio: { type: String, trim: true, maxlength: 2000 },
     bmdcNumber: {
@@ -69,6 +70,7 @@ const doctorSchema = new Schema<Doctor>(
       default: undefined,
     },
     videoIntroUrl: { type: String, trim: true, maxlength: 2048 },
+    averageRating: { type: Number, min: 0, max: 5, default: 0 },
     rating: { type: Number, min: 0, max: 5, default: 0 },
     reviewCount: { type: Number, min: 0, default: 0 },
     isVerified: { type: Boolean, default: false, index: true },

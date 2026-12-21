@@ -4,11 +4,14 @@ import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
 import { app } from "../src/app.js";
 import {
+  appointmentRatingValidation,
   appointmentAttendanceValidation,
   createAppointmentValidation,
   appointmentPrescriptionValidation,
   updateAppointmentStatusValidation,
 } from "../src/app/modules/appointment/appointment.validation.js";
+import { AppointmentModel } from "../src/app/modules/appointment/appointment.model.js";
+import { DoctorModel } from "../src/app/modules/doctor/doctor.model.js";
 import { operatorAnalyticsQueryValidation } from "../src/app/modules/operatorAnalytics/operatorAnalytics.validation.js";
 import {
   createSlotValidation,
@@ -83,6 +86,55 @@ test("protected appointment routes reject missing credentials", async () => {
 
   assert.equal(response.status, 401);
   assert.equal(payload.message, "Authentication required.");
+});
+
+test("patient consultation rating route requires patient authentication", async () => {
+  const response = await fetch(
+    `${baseUrl}/api/appointments/507f1f77bcf86cd799439011/rate`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ rating: 5 }),
+    },
+  );
+
+  assert.equal(response.status, 401);
+});
+
+test("active doctor appointment index is unique and excludes cancelled appointments", () => {
+  assert.equal(AppointmentModel.schema.options.autoIndex, false);
+  const index = AppointmentModel.schema.indexes().find(
+    ([, options]) =>
+      options.name === "unique_active_doctor_appointment_time",
+  );
+
+  assert.ok(index);
+  assert.deepEqual(index[0], { doctorId: 1, date: 1, startTime: 1 });
+  assert.equal(index[1].unique, true);
+  assert.deepEqual(index[1].partialFilterExpression, {
+    status: {
+      $in: ["PENDING", "CONFIRMED", "IN_PROGRESS", "COMPLETED"],
+    },
+  });
+});
+
+test("doctor schema stores an average rating and review count", () => {
+  assert.equal(DoctorModel.schema.path("averageRating")?.options.default, 0);
+  assert.equal(DoctorModel.schema.path("reviewCount")?.options.default, 0);
+});
+
+test("consultation rating accepts only integer values from one to five", () => {
+  const valid = appointmentRatingValidation.safeParse({
+    params: { id: "507f1f77bcf86cd799439011" },
+    body: { rating: 4 },
+  });
+  const invalid = appointmentRatingValidation.safeParse({
+    params: { id: "507f1f77bcf86cd799439011" },
+    body: { rating: 5.5 },
+  });
+
+  assert.equal(valid.success, true);
+  assert.equal(invalid.success, false);
 });
 
 test("patient payment history requires authentication", async () => {

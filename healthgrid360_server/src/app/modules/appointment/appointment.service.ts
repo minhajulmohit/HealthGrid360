@@ -146,6 +146,10 @@ export async function bookAppointmentWithStripe(
       existingForPatient.paymentStatus = "UNPAID";
       existingForPatient.transactionId = transactionId;
       existingForPatient.stripeSessionId = undefined;
+      existingForPatient.attendanceStatus = undefined;
+      existingForPatient.patientRating = undefined;
+      existingForPatient.patientRatedAt = undefined;
+      existingForPatient.prescription = undefined;
       appointment = await existingForPatient.save();
     } else {
       appointment = await AppointmentModel.create({
@@ -258,6 +262,12 @@ export async function createAppointment(
   const slotId = new mongoose.Types.ObjectId(input.slotId);
   const candidateSlot = await Slot.findById(slotId);
   if (!candidateSlot) throw new AppError("Slot not found.", 404);
+  const existingForPatient = await AppointmentModel.findOne({
+    patientId: auth.userId,
+    slotId,
+  })
+    .select("_id status")
+    .lean();
   await assertNoActiveDoctorBooking({
     doctorId: candidateSlot.doctorId,
     date: candidateSlot.date,
@@ -295,6 +305,46 @@ export async function createAppointment(
       throw new AppError("This specialist is not currently accepting bookings.", 409);
     }
 
+    if (existingForPatient) {
+      if (existingForPatient.status !== "CANCELLED") {
+        throw new AppError("You already have an active booking for this slot.", 409);
+      }
+
+      const rebookedAppointment = await AppointmentModel.findOneAndUpdate(
+        { _id: existingForPatient._id, status: "CANCELLED" },
+        {
+          $set: {
+            doctorId: slot.doctorId,
+            doctorName: slot.doctorName,
+            clinicAffiliation: slot.clinicAffiliation,
+            date: slot.date,
+            startTime: slot.startTime,
+            endTime: slot.endTime,
+            fee: slot.fee,
+            currency: slot.currency,
+            mode: slot.mode,
+            patientNotes: input.patientNotes ?? "",
+            symptomsLog: input.symptomsLog ?? "",
+            status: "PENDING",
+            paymentStatus: "PENDING",
+          },
+          $unset: {
+            attendanceStatus: 1,
+            patientRating: 1,
+            patientRatedAt: 1,
+            prescription: 1,
+            transactionId: 1,
+            stripeSessionId: 1,
+          },
+        },
+        { new: true, runValidators: true },
+      );
+      if (!rebookedAppointment) {
+        throw new AppError("Appointment changed while booking; please retry.", 409);
+      }
+      return rebookedAppointment;
+    }
+
     return await AppointmentModel.create({
       patientId: auth.userId,
       slotId,
@@ -323,7 +373,10 @@ export async function createAppointment(
     }
 
     if (isDuplicateKeyError(error)) {
-      throw new AppError("You have already booked this slot.", 409);
+      throw new AppError(
+        "This doctor already has an active appointment at this time.",
+        409,
+      );
     }
     throw error;
   }
@@ -534,6 +587,93 @@ export async function setAppointmentAttendance(
   appointment.attendanceStatus = attendanceStatus;
   await appointment.save();
   return appointment;
+}
+
+export async function rateCompletedAppointment(
+  id: string,
+  rating: number,
+  patientId: string,
+) {
+  const appointmentId = new mongoose.Types.ObjectId(id);
+  const updatedAppointment = await AppointmentModel.findOneAndUpdate(
+    {
+      _id: appointmentId,
+      patientId,
+      status: "COMPLETED",
+      patientRating: { $exists: false },
+    },
+    {
+      $set: {
+        patientRating: rating,
+        patientRatedAt: new Date(),
+      },
+    },
+    { new: true, runValidators: true },
+  );
+  if (updatedAppointment) {
+    const [ratingSummary] = await AppointmentModel.aggregate<{
+      averageRating: number;
+      reviewCount: number;
+    }>([
+      {
+        $match: {
+          doctorId: updatedAppointment.doctorId,
+          status: "COMPLETED",
+          patientRating: { $gte: 1, $lte: 5 },
+        },
+      },
+      {
+        $group: {
+          _id: null,
+          averageRating: { $avg: "$patientRating" },
+          reviewCount: { $sum: 1 },
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          averageRating: { $round: ["$averageRating", 2] },
+          reviewCount: 1,
+        },
+      },
+    ]);
+
+    const averageRating = ratingSummary?.averageRating ?? 0;
+    const reviewCount = ratingSummary?.reviewCount ?? 0;
+    const doctorUpdate = await DoctorModel.updateOne(
+      { userId: updatedAppointment.doctorId },
+      {
+        $set: {
+          averageRating,
+          rating: averageRating,
+          reviewCount,
+        },
+      },
+      { runValidators: true },
+    );
+    if (doctorUpdate.matchedCount !== 1) {
+      throw new AppError(
+        "Consultation was rated, but its doctor profile could not be updated.",
+        500,
+      );
+    }
+
+    return updatedAppointment;
+  }
+
+  const existingAppointment = await AppointmentModel.findOne({
+    _id: appointmentId,
+    patientId,
+  })
+    .select("status patientRating")
+    .lean();
+  if (!existingAppointment) {
+    throw new AppError("Appointment not found.", 404);
+  }
+  if (existingAppointment.status !== "COMPLETED") {
+    throw new AppError("Only completed consultations can be rated.", 409);
+  }
+  throw new AppError("This consultation has already been rated.", 409);
 }
 
 export async function issueAppointmentPrescription(

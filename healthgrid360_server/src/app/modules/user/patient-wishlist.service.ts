@@ -44,7 +44,7 @@ export async function listPatientWishlist(patientId: string) {
     isSuspended: { $ne: true },
   })
     .select(
-      "name userId departmentId qualifications experienceYears consultationFee location bio bmdcNumber avatarUrl clinicAffiliation rating reviewCount isVerified verificationStatus",
+      "name userId departmentId qualifications experienceYears consultationFee currency location bio bmdcNumber avatarUrl clinicAffiliation rating reviewCount isVerified verificationStatus",
     )
     .populate("departmentId", "name slug")
     .lean();

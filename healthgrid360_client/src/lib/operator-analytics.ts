@@ -46,6 +46,10 @@ export const operatorAnalyticsSchema = z.object({
       key: z.string(),
       label: z.string(),
       revenue: z.number(),
+      revenueByCurrency: z.object({
+        BDT: z.number(),
+        USD: z.number(),
+      }),
       consultations: z.number(),
     }),
   ),

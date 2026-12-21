@@ -161,7 +161,8 @@ export async function searchDoctors(query: DoctorSearchQuery) {
   return {
     doctors: doctors.map((doctor) => ({
       ...doctor,
-      averageRating: doctor.rating,
+      currency: doctor.currency ?? "USD",
+      averageRating: doctor.averageRating ?? doctor.rating,
       availableModes: [...(modesByDoctor.get(doctor.userId) ?? [])],
     })),
     pagination: { skip, limit: query.limit, total },
@@ -201,6 +202,8 @@ export async function getTopRatedDoctors(limit = 8) {
 
   return doctors.map((doctor) => ({
     ...doctor,
+    currency: doctor.currency ?? "USD",
+    averageRating: doctor.averageRating ?? doctor.rating,
     availableModes: [...(modesByDoctor.get(doctor.userId) ?? [])],
   }));
 }
@@ -224,7 +227,14 @@ export async function getDoctorProfile(id: string) {
   })
     .sort({ date: 1, startTime: 1 })
     .lean();
-  return { doctor, availableSlots };
+  return {
+    doctor: {
+      ...doctor,
+      currency: doctor.currency ?? "USD",
+      averageRating: doctor.averageRating ?? doctor.rating,
+    },
+    availableSlots,
+  };
 }
 
 export async function createDoctorProfile(
@@ -341,6 +351,7 @@ export async function syncOperatorDoctorProfile(
       .filter(Boolean),
     experienceYears: user.yearsExperience ?? undefined,
     consultationFee: user.defaultConsultationFee ?? 0,
+    currency: existing?.currency ?? "USD",
     location:
       user.city?.trim() || user.clinicAffiliation?.trim() || undefined,
     clinicAffiliation: user.clinicAffiliation || "",

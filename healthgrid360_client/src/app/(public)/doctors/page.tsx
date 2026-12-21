@@ -121,8 +121,10 @@ function getInitials(name: string) {
   );
 }
 
-function formatFee(fee: number) {
-  return formatCurrency(fee, { currency: "USD" });
+function formatFee(doctor: PublicDoctor) {
+  return formatCurrency(doctor.consultationFee, {
+    currency: doctor.currency,
+  });
 }
 
 function DoctorCardSkeleton() {
@@ -237,7 +239,7 @@ function DoctorCard({ doctor, index }: { doctor: PublicDoctor; index: number }) 
             <div>
               <p className="text-xs text-slate-600 dark:text-slate-400">Consultation fee</p>
               <p className="mt-1 text-lg font-semibold text-slate-900 dark:text-white">
-                {formatFee(doctor.consultationFee)}
+                {formatFee(doctor)}
               </p>
             </div>
             <div

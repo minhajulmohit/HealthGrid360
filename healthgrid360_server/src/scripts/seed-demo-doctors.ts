@@ -283,6 +283,7 @@ async function seedDemoDoctors() {
             qualifications: fixture.qualifications,
             experienceYears: fixture.experienceYears,
             consultationFee: fixture.consultationFee,
+            currency: "BDT",
             location: fixture.location,
             bio: "DEMO DATA ONLY. This synthetic profile is for testing and is not a real clinician or medical service.",
             bmdcNumber: `DEMO-BMDC-2026-${String(index + 1).padStart(3, "0")}`,

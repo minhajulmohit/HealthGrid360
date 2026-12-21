@@ -73,6 +73,8 @@ const appointmentSchema = new Schema<AppointmentDocument>(
       enum: ["ATTENDED", "NO_SHOW"],
       default: undefined,
     },
+    patientRating: { type: Number, min: 1, max: 5, default: undefined },
+    patientRatedAt: { type: Date, default: undefined },
     transactionId: {
       type: String,
       trim: true,
@@ -87,12 +89,24 @@ const appointmentSchema = new Schema<AppointmentDocument>(
     },
     prescription: { type: prescriptionSchema, default: undefined },
   },
-  { timestamps: true },
+  { timestamps: true, autoIndex: false },
 );
 
 appointmentSchema.index({ patientId: 1, slotId: 1 }, { unique: true });
 appointmentSchema.index({ doctorId: 1, date: 1, slotId: 1 });
 appointmentSchema.index({ doctorId: 1, status: 1, date: 1, startTime: 1 });
+appointmentSchema.index(
+  { doctorId: 1, date: 1, startTime: 1 },
+  {
+    name: "unique_active_doctor_appointment_time",
+    unique: true,
+    partialFilterExpression: {
+      status: {
+        $in: ["PENDING", "CONFIRMED", "IN_PROGRESS", "COMPLETED"],
+      },
+    },
+  },
+);
 appointmentSchema.index({ patientId: 1, createdAt: -1 });
 
 export const AppointmentModel =

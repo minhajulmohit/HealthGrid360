@@ -45,7 +45,11 @@ type OperatorCoreAnalytics = {
   paidPayments: PaymentRecord[];
   transactions: PaymentRecord[];
   volumeTrend: Array<{ key: string; consultations: number }>;
-  revenueTrend: Array<{ key: string; revenue: number }>;
+  revenueTrend: Array<{
+    key: string;
+    currency: string;
+    revenue: number;
+  }>;
   doctorRating: Array<{ rating: number; reviewCount: number }>;
 };
 
@@ -286,17 +290,20 @@ async function aggregateOperatorCoreAnalytics(
             $match: {
               ...currentPaymentMatch,
               "payments.status": "PAID",
-              "payments.currency": "BDT",
+              "payments.currency": { $in: ["BDT", "USD"] },
             },
           },
           {
             $group: {
               _id: {
-                $dateToString: {
-                  format: daily ? "%Y-%m-%d" : "%Y-%m",
-                  date: "$payments.createdAt",
-                  timezone: "Asia/Dhaka",
+                key: {
+                  $dateToString: {
+                    format: daily ? "%Y-%m-%d" : "%Y-%m",
+                    date: "$payments.createdAt",
+                    timezone: "Asia/Dhaka",
+                  },
                 },
+                currency: { $toUpper: "$payments.currency" },
               },
               revenue: { $sum: "$payments.amount" },
             },
@@ -304,21 +311,38 @@ async function aggregateOperatorCoreAnalytics(
           {
             $project: {
               _id: 0,
-              key: "$_id",
+              key: "$_id.key",
+              currency: "$_id.currency",
               revenue: { $round: ["$revenue", 2] },
             },
           },
-          { $sort: { key: 1 } },
+          { $sort: { key: 1, currency: 1 } },
         ],
         doctorRating: [
           {
-            $group: {
-              _id: null,
-              rating: { $avg: "$rating" },
-              reviewCount: { $max: "$reviewCount" },
+            $match: {
+              "appointment.status": "COMPLETED",
+              "appointment.patientRating": { $gte: 1, $lte: 5 },
+              "appointment.patientRatedAt": {
+                $gte: getRangeStart(range),
+                $lte: getRangeEnd(range),
+              },
             },
           },
-          { $project: { _id: 0, rating: 1, reviewCount: 1 } },
+          {
+            $group: {
+              _id: null,
+              rating: { $avg: "$appointment.patientRating" },
+              reviewCount: { $sum: 1 },
+            },
+          },
+          {
+            $project: {
+              _id: 0,
+              rating: { $round: ["$rating", 2] },
+              reviewCount: 1,
+            },
+          },
         ],
       },
     },
@@ -361,7 +385,12 @@ function buildTrend(
   const daily = daySpan <= 45;
   const buckets = new Map<
     string,
-    { label: string; revenue: number; consultations: number }
+    {
+      label: string;
+      revenue: number;
+      revenueByCurrency: { BDT: number; USD: number };
+      consultations: number;
+    }
   >();
 
   const cursor = new Date(`${range.fromDate}T00:00:00.000Z`);
@@ -373,6 +402,7 @@ function buildTrend(
       buckets.set(key, {
         label: dateKey,
         revenue: 0,
+        revenueByCurrency: { BDT: 0, USD: 0 },
         consultations: 0,
       });
     }
@@ -385,7 +415,12 @@ function buildTrend(
   }
   for (const trend of revenueTrend) {
     const bucket = buckets.get(trend.key);
-    if (bucket) bucket.revenue = trend.revenue;
+    if (!bucket) continue;
+    const currency = trend.currency.toUpperCase();
+    if (currency === "BDT" || currency === "USD") {
+      bucket.revenueByCurrency[currency] = trend.revenue;
+      if (currency === "BDT") bucket.revenue = trend.revenue;
+    }
   }
 
   return [...buckets.entries()].map(([key, value]) => ({
@@ -402,6 +437,10 @@ function buildTrend(
           timeZone: "UTC",
         }).format(new Date(`${key}-01T12:00:00.000Z`)),
     revenue: Math.round(value.revenue * 100) / 100,
+    revenueByCurrency: {
+      BDT: Math.round(value.revenueByCurrency.BDT * 100) / 100,
+      USD: Math.round(value.revenueByCurrency.USD * 100) / 100,
+    },
     consultations: value.consultations,
   }));
 }

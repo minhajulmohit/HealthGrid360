@@ -78,6 +78,7 @@ export const createDoctorValidation = z.object({
     phoneNumber: z.string().trim().max(32).optional(),
     experienceYears: z.number().finite().min(0).max(80).optional(),
     consultationFee: z.number().finite().min(0).max(1_000_000),
+    currency: z.enum(["USD", "BDT"]).optional(),
     location: z.string().trim().max(160).optional(),
     bio: z.string().trim().max(2000).optional(),
     bmdcNumber: z.string().trim().min(1).max(80).optional(),

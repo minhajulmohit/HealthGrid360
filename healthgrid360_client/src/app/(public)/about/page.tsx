@@ -64,6 +64,24 @@ const clinicalStandards = [
   },
 ];
 
+const demoTeamProfiles = [
+  {
+    name: "Demo Clinical Advisor",
+    role: "Clinical practice perspective",
+    initials: "CA",
+  },
+  {
+    name: "Demo Patient Safety Lead",
+    role: "Patient safety perspective",
+    initials: "PS",
+  },
+  {
+    name: "Demo Care Coordinator",
+    role: "Care coordination perspective",
+    initials: "CC",
+  },
+];
+
 export default function AboutPage() {
   return (
     <>
@@ -141,6 +159,41 @@ export default function AboutPage() {
           </section>
 
           <section aria-labelledby="advisory-heading">
+            <div className="mb-8">
+              <Badge
+                variant="outline"
+                className="border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-200"
+              >
+                Demo team profiles
+              </Badge>
+              <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-400">
+                These fictional profiles demonstrate the team layout only. They
+                do not represent real people, medical credentials, or confirmed
+                advisors.
+              </p>
+              <div className="mt-5 grid gap-4 md:grid-cols-3">
+                {demoTeamProfiles.map((profile) => (
+                  <Card
+                    key={profile.name}
+                    className="border-slate-200 bg-white/80 dark:border-slate-800 dark:bg-slate-900/60"
+                  >
+                    <CardContent className="flex items-center gap-4 p-5">
+                      <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-teal-50 text-sm font-semibold text-teal-800 dark:bg-teal-400/10 dark:text-teal-200">
+                        {profile.initials}
+                      </span>
+                      <div>
+                        <h3 className="font-semibold text-slate-950 dark:text-white">
+                          {profile.name}
+                        </h3>
+                        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+                          {profile.role}
+                        </p>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            </div>
             <div className="max-w-3xl">
               <Badge
                 variant="outline"

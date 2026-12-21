@@ -52,6 +52,8 @@ export interface AppointmentDocument extends Document {
   status: AppointmentStatus;
   paymentStatus?: PaymentStatus;
   attendanceStatus?: AttendanceStatus;
+  patientRating?: number;
+  patientRatedAt?: Date;
   transactionId?: string;
   stripeSessionId?: string;
   prescription?: AppointmentPrescription;

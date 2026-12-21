@@ -71,8 +71,10 @@ function getInitials(name: string) {
   );
 }
 
-function formatFee(fee: number) {
-  return formatCurrency(fee, { currency: "USD" });
+function formatFee(doctor: PublicDoctor) {
+  return formatCurrency(doctor.consultationFee, {
+    currency: doctor.currency,
+  });
 }
 
 function getAverageRating(doctor: PublicDoctor) {
@@ -199,7 +201,7 @@ function TopDoctorCard({
                 Consultation fee
               </p>
               <p className="mt-1 text-lg font-semibold">
-                {formatFee(doctor.consultationFee)}
+                {formatFee(doctor)}
               </p>
             </div>
             <div className="flex flex-wrap justify-end gap-1">

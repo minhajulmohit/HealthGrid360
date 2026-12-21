@@ -30,6 +30,11 @@ export const appointmentAttendanceValidation = z.object({
   body: z.object({ status: z.enum(["ATTENDED", "NO_SHOW"]) }),
 });
 
+export const appointmentRatingValidation = z.object({
+  params: z.object({ id: z.string().regex(/^[a-f\d]{24}$/i) }),
+  body: z.object({ rating: z.number().int().min(1).max(5) }),
+});
+
 const prescriptionMedicationValidation = z.object({
   name: z.string().trim().min(1).max(120),
   dosage: z.string().trim().min(1).max(80),

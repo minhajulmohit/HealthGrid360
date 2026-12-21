@@ -10,6 +10,7 @@ import {
   patchAppointmentPrescription,
   patchAppointmentStatus,
   patchOperatorAppointmentCancellation,
+  postAppointmentRating,
   postAppointment,
   postBookAppointment,
 } from "./appointment.controller.js";
@@ -17,6 +18,7 @@ import {
   appointmentIdValidation,
   appointmentAttendanceValidation,
   appointmentPrescriptionValidation,
+  appointmentRatingValidation,
   createAppointmentValidation,
   operatorAppointmentCancellationValidation,
   updateAppointmentStatusValidation,
@@ -50,6 +52,13 @@ appointmentRouter.get(
   requireRole("OPERATOR"),
   requireActiveOperator,
   getOperatorQueue,
+);
+appointmentRouter.post(
+  "/:id/rate",
+  requireAuth,
+  requireRole("PATIENT"),
+  validateRequest(appointmentRatingValidation),
+  postAppointmentRating,
 );
 appointmentRouter.patch(
   "/:id/status",
