@@ -60,6 +60,18 @@ const triageDataSchema = z.object({
   responseType: z.literal("triage").optional(),
   userLanguage: z.enum(["bn", "en"]).optional(),
   conversationalMessage: z.string().optional(),
+  recommendedDoctors: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        name: z.string().min(1),
+        specialty: z.string().min(1),
+        rating: z.number().optional(),
+        location: z.string().optional(),
+      }),
+    )
+    .max(2)
+    .optional(),
   severity: z.enum(["LOW", "MODERATE", "URGENT"]),
   summary: z.string(),
   recommendedDepartment: departmentEnum,
@@ -346,6 +358,78 @@ function TriageRecommendationCard({ result }: { result: TriageResult }) {
           </Badge>
         </div>
 
+        {result.recommendedDoctors && (
+          <section className="space-y-2.5">
+            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              {isBengali
+                ? "যাচাইকৃত বিশেষজ্ঞ ডাক্তার"
+                : "Verified specialist doctors"}
+            </h3>
+            {result.recommendedDoctors.length > 0 ? (
+              <div className="grid gap-2 sm:grid-cols-2">
+                {result.recommendedDoctors.map((doctor) => (
+                  <div
+                    key={doctor.id}
+                    className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-white/80 p-3 dark:border-slate-800 dark:bg-slate-950/50"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                        {doctor.name}
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                        {doctor.specialty}
+                        {doctor.rating === undefined
+                          ? ""
+                          : ` · ★ ${doctor.rating.toFixed(1)}`}
+                      </p>
+                      {doctor.location && (
+                        <p className="mt-1 truncate text-[11px] text-slate-500 dark:text-slate-400">
+                          {doctor.location}
+                        </p>
+                      )}
+                    </div>
+                    <Button
+                      type="button"
+                      render={
+                        <Link
+                          href={`/doctors/${encodeURIComponent(doctor.id)}`}
+                        />
+                      }
+                      onClick={(event: MouseEvent<HTMLButtonElement>) => {
+                        try {
+                          storeAiTriageSummary(result.summary);
+                          toast.success(
+                            isBengali
+                              ? `${doctor.name}-এর প্রোফাইল খোলা হচ্ছে।`
+                              : `Opening ${doctor.name}'s profile for booking.`,
+                          );
+                        } catch {
+                          event.preventDefault();
+                          toast.error(
+                            isBengali
+                              ? "ট্রায়াজ সারসংক্ষেপ সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।"
+                              : "Could not attach the triage summary. Please try again.",
+                          );
+                        }
+                      }}
+                      className="h-9 w-full gap-2 rounded-lg bg-teal-600 text-xs font-semibold text-white hover:bg-teal-500 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
+                    >
+                      {isBengali ? "অ্যাপয়েন্টমেন্ট বুক করুন" : "Book Appointment"}
+                      <ArrowRight className="size-3.5" aria-hidden="true" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs leading-5 text-slate-600 dark:border-slate-800 dark:bg-slate-950/50 dark:text-slate-400">
+                {isBengali
+                  ? "এই বিভাগে বর্তমানে কোনো যাচাইকৃত ডাক্তার পাওয়া যায়নি।"
+                  : "No verified doctors are currently listed for this department."}
+              </p>
+            )}
+          </section>
+        )}
+
         <div className="space-y-1.5">
           <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             {isBengali ? "লক্ষণ সারসংক্ষেপ" : "Assessment Summary"}
@@ -499,7 +583,7 @@ function AiAssistantChatInner() {
           ? { symptoms, history: recentHistory }
           : { symptoms };
 
-      let response = await apiFetch("/api/ai/triage", {
+      let response = await apiFetch("/api/ai-assistant", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(requestBody),
@@ -508,7 +592,7 @@ function AiAssistantChatInner() {
       if (!response.ok) {
         const errorText = await readResponseError(response);
         if (recentHistory.length > 0 && errorText.includes("history")) {
-          response = await apiFetch("/api/ai/triage", {
+          response = await apiFetch("/api/ai-assistant", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ symptoms }),

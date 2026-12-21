@@ -31,6 +31,7 @@ apiRouter.use("/users", userRouter);
 apiRouter.use("/patient", patientRouter);
 apiRouter.use("/upload", uploadRouter);
 apiRouter.use("/support-tickets", supportTicketRouter);
+apiRouter.use("/support/tickets", supportTicketRouter);
 apiRouter.use("/doctors", doctorRouter);
 apiRouter.use("/departments", departmentRouter);
 apiRouter.use("/slots", slotRouter);

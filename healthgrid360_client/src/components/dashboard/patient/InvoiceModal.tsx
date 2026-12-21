@@ -19,8 +19,9 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { downloadPaymentInvoicePdf } from "@/lib/invoice-pdf";
+import { downloadPaymentInvoicePdf } from "@/lib/pdf/invoiceGenerator";
 import { type PatientPayment } from "@/lib/patient-payments";
+import { formatCurrency as formatMoney } from "@/lib/utils/formatCurrency";
 
 type InvoiceModalProps = {
   payment: PatientPayment | null;
@@ -28,18 +29,7 @@ type InvoiceModalProps = {
 };
 
 function formatCurrency(amount: number, currency: PatientPayment["currency"]) {
-  if (currency === "BDT") {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "USD",
-      maximumFractionDigits: 2,
-    }).format(amount);
-  }
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 2,
-  }).format(amount);
+  return formatMoney(amount, { currency });
 }
 
 function formatDate(value: string) {

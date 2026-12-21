@@ -15,6 +15,8 @@ export type PaymentStatus =
   | "FAILED"
   | "CANCELLED";
 
+export type AttendanceStatus = "ATTENDED" | "NO_SHOW";
+
 export interface PrescriptionMedication {
   name: string;
   dosage: string;
@@ -49,6 +51,7 @@ export interface AppointmentDocument extends Document {
   symptomsLog?: string;
   status: AppointmentStatus;
   paymentStatus?: PaymentStatus;
+  attendanceStatus?: AttendanceStatus;
   transactionId?: string;
   stripeSessionId?: string;
   prescription?: AppointmentPrescription;

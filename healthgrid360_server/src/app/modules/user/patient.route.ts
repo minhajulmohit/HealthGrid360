@@ -11,8 +11,28 @@ import { DoctorModel } from "../doctor/doctor.model.js";
 import { PaymentModel } from "../payment/payment.model.js";
 import { getMyProfile, patchMyProfile } from "./user.controller.js";
 import { updateUserProfileSchema } from "./user.validation.js";
+import {
+  getPatientWishlistController,
+  togglePatientWishlistController,
+} from "./patient-wishlist.controller.js";
+import { togglePatientWishlistValidation } from "./patient-wishlist.validation.js";
 
 export const patientRouter = Router();
+
+patientRouter.get(
+  "/wishlist",
+  requireAuth,
+  requireRole("PATIENT"),
+  getPatientWishlistController,
+);
+
+patientRouter.post(
+  "/wishlist",
+  requireAuth,
+  requireRole("PATIENT"),
+  validateRequest(togglePatientWishlistValidation),
+  togglePatientWishlistController,
+);
 
 patientRouter.get(
   "/profile",

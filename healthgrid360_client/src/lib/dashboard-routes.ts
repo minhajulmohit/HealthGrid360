@@ -21,6 +21,7 @@ const legacyPathMappings = [
   { legacy: "/admin/analytics", canonical: "/dashboard/admin/analytics" },
   { legacy: "/admin/doctors", canonical: "/dashboard/admin/doctors" },
   { legacy: "/admin/transactions", canonical: "/dashboard/admin/transactions" },
+  { legacy: "/admin/tickets", canonical: "/dashboard/admin/tickets" },
   { legacy: "/admin/users", canonical: "/dashboard/admin/users" },
   { legacy: "/patient", canonical: DASHBOARD_HOME_PATHS.PATIENT },
   { legacy: "/operator", canonical: DASHBOARD_HOME_PATHS.OPERATOR },

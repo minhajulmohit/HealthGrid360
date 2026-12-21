@@ -23,6 +23,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DoctorWishlistButton } from "@/components/doctors/DoctorWishlistButton";
 import { ApiFetchError, apiFetchPublic } from "@/lib/api-client";
 import {
   publicDoctorSchema,
@@ -144,10 +145,16 @@ function TopDoctorCard({
               </p>
             </div>
           </div>
-          <Badge className="shrink-0 border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-200">
-            <BadgeCheck aria-hidden="true" />
-            BMDC
-          </Badge>
+          <div className="flex shrink-0 flex-col items-end gap-2">
+            <DoctorWishlistButton
+              doctorId={doctor._id}
+              doctorName={doctor.name}
+            />
+            <Badge className="border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-200">
+              <BadgeCheck aria-hidden="true" />
+              BMDC
+            </Badge>
+          </div>
         </CardHeader>
 
         <CardContent className="space-y-4 px-5 pb-5">

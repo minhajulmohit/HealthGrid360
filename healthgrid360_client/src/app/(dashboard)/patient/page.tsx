@@ -42,7 +42,7 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiFetch } from "@/lib/api-client";
 import { useSession } from "@/lib/auth-client";
-import { downloadPaymentInvoicePdf } from "@/lib/invoice-pdf";
+import { downloadPaymentInvoicePdf } from "@/lib/pdf/invoiceGenerator";
 import type { PatientPayment } from "@/lib/patient-payments";
 import { formatCurrency } from "@/lib/utils/formatCurrency";
 

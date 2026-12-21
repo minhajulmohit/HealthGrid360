@@ -41,6 +41,7 @@ export interface UserDocument extends mongoose.Document<mongoose.Types.ObjectId>
   professionalLinks?: ProfessionalLinks;
   videoIntroUrl?: string;
   accessibilityPreferences?: AccessibilityPreferences;
+  wishlist?: string[];
   role: UserRole;
   image?: string | null;
   clinicAffiliation?: string;
@@ -128,6 +129,7 @@ const userSchema = new Schema<UserDocument>(
       ),
       default: undefined,
     },
+    wishlist: { type: [String], default: [] },
     clinicAffiliation: { type: String, default: "" },
     emailVerified: { type: Boolean, default: false },
     banned: { type: Boolean, default: false },

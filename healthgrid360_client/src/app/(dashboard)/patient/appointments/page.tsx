@@ -55,7 +55,7 @@ import { Tabs, TabsList, TabsTab } from "@/components/ui/tabs";
 import { ApiFetchError, apiFetch } from "@/lib/api-client";
 import { useSession } from "@/lib/auth-client";
 import { getDashboardHomePath } from "@/lib/dashboard-routes";
-import { downloadPaymentInvoicePdf } from "@/lib/invoice-pdf";
+import { downloadPaymentInvoicePdf } from "@/lib/pdf/invoiceGenerator";
 import type { PatientPayment } from "@/lib/patient-payments";
 import { formatCurrency } from "@/lib/utils/formatCurrency";
 

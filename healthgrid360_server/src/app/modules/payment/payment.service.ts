@@ -2,6 +2,7 @@ import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import mongoose from "mongoose";
 import { AppError } from "../../utils/AppError.js";
 import { AppointmentModel } from "../appointment/appointment.model.js";
+import { assertNoActiveDoctorBooking } from "../appointment/booking-collision.js";
 import { Slot } from "../slot/slot.model.js";
 import { UserModel } from "../user/user.model.js";
 import { DoctorModel } from "../doctor/doctor.model.js";
@@ -40,6 +41,12 @@ async function findAppointment(appointmentId: string, patientId: string) {
   ) {
     throw new AppError("This appointment is not eligible for payment.", 409);
   }
+  await assertNoActiveDoctorBooking({
+    doctorId: appointment.doctorId,
+    date: appointment.date,
+    startTime: appointment.startTime,
+    excludeAppointmentId: appointment._id.toString(),
+  });
   return appointment;
 }
 
@@ -142,6 +149,9 @@ async function stripeInitiate(appointmentId: string, patientId: string) {
   const appointment = await findAppointment(appointmentId, patientId);
   const amount = readAmount(appointment);
   const currency = readCurrency(appointment);
+  if (currency !== "USD") {
+    throw new AppError("Stripe payments are available only in USD.", 400);
+  }
   const customer = await getPaymentCustomer(patientId);
   const successUrl = process.env.STRIPE_SUCCESS_URL || process.env.PAYMENT_SUCCESS_URL;
   const cancelUrl = process.env.STRIPE_CANCEL_URL || process.env.PAYMENT_CANCEL_URL;
@@ -195,6 +205,24 @@ export async function initiatePayment(appointmentId: string, patientId: string) 
   return providerSelected() === "sslcommerz"
     ? sslInitiate(appointmentId, patientId)
     : stripeInitiate(appointmentId, patientId);
+}
+
+export async function initiatePaymentWithProvider(
+  appointmentId: string,
+  patientId: string,
+  provider: "stripe" | "sslcommerz",
+  currency: "USD" | "BDT",
+) {
+  const expectedCurrency = provider === "stripe" ? "USD" : "BDT";
+  if (currency !== expectedCurrency) {
+    throw new AppError(
+      `${provider === "stripe" ? "Stripe" : "SSLCommerz"} requires ${expectedCurrency}.`,
+      400,
+    );
+  }
+  return provider === "stripe"
+    ? stripeInitiate(appointmentId, patientId)
+    : sslInitiate(appointmentId, patientId);
 }
 
 function getConfiguredProvider(): "sslcommerz" | "stripe" | null {
@@ -496,7 +524,7 @@ export async function handleSslSuccess(body: CallbackBody) {
 }
 
 export async function handlePaymentFailure(callbackBody: CallbackBody, status: "FAILED" | "CANCELLED") {
-  const provider = providerSelected();
+  const provider = getString(callbackBody.session_id) ? "stripe" : "sslcommerz";
   let transactionId = getString(callbackBody.tran_id);
 
   if (provider === "sslcommerz") {
@@ -817,5 +845,95 @@ export async function verifyStripeCheckoutSession(
     status: appointment.status,
     appointment,
     payment,
+  };
+}
+
+export async function verifyPaymentReturn(
+  query: { sessionId?: string; transactionId?: string },
+  requester: { userId: string; role: string },
+) {
+  if (query.sessionId) {
+    const session = await retrieveStripeSession(query.sessionId);
+    const metadata = session.metadata as Record<string, unknown> | undefined;
+    const transactionId = getString(metadata?.transactionId);
+    if (!transactionId) {
+      throw new AppError("Stripe transaction metadata is missing.", 400);
+    }
+
+    let payment = await Payment.findOne({
+      providerTransactionId: transactionId,
+      provider: "stripe",
+    });
+    if (!payment || payment.providerPayload?.stripeSessionId !== query.sessionId) {
+      throw new AppError("Stripe checkout session does not match a payment.", 404);
+    }
+    if (requester.role === "PATIENT" && payment.patientId !== requester.userId) {
+      throw new AppError("You do not have permission to verify this payment.", 403);
+    }
+
+    if (session.payment_status === "paid" && session.status === "complete") {
+      await verifyStripeCheckoutSession(query.sessionId, requester);
+      payment = await Payment.findById(payment._id);
+      if (!payment) throw new AppError("Payment transaction not found.", 404);
+    } else if (
+      session.status === "expired" &&
+      (payment.status === "PENDING" || payment.status === "UNPAID")
+    ) {
+      await setPaymentStatus(payment, "CANCELLED", {
+        stripeSessionId: query.sessionId,
+        verifiedAt: new Date().toISOString(),
+      });
+    }
+
+    const appointment = await AppointmentModel.findById(payment.appointmentId).lean();
+    if (!appointment) throw new AppError("Appointment record was not found.", 404);
+    return {
+      verified: payment.status === "PAID",
+      transactionId: payment.providerTransactionId,
+      provider: payment.provider,
+      amount: payment.amount,
+      currency: payment.currency,
+      paymentStatus: payment.status,
+      appointmentId: String(appointment._id),
+      appointmentStatus: appointment.status,
+      doctorName: appointment.doctorName || "Specialist",
+    };
+  }
+
+  if (!query.transactionId) {
+    throw new AppError("A Stripe session or payment transaction id is required.", 400);
+  }
+
+  const payment = await Payment.findOne({
+    providerTransactionId: query.transactionId,
+  });
+  if (!payment) throw new AppError("Payment transaction not found.", 404);
+  if (requester.role === "PATIENT" && payment.patientId !== requester.userId) {
+    throw new AppError("You do not have permission to verify this payment.", 403);
+  }
+
+  if (
+    payment.provider === "stripe" &&
+    (payment.status === "PENDING" || payment.status === "UNPAID") &&
+    typeof payment.providerPayload?.stripeSessionId === "string"
+  ) {
+    return verifyPaymentReturn(
+      { sessionId: payment.providerPayload.stripeSessionId },
+      requester,
+    );
+  }
+
+  const appointment = await AppointmentModel.findById(payment.appointmentId).lean();
+  if (!appointment) throw new AppError("Appointment record was not found.", 404);
+  return {
+    verified: payment.status === "PAID",
+    transactionId: payment.providerTransactionId,
+    provider: payment.provider,
+    amount: payment.amount,
+    currency: payment.currency,
+    paymentStatus: payment.status,
+    appointmentId: String(appointment._id),
+    appointmentStatus: appointment.status,
+    doctorName: appointment.doctorName || "Specialist",
   };
 }

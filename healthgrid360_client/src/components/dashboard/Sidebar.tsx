@@ -6,6 +6,8 @@ import {
   Activity,
   CalendarDays,
   CreditCard,
+  Heart,
+  Inbox,
   LayoutDashboard,
   LogOut,
   Settings,
@@ -46,6 +48,7 @@ const navigation = {
     { label: "Overview", href: "/dashboard/patient", Icon: LayoutDashboard },
     { label: "My Appointments", href: "/dashboard/patient/appointments", Icon: CalendarDays },
     { label: "Payment History", href: "/dashboard/patient/payments", Icon: WalletCards },
+    { label: "Saved Specialists", href: "/dashboard/patient/wishlist", Icon: Heart },
     { label: "AI Health Triage", href: "/dashboard/patient/ai-assistant", Icon: Activity },
     { label: "Profile Settings", href: "/dashboard/patient/settings", Icon: Settings },
   ],
@@ -57,8 +60,10 @@ const navigation = {
   ],
   ADMIN: [
     { label: "Overview & Revenue", href: "/dashboard/admin", Icon: LayoutDashboard },
+    { label: "User Management", href: "/dashboard/admin/users", Icon: Users },
     { label: "Doctor Verification", href: "/dashboard/admin/doctors", Icon: ShieldCheck },
     { label: "Transaction Audit", href: "/dashboard/admin/transactions", Icon: CreditCard },
+    { label: "Ticket Inbox", href: "/dashboard/admin/tickets", Icon: Inbox },
     { label: "Profile & System Settings", href: "/dashboard/admin/settings", Icon: Settings },
   ],
 } satisfies Record<

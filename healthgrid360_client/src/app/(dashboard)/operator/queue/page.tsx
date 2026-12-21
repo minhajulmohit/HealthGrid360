@@ -48,6 +48,7 @@ import {
   type QueueAppointment,
 } from "@/lib/operator-queue";
 import { getDashboardHomePath } from "@/lib/dashboard-routes";
+import { downloadConsultationNotePdf } from "@/lib/operator-consultation-pdf";
 
 type DatePreset = "TODAY" | "TOMORROW" | "CUSTOM";
 type QueueStatusFilter =
@@ -138,6 +139,8 @@ export default function PatientQueuePage() {
   const [syncWarning, setSyncWarning] = useState("");
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [updatingAppointmentId, setUpdatingAppointmentId] = useState("");
+  const [updatingAttendanceAppointmentId, setUpdatingAttendanceAppointmentId] =
+    useState("");
   const [cancellingAppointmentId, setCancellingAppointmentId] = useState("");
   const [appointmentToCancel, setAppointmentToCancel] =
     useState<QueueAppointment | null>(null);
@@ -333,6 +336,63 @@ export default function PatientQueuePage() {
       );
     } finally {
       setUpdatingAppointmentId("");
+    }
+  }
+
+  async function toggleAttendance(appointment: QueueAppointment) {
+    const nextStatus =
+      appointment.attendanceStatus === "ATTENDED" ? "NO_SHOW" : "ATTENDED";
+    setUpdatingAttendanceAppointmentId(appointment.id);
+    try {
+      const response = await apiFetch(
+        `/api/appointments/${encodeURIComponent(appointment.id)}/attendance`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: nextStatus }),
+        },
+      );
+      const payload: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(
+          isRecord(payload) && typeof payload.message === "string"
+            ? payload.message
+            : `Could not update attendance (HTTP ${response.status}).`,
+        );
+      }
+
+      const parsed = z
+        .object({
+          appointment: z.object({
+            attendanceStatus: z.enum(["ATTENDED", "NO_SHOW"]),
+          }),
+        })
+        .safeParse(payload);
+      if (!parsed.success) {
+        throw new Error("The server returned an invalid attendance update.");
+      }
+
+      setAppointments((current) =>
+        current.map((item) =>
+          item.id === appointment.id
+            ? {
+                ...item,
+                attendanceStatus: parsed.data.appointment.attendanceStatus,
+              }
+            : item,
+        ),
+      );
+      toast.success(
+        parsed.data.appointment.attendanceStatus === "ATTENDED"
+          ? "Attendance marked as attended."
+          : "Attendance marked as no-show.",
+      );
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Could not update attendance.",
+      );
+    } finally {
+      setUpdatingAttendanceAppointmentId("");
     }
   }
 
@@ -714,6 +774,13 @@ export default function PatientQueuePage() {
               onViewSymptoms={setSymptomAppointment}
               onPrescribe={setPrescriptionAppointment}
               onCancel={setAppointmentToCancel}
+              updatingAttendanceAppointmentId={updatingAttendanceAppointmentId}
+              onAttendanceToggle={(appointment) =>
+                void toggleAttendance(appointment)
+              }
+              onDownloadNote={(appointment) =>
+                downloadConsultationNotePdf(appointment, doctorName)
+              }
             />
           )}
         </CardContent>

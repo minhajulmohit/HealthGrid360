@@ -7,10 +7,12 @@ import {
   getAdminAnalytics,
   getAdminDoctors,
   getAdminTransactions,
+  getAdminUsers,
   patchAdminProfile,
   patchAdminDoctorBadge,
   patchAdminDoctorSuspension,
   patchAdminDoctorVerification,
+  patchAdminUserRole,
 } from "./admin.controller.js";
 import {
   adminProfileUpdateSchema,
@@ -20,6 +22,8 @@ import {
   doctorSuspensionUpdateSchema,
   doctorVerificationUpdateSchema,
   transactionsQuerySchema,
+  userDirectoryQuerySchema,
+  userRoleUpdateSchema,
 } from "./admin.validation.js";
 
 export const adminRouter = Router();
@@ -43,6 +47,20 @@ adminRouter.get(
   requireRole("ADMIN"),
   validateRequest(doctorDirectoryQuerySchema),
   getAdminDoctors,
+);
+adminRouter.get(
+  "/users",
+  requireAuth,
+  requireRole("ADMIN"),
+  validateRequest(userDirectoryQuerySchema),
+  catchAsync(getAdminUsers),
+);
+adminRouter.patch(
+  "/users/:id/role",
+  requireAuth,
+  requireRole("ADMIN"),
+  validateRequest(userRoleUpdateSchema),
+  catchAsync(patchAdminUserRole),
 );
 adminRouter.patch(
   "/doctors/:id/verify",

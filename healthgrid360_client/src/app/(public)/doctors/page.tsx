@@ -33,6 +33,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DoctorWishlistButton } from "@/components/doctors/DoctorWishlistButton";
 import { ApiFetchError, apiFetchPublic } from "@/lib/api-client";
 import { departmentListResponseSchema } from "@/lib/departments";
 import {
@@ -44,11 +45,27 @@ import { formatCurrency } from "@/lib/utils/formatCurrency";
 type ConsultationFilter = "ALL" | "ONLINE" | "IN_PERSON";
 type FeeFilter = "ALL" | "UNDER_500" | "500_1000" | "1000_PLUS";
 type RatingFilter = "ALL" | "4.5" | "4" | "3";
+type SortFilter = "TOP_RATED" | "FEE_LOW_TO_HIGH" | "FEE_HIGH_TO_LOW";
 type Department = z.infer<
   typeof departmentListResponseSchema
 >["departments"][number];
 
 const pageSize = 12;
+const sortParameters: Record<
+  SortFilter,
+  { sortBy: "fee" | "rating"; sortOrder: "asc" | "desc" }
+> = {
+  TOP_RATED: { sortBy: "rating", sortOrder: "desc" },
+  FEE_LOW_TO_HIGH: { sortBy: "fee", sortOrder: "asc" },
+  FEE_HIGH_TO_LOW: { sortBy: "fee", sortOrder: "desc" },
+};
+
+function getSortFilter(sortBy: string | null, sortOrder: string | null) {
+  if (sortBy === "fee" && sortOrder === "asc") return "FEE_LOW_TO_HIGH";
+  if (sortBy === "fee" && sortOrder === "desc") return "FEE_HIGH_TO_LOW";
+  if (sortBy === "rating" && sortOrder === "desc") return "TOP_RATED";
+  return null;
+}
 
 function toDepartmentSlug(value: string) {
   return value
@@ -168,12 +185,18 @@ function DoctorCard({ doctor, index }: { doctor: PublicDoctor; index: number }) 
               </p>
             </div>
           </div>
-          {verified && (
-            <Badge className="shrink-0 border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-200">
-              <BadgeCheck aria-hidden="true" />
-            BMDC verified
-            </Badge>
-          )}
+          <div className="flex shrink-0 items-center gap-2">
+            <DoctorWishlistButton
+              doctorId={doctor._id}
+              doctorName={doctor.name}
+            />
+            {verified && (
+              <Badge className="border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-200">
+                <BadgeCheck aria-hidden="true" />
+                BMDC verified
+              </Badge>
+            )}
+          </div>
         </CardHeader>
 
         <CardContent className="space-y-4 px-5 pb-5">
@@ -273,6 +296,7 @@ export default function DoctorsCatalogPage() {
     useState<ConsultationFilter>("ALL");
   const [feeRange, setFeeRange] = useState<FeeFilter>("ALL");
   const [minimumRating, setMinimumRating] = useState<RatingFilter>("ALL");
+  const [sortFilter, setSortFilter] = useState<SortFilter>("TOP_RATED");
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [departmentError, setDepartmentError] = useState<string | null>(null);
@@ -286,6 +310,8 @@ export default function DoctorsCatalogPage() {
       const params = new URLSearchParams({
         page: String(page),
         limit: String(pageSize),
+        sortBy: sortParameters[sortFilter].sortBy,
+        sortOrder: sortParameters[sortFilter].sortOrder,
       });
       if (debouncedQuery) params.set("search", debouncedQuery);
       if (debouncedCity) params.set("location", debouncedCity);
@@ -346,6 +372,7 @@ export default function DoctorsCatalogPage() {
       department,
       feeRange,
       minimumRating,
+      sortFilter,
     ],
   );
 
@@ -436,6 +463,11 @@ export default function DoctorsCatalogPage() {
       ) {
         setMinimumRating(requestedRating);
       }
+      const requestedSort = getSortFilter(
+        searchParams.get("sortBy"),
+        searchParams.get("sortOrder"),
+      );
+      if (requestedSort) setSortFilter(requestedSort);
       const requestedQuery =
         searchParams.get("search")?.trim() || searchParams.get("q")?.trim();
       if (requestedQuery) setQuery(requestedQuery);
@@ -452,7 +484,8 @@ export default function DoctorsCatalogPage() {
     department !== "ALL" ||
     consultationMode !== "ALL" ||
     feeRange !== "ALL" ||
-    minimumRating !== "ALL";
+    minimumRating !== "ALL" ||
+    sortFilter !== "TOP_RATED";
   const totalPages = Math.max(1, Math.ceil(totalDoctors / pageSize));
 
   function updateUrl(updates: Record<string, string | null>) {
@@ -495,6 +528,7 @@ export default function DoctorsCatalogPage() {
     setConsultationMode("ALL");
     setFeeRange("ALL");
     setMinimumRating("ALL");
+    setSortFilter("TOP_RATED");
     setCurrentPage(1);
     router.push("/doctors", { scroll: false });
   }
@@ -586,7 +620,7 @@ export default function DoctorsCatalogPage() {
             )}
           </div>
 
-          <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-sm shadow-slate-900/5 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/60 dark:shadow-none sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-sm shadow-slate-900/5 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/60 dark:shadow-none sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             <div className="space-y-2">
               <label
                 htmlFor="doctor-specialty"
@@ -731,6 +765,34 @@ export default function DoctorsCatalogPage() {
                 <option value="4.5">4.5 stars &amp; up</option>
                 <option value="4">4 stars &amp; up</option>
                 <option value="3">3 stars &amp; up</option>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <label
+                htmlFor="doctor-sort"
+                className="text-xs font-medium text-slate-600 dark:text-slate-400"
+              >
+                Sort specialists
+              </label>
+              <Select
+                id="doctor-sort"
+                value={sortFilter}
+                onChange={(event) => {
+                  const value = event.target.value as SortFilter;
+                  const parameters = sortParameters[value];
+                  setSortFilter(value);
+                  setCurrentPage(1);
+                  updateUrl({
+                    sortBy: parameters.sortBy,
+                    sortOrder: parameters.sortOrder,
+                    page: null,
+                  });
+                }}
+                className="border-slate-300 bg-white text-slate-900 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-100"
+              >
+                <option value="FEE_LOW_TO_HIGH">Fee: Low to High</option>
+                <option value="FEE_HIGH_TO_LOW">Fee: High to Low</option>
+                <option value="TOP_RATED">Top Rated</option>
               </Select>
             </div>
           </div>

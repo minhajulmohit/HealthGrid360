@@ -5,7 +5,6 @@ import { motion, useReducedMotion } from "framer-motion";
 import {
   BadgeCheck,
   Bot,
-  CheckCircle2,
   CreditCard,
   LockKeyhole,
   Pause,
@@ -163,6 +162,14 @@ export function TestimonialsAndStats() {
       />
 
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="mb-3 flex justify-end">
+          <Badge
+            variant="outline"
+            className="border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-200"
+          >
+            Illustrative demo metrics · not live platform totals
+          </Badge>
+        </div>
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-5">
           {platformStats.map(({ value, label, Icon }, index) => (
             <motion.div
@@ -197,17 +204,17 @@ export function TestimonialsAndStats() {
             className="h-auto gap-2 rounded-full border-teal-200/80 bg-white/70 px-4 py-2 text-xs font-semibold tracking-[0.14em] text-teal-800 shadow-sm backdrop-blur-md dark:border-teal-500/20 dark:bg-slate-900/70 dark:text-teal-200"
           >
             <span aria-hidden="true">💬</span>
-            PATIENT STORIES
+            SAMPLE PATIENT STORIES
           </Badge>
           <h2
             id="testimonials-heading"
             className="mt-5 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl dark:text-white"
           >
-            What Our Patients Say About Us
+            Sample Patient Stories
           </h2>
           <p className="mt-4 text-base leading-7 text-slate-600 dark:text-slate-400">
-            Real care experiences, from finding a specialist to getting the
-            guidance you need.
+            These illustrative stories are demo content and are not verified
+            patient submissions.
           </p>
         </header>
 
@@ -251,12 +258,8 @@ export function TestimonialsAndStats() {
                             />
                           ))}
                         </div>
-                        <Badge className="h-6 gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 text-[11px] font-medium text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-                          <CheckCircle2
-                            className="size-3"
-                            aria-hidden="true"
-                          />
-                          Verified Patient
+                        <Badge className="h-6 rounded-full border border-amber-200 bg-amber-50 px-2 text-[11px] font-medium text-amber-900 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200">
+                          Sample story
                         </Badge>
                       </div>
                     </CardHeader>

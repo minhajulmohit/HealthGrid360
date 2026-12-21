@@ -121,11 +121,17 @@ export async function searchDoctors(query: DoctorSearchQuery) {
     filter.userId = { $in: availableDoctorIds };
   }
 
+  const sortDirection: 1 | -1 = query.sortOrder === "asc" ? 1 : -1;
+  const sort: Record<string, 1 | -1> =
+    query.sortBy === "fee"
+      ? { consultationFee: sortDirection, rating: -1, name: 1 }
+      : { rating: sortDirection, reviewCount: -1, name: 1 };
+
   const [doctors, total] = await Promise.all([
     DoctorModel.find(filter)
       .select("-phoneNumber")
       .populate("departmentId", "name slug")
-      .sort({ rating: -1, reviewCount: -1, name: 1 })
+      .sort(sort)
       .skip(skip)
       .limit(query.limit)
       .lean(),

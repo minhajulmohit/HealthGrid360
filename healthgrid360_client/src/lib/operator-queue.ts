@@ -38,6 +38,7 @@ const queueAppointmentSchema = z
     currency: z.enum(["BDT", "USD"]),
     mode: z.enum(["ONLINE", "IN_PERSON"]),
     status: z.enum(appointmentProgressStatuses),
+    attendanceStatus: z.enum(["ATTENDED", "NO_SHOW"]).optional(),
     paymentStatus: z.enum(["PENDING", "PAID", "FAILED", "CANCELLED"]).optional(),
     patient: z
       .object({

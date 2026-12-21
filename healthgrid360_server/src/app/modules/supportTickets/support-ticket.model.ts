@@ -1,12 +1,14 @@
 import mongoose, { Schema } from "mongoose";
 
+export type SupportTicketStatus = "OPEN" | "IN_PROGRESS" | "RESOLVED";
+
 export interface SupportTicketDocument
   extends mongoose.Document<mongoose.Types.ObjectId> {
   name: string;
   email: string;
   subject: string;
   message: string;
-  status: "OPEN" | "IN_PROGRESS" | "RESOLVED";
+  status: SupportTicketStatus;
   createdAt: Date;
   updatedAt: Date;
 }

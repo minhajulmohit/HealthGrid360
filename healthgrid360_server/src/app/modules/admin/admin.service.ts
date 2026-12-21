@@ -1,6 +1,8 @@
 import mongoose from "mongoose";
 import { DepartmentModel } from "../department/department.model.js";
 import { UserModel } from "../user/user.model.js";
+import type { UserRole } from "../../interfaces/auth.js";
+import type { UserSummary } from "../user/user.interface.js";
 import { AppointmentModel } from "../appointment/appointment.model.js";
 import { DoctorModel } from "../doctor/doctor.model.js";
 import { PaymentModel } from "../payment/payment.model.js";
@@ -10,6 +12,7 @@ import type {
   AdminProfileUpdate,
   AdminDateRange,
   AdminListQuery,
+  AdminUserDirectoryQuery,
   AdminTransactionList,
 } from "./admin.interface.js";
 import { AdminSettingsModel } from "./admin-settings.model.js";
@@ -249,6 +252,73 @@ export async function listAdminDoctors(query: DoctorDirectoryQuery) {
       pages: Math.ceil(total / query.limit),
     },
   };
+}
+
+export async function listAdminUsers(
+  query: AdminUserDirectoryQuery,
+): Promise<{
+  users: UserSummary[];
+  pagination: { page: number; limit: number; total: number; pages: number };
+}> {
+  const filter: Record<string, unknown> = {};
+  if (query.role !== "ALL") filter.role = query.role;
+  if (query.search) {
+    const expression = new RegExp(escapeRegex(query.search), "i");
+    filter.$or = [
+      { name: expression },
+      { email: expression },
+      { phoneNumber: expression },
+    ];
+  }
+
+  const [users, total] = await Promise.all([
+    UserModel.find(filter)
+      .select("name email role image clinicAffiliation emailVerified")
+      .sort({ name: 1, _id: 1 })
+      .skip((query.page - 1) * query.limit)
+      .limit(query.limit)
+      .lean(),
+    UserModel.countDocuments(filter),
+  ]);
+
+  return {
+    users: users.map((user) => ({
+      id: user._id.toString(),
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      image: user.image ?? null,
+      clinicAffiliation: user.clinicAffiliation ?? null,
+      emailVerified: user.emailVerified,
+    })),
+    pagination: {
+      page: query.page,
+      limit: query.limit,
+      total,
+      pages: Math.ceil(total / query.limit),
+    },
+  };
+}
+
+export async function updateAdminUserRole(id: string, role: UserRole) {
+  const user = await UserModel.findByIdAndUpdate(
+    id,
+    { $set: { role } },
+    { new: true, runValidators: true },
+  )
+    .select("name email role image clinicAffiliation emailVerified")
+    .lean();
+  if (!user) throw new AppError("User not found.", 404);
+
+  return {
+    id: user._id.toString(),
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    image: user.image ?? null,
+    clinicAffiliation: user.clinicAffiliation ?? null,
+    emailVerified: user.emailVerified,
+  } satisfies UserSummary;
 }
 
 function getDateFilter(range: AdminDateRange) {

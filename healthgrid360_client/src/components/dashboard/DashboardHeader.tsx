@@ -55,6 +55,7 @@ type DashboardHeaderProps = {
 const pageTitles: Record<string, string> = {
   "/dashboard/patient": "Patient overview",
   "/dashboard/patient/appointments": "My appointments",
+  "/dashboard/patient/wishlist": "Saved Specialists",
   "/dashboard/patient/payments": "Payment history",
   "/dashboard/patient/profile": "Profile settings",
   "/dashboard/patient/settings": "Profile settings",
@@ -68,6 +69,7 @@ const pageTitles: Record<string, string> = {
   "/dashboard/admin": "Overview & Revenue",
   "/dashboard/admin/analytics": "Overview & Revenue",
   "/dashboard/admin/doctors": "Doctor verification",
+  "/dashboard/admin/tickets": "Ticket inbox",
   "/dashboard/admin/transactions": "Transaction audit",
   "/dashboard/admin/settings": "Profile & system settings",
   "/dashboard/admin/users": "User management",

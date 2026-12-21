@@ -2,6 +2,7 @@ import type { RequestHandler } from "express";
 import { AppError } from "../../utils/AppError.js";
 import { sendResponse } from "../../utils/sendResponse.js";
 import type { AdminProfileUpdate } from "./admin.interface.js";
+import type { UserRole } from "../../interfaces/auth.js";
 import {
   approveDoctor,
   rejectDoctor,
@@ -13,7 +14,9 @@ import {
   getAnalytics,
   getTransactions,
   listAdminDoctors,
+  listAdminUsers,
   updateAdminProfile,
+  updateAdminUserRole,
 } from "./admin.service.js";
 
 export const getAdminProfile: RequestHandler = async (request, response) => {
@@ -90,6 +93,32 @@ export const getAdminDoctors: RequestHandler = async (request, response) => {
     | undefined;
   if (!query) throw new AppError("Validated doctor query is unavailable.", 500);
   return sendResponse(response, 200, await listAdminDoctors(query));
+};
+
+export const getAdminUsers: RequestHandler = async (request, response) => {
+  const query = request.validated?.query as
+    | {
+        search?: string;
+        role: "ALL" | UserRole;
+        page: number;
+        limit: number;
+      }
+    | undefined;
+  if (!query) throw new AppError("Validated user query is unavailable.", 500);
+  return sendResponse(response, 200, await listAdminUsers(query));
+};
+
+export const patchAdminUserRole: RequestHandler = async (
+  request,
+  response,
+) => {
+  const params = request.validated?.params as { id?: string } | undefined;
+  const body = request.validated?.body as { role?: UserRole } | undefined;
+  if (!params?.id || !body?.role) {
+    throw new AppError("Validated user role details are unavailable.", 500);
+  }
+  const user = await updateAdminUserRole(params.id, body.role);
+  return sendResponse(response, 200, { user });
 };
 
 export const patchAdminDoctorVerification: RequestHandler = async (

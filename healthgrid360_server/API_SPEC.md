@@ -202,14 +202,26 @@ Doctor approval creates a recipient-scoped success notification. Notification
 reads are restricted to the authenticated recipient; approval event keys
 prevent duplicate notifications when an approval request is retried.
 
+## Patient Wishlist — `/api/patient/wishlist`
+
+| Method | Path | Access | Behavior |
+| --- | --- | --- | --- |
+| GET | `/api/patient/wishlist` | Patient | Return saved doctor IDs and currently approved, non-suspended specialist profiles. |
+| POST | `/api/patient/wishlist` | Patient | Toggle a doctor ID in the authenticated patient's wishlist after validating the doctor is available to save. |
+
+Wishlist IDs are stored on the existing patient user document; existing user
+records without a wishlist are treated as having an empty list.
+
 ## Appointments — `/api/appointments`
 
 | Method | Path | Access | Behavior |
 | --- | --- | --- | --- |
-| POST | `/api/appointments` | Patient | Create a booking after checking for double-booking. |
+| POST | `/api/appointments` | Patient | Create a booking after checking for an active appointment by doctor, date, and start time; return `409` on a collision. |
+| POST | `/api/appointments/book` | Patient | Create a Stripe checkout booking with the same doctor/date/start-time collision rule. |
 | GET | `/api/appointments/my-appointments` | Patient | Return the patient's booking history, including statuses for status pills. |
 | GET | `/api/appointments/operator-queue` | Operator | Return the operator's queue with patient profile and the latest triage record submitted before each appointment. |
 | PATCH | `/api/appointments/:id/status` | Operator | Transition appointment status through `PENDING` → `CONFIRMED` → `IN_PROGRESS` → `COMPLETED`. |
+| PATCH | `/api/appointments/:id/attendance` | Operator | Persist `ATTENDED` or `NO_SHOW` for an owned confirmed appointment. |
 | PATCH | `/api/appointments/:id/operator-cancel` | Operator | Cancel an unpaid pending or confirmed appointment with no active payment attempt and release its slot capacity atomically. |
 | PATCH | `/api/appointments/:id/prescription` | Operator | Issue or update a prescription during an active consultation. |
 | PATCH | `/api/appointments/:id/cancel` | Patient | Cancel an unpaid pending booking with no active payment attempt. |
@@ -218,7 +230,10 @@ prevent duplicate notifications when an approval request is retried.
 
 | Method | Path | Access | Behavior |
 | --- | --- | --- | --- |
-| POST | `/api/payments/initiate` | Patient | Initialize a configured payment checkout for the patient's own pending appointment. |
+| POST | `/api/payments/initiate` | Patient | Initialize a configured payment checkout for the patient's own pending appointment after validating that no other active booking occupies the doctor/date/start time. |
+| POST | `/api/payments/stripe` | Patient | Initialize Stripe Checkout for a USD-priced pending appointment. |
+| POST | `/api/payments/sslcommerz` | Patient | Initialize SSLCommerz for a BDT-priced pending appointment. |
+| GET | `/api/payments/verify` | Patient/Admin | Verify a Stripe session or retrieve the authenticated patient's payment status by transaction ID. |
 | POST | `/api/payments/success` | Payment callback | Set `paymentStatus` to `PAID` and booking status to `CONFIRMED`. |
 | POST | `/api/payments/fail` | Payment callback | Set payment status to `FAILED`. |
 | POST | `/api/payments/cancel` | Payment callback | Handle a user-cancelled payment. |
@@ -230,6 +245,8 @@ Stripe Checkout returns through `GET /api/payments/success` or
 changing records. SSLCommerz success uses its validation API; failure/cancel
 callbacks require a valid provider signature. Payment initiation returns `503`
 until credentials and callback URLs for the selected provider are configured.
+The client payment return pages use `GET /api/payments/verify` to display the
+verified transaction, doctor, amount, and appointment/payment statuses.
 
 ## AI Triage — `/api/ai`
 
@@ -237,15 +254,21 @@ until credentials and callback URLs for the selected provider are configured.
 | --- | --- | --- | --- |
 | POST | `/api/ai/triage` | Patient | Send bounded symptom details to configured Gemini service and return a suggested department with health disclaimers. |
 
+The client `POST /api/ai-assistant` route forwards authenticated triage requests
+and appends up to two approved, verified doctors from the recommended department.
+
 ## Support Tickets — `/api/support-tickets`
 
 | Method | Path | Access | Behavior |
 | --- | --- | --- | --- |
 | POST | `/api/support-tickets` | Public | Validate and persist a support ticket with an `OPEN` status; returns a ticket reference. A honeypot field is used to reject basic automated submissions. |
+| GET | `/api/support/tickets` | Admin | Return support tickets ordered by creation time, newest first. |
+| PATCH | `/api/support/tickets/:ticketId/status` | Admin | Set a ticket status to `OPEN`, `IN_PROGRESS`, or `RESOLVED`. |
 
-Ticket submission does not send an email or provide an administrative ticket inbox. Do
-not include urgent symptoms or sensitive medical records; this endpoint is not
-an emergency service.
+The public `/api/support-tickets` submission route remains supported. The admin
+inbox is available through the `/api/support/tickets` route. Ticket submission
+does not send an email. Do not include urgent symptoms or sensitive medical
+records; this endpoint is not an emergency service.
 
 ## Admin Analytics — `/api/admin`
 
@@ -259,12 +282,14 @@ an emergency service.
 | PATCH | `/api/admin/doctors/:id/verify` | Admin | Approve a doctor (and notify them) or reject the application with an audit reason. |
 | PATCH | `/api/admin/doctors/:id/verified-badge` | Admin | Enable or disable an approved doctor's public verified badge. |
 | PATCH | `/api/admin/doctors/:id/suspension` | Admin | Suspend or reactivate doctor access. |
+| GET | `/api/admin/users` | Admin | Search and paginate users by name, email, phone number, and role. |
+| PATCH | `/api/admin/users/:id/role` | Admin | Update a user's role to `PATIENT`, `OPERATOR`, or `ADMIN`. |
 
 ## Operator Analytics — `/api/analytics/operator`
 
 | Method | Path | Access | Behavior |
 | --- | --- | --- | --- |
-| GET | `/api/analytics/operator?fromDate=YYYY-MM-DD&toDate=YYYY-MM-DD` | Operator | Return the authenticated operator's appointment volume, paid revenue, existing patient rating aggregate, consultation trends, mode split, slot efficiency, payout estimates, retention, and five latest transactions. `/api/operator-analytics` remains a compatibility alias. |
+| GET | `/api/analytics/operator?fromDate=YYYY-MM-DD&toDate=YYYY-MM-DD` | Operator | Return the authenticated operator's appointment volume, paid revenue, existing patient rating aggregate, consultation trends, mode split, slot efficiency, payout estimates, retention, and five latest transactions. Core revenue, volume trends, and rating metrics are computed by one MongoDB aggregation pipeline. `/api/operator-analytics` remains a compatibility alias. |
 
 ## Implementation Requirements
 

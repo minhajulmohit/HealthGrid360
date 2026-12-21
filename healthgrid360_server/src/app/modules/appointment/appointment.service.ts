@@ -3,11 +3,13 @@ import type { AuthContext } from "../../interfaces/auth.js";
 import { AppError } from "../../utils/AppError.js";
 import type {
   AppointmentDocument,
+  AttendanceStatus,
   AppointmentStatus,
   CreateAppointmentInput,
   CreateAppointmentPrescriptionInput,
 } from "./appointment.interface.js";
 import { AppointmentModel } from "./appointment.model.js";
+import { assertNoActiveDoctorBooking } from "./booking-collision.js";
 import { Slot } from "../slot/slot.model.js";
 import { UserModel } from "../user/user.model.js";
 import { AITriage } from "../ai/ai.model.js";
@@ -66,21 +68,6 @@ export async function bookAppointmentWithStripe(
     throw new AppError("The selected slot does not have a valid consultation fee.", 400);
   }
 
-  // Challenge 2 Anti-Collision Check:
-  // Ensure doctorId + date + slotId is not already PAID or CONFIRMED.
-  const collidingBooking = await AppointmentModel.exists({
-    doctorId: slot.doctorId,
-    date: slot.date,
-    slotId,
-    $or: [{ paymentStatus: "PAID" }, { status: "CONFIRMED" }],
-  });
-  if (collidingBooking) {
-    throw new AppError(
-      "This time slot is already booked and confirmed for the selected doctor and date.",
-      400,
-    );
-  }
-
   const doctor = await DoctorModel.findOne({
     userId: slot.doctorId,
     verificationStatus: "APPROVED",
@@ -97,6 +84,11 @@ export async function bookAppointmentWithStripe(
     patientId: auth.userId,
     slotId,
   });
+  await assertNoActiveDoctorBooking({
+    doctorId: slot.doctorId,
+    date: slot.date,
+    startTime: slot.startTime,
+  });
   if (
     existingForPatient &&
     (existingForPatient.paymentStatus === "PAID" ||
@@ -104,7 +96,7 @@ export async function bookAppointmentWithStripe(
   ) {
     throw new AppError(
       "You already have a confirmed booking for this time slot.",
-      400,
+      409,
     );
   }
 
@@ -132,6 +124,12 @@ export async function bookAppointmentWithStripe(
   let createdNewAppointment = false;
 
   try {
+    await assertNoActiveDoctorBooking({
+      doctorId: slot.doctorId,
+      date: slot.date,
+      startTime: slot.startTime,
+    });
+
     if (existingForPatient) {
       existingForPatient.doctorName = doctorDisplayName;
       existingForPatient.clinicAffiliation =
@@ -242,7 +240,7 @@ export async function bookAppointmentWithStripe(
     }
 
     if (isDuplicateKeyError(error)) {
-      throw new AppError("This slot booking collided with an existing record.", 400);
+      throw new AppError("This slot booking collided with an existing record.", 409);
     }
     if (error instanceof AppError) throw error;
     const message =
@@ -258,6 +256,14 @@ export async function createAppointment(
   auth: AuthContext,
 ) {
   const slotId = new mongoose.Types.ObjectId(input.slotId);
+  const candidateSlot = await Slot.findById(slotId);
+  if (!candidateSlot) throw new AppError("Slot not found.", 404);
+  await assertNoActiveDoctorBooking({
+    doctorId: candidateSlot.doctorId,
+    date: candidateSlot.date,
+    startTime: candidateSlot.startTime,
+  });
+
   const slot = await Slot.findOneAndUpdate(
     {
       _id: slotId,
@@ -274,6 +280,12 @@ export async function createAppointment(
   }
 
   try {
+    await assertNoActiveDoctorBooking({
+      doctorId: slot.doctorId,
+      date: slot.date,
+      startTime: slot.startTime,
+    });
+
     const activeDoctor = await DoctorModel.exists({
       isSuspended: { $ne: true },
       userId: slot.doctorId,
@@ -498,6 +510,30 @@ export async function updateAppointmentStatus(
     throw new AppError("Appointment status changed; reload and try again.", 409);
   }
   return updated;
+}
+
+export async function setAppointmentAttendance(
+  id: string,
+  attendanceStatus: AttendanceStatus,
+  doctorId: string,
+) {
+  const appointment = await AppointmentModel.findOne({
+    _id: new mongoose.Types.ObjectId(id),
+    doctorId,
+  });
+  if (!appointment) throw new AppError("Appointment not found.", 404);
+  if (
+    !["CONFIRMED", "IN_PROGRESS", "COMPLETED"].includes(appointment.status)
+  ) {
+    throw new AppError(
+      "Attendance can only be recorded for confirmed appointments.",
+      409,
+    );
+  }
+
+  appointment.attendanceStatus = attendanceStatus;
+  await appointment.save();
+  return appointment;
 }
 
 export async function issueAppointmentPrescription(

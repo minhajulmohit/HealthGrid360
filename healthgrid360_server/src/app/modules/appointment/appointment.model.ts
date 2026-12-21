@@ -68,6 +68,11 @@ const appointmentSchema = new Schema<AppointmentDocument>(
       default: "UNPAID",
       required: false,
     },
+    attendanceStatus: {
+      type: String,
+      enum: ["ATTENDED", "NO_SHOW"],
+      default: undefined,
+    },
     transactionId: {
       type: String,
       trim: true,

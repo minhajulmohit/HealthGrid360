@@ -45,6 +45,8 @@ export const doctorSearchValidation = z.object({
     maxFee: queryNumber(0, 1_000_000).optional(),
     location: z.string().trim().min(1).max(160).optional(),
     rating: queryNumber(0, 5).optional(),
+    sortBy: z.enum(["fee", "rating"]).optional(),
+    sortOrder: z.enum(["asc", "desc"]).optional(),
     skip: z.coerce.number().int().min(0).max(1_000_000).default(0),
     limit: z.coerce.number().int().min(1).max(100).default(20),
   }).refine(

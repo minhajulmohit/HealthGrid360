@@ -24,7 +24,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { downloadPaymentInvoicePdf } from "@/lib/invoice-pdf";
+import { downloadPaymentInvoicePdf } from "@/lib/pdf/invoiceGenerator";
 import type { PatientPayment } from "@/lib/patient-payments";
 import { formatCurrency } from "@/lib/utils/formatCurrency";
 

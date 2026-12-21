@@ -184,13 +184,13 @@ export default function ContactPage() {
               )}
 
               <form onSubmit={handleSubmit} noValidate className="space-y-5">
-                <div className="sr-only" aria-hidden="true">
-                  <label htmlFor="website">Website</label>
+                <div hidden aria-hidden="true">
                   <input
-                    id="website"
-                    name="website"
+                    id="contact-validation-token"
+                    name="contactValidationToken"
+                    type="text"
                     tabIndex={-1}
-                    autoComplete="off"
+                    autoComplete="new-password"
                     value={website}
                     onChange={(event) => setWebsite(event.target.value)}
                   />

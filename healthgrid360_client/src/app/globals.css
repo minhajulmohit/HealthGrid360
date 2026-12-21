@@ -2,7 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
   --color-background: var(--background);
@@ -90,7 +90,7 @@
   --sidebar-ring: var(--ring);
 }
 
-html[data-theme="dark"] {
+html.dark {
   color-scheme: dark;
   --background: #0f172a;
   --surface: #1e293b;
@@ -116,7 +116,7 @@ html[data-high-contrast="true"] {
   --input: #64748b;
 }
 
-html[data-theme="dark"][data-high-contrast="true"] {
+html.dark[data-high-contrast="true"] {
   --muted-foreground: #cbd5e1;
   --border: #94a3b8;
   --input: #94a3b8;
@@ -129,10 +129,10 @@ html[data-high-contrast="true"] .text-slate-300 {
   color: #0f172a !important;
 }
 
-html[data-theme="dark"][data-high-contrast="true"] .text-slate-400,
-html[data-theme="dark"][data-high-contrast="true"] .text-slate-500,
-html[data-theme="dark"][data-high-contrast="true"] .text-slate-600,
-html[data-theme="dark"][data-high-contrast="true"] .text-slate-300 {
+html.dark[data-high-contrast="true"] .text-slate-400,
+html.dark[data-high-contrast="true"] .text-slate-500,
+html.dark[data-high-contrast="true"] .text-slate-600,
+html.dark[data-high-contrast="true"] .text-slate-300 {
   color: #f1f5f9 !important;
 }
 
@@ -143,10 +143,10 @@ html[data-high-contrast="true"] .border-slate-800 {
   border-color: #475569 !important;
 }
 
-html[data-theme="dark"][data-high-contrast="true"] .border-slate-200,
-html[data-theme="dark"][data-high-contrast="true"] .border-slate-300,
-html[data-theme="dark"][data-high-contrast="true"] .border-slate-700,
-html[data-theme="dark"][data-high-contrast="true"] .border-slate-800 {
+html.dark[data-high-contrast="true"] .border-slate-200,
+html.dark[data-high-contrast="true"] .border-slate-300,
+html.dark[data-high-contrast="true"] .border-slate-700,
+html.dark[data-high-contrast="true"] .border-slate-800 {
   border-color: #cbd5e1 !important;
 }
 
@@ -156,7 +156,7 @@ html[data-high-contrast="true"]
   outline-offset: 2px !important;
 }
 
-html[data-theme="dark"][data-high-contrast="true"]
+html.dark[data-high-contrast="true"]
   :is(button, a, input, select, textarea, [role="tab"], [role="switch"]):focus-visible {
   outline-color: #5eead4 !important;
 }
@@ -246,7 +246,7 @@ html[data-reduced-motion="true"] *::after {
   z-index: 0;
 }
 
-html[data-theme="dark"] .healthgrid-glass-navbar {
+html.dark .healthgrid-glass-navbar {
   border-color: rgb(148 163 184 / 28%);
   background:
     linear-gradient(135deg, rgb(30 41 59 / 82%), rgb(15 23 42 / 58%) 48%, rgb(15 118 110 / 18%));

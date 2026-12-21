@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
 import { app } from "../src/app.js";
 import {
+  appointmentAttendanceValidation,
   createAppointmentValidation,
   appointmentPrescriptionValidation,
   updateAppointmentStatusValidation,
@@ -15,6 +16,7 @@ import {
 } from "../src/app/modules/slot/slot.validation.js";
 import { triageResultSchema } from "../src/app/modules/ai/ai.validation.js";
 import { updateUserProfileSchema } from "../src/app/modules/user/user.validation.js";
+import { togglePatientWishlistValidation } from "../src/app/modules/user/patient-wishlist.validation.js";
 import { UserModel } from "../src/app/modules/user/user.model.js";
 import {
   calculateProfileScore,
@@ -27,11 +29,21 @@ import {
   doctorSuspensionUpdateSchema,
   doctorVerificationUpdateSchema,
   transactionsQuerySchema,
+  userDirectoryQuerySchema,
+  userRoleUpdateSchema,
 } from "../src/app/modules/admin/admin.validation.js";
-import { verifyStripeValidation } from "../src/app/modules/payment/payment.validation.js";
+import {
+  initiateSslCommerzPaymentValidation,
+  initiateStripePaymentValidation,
+  verifyPaymentReturnValidation,
+  verifyStripeValidation,
+} from "../src/app/modules/payment/payment.validation.js";
 import { generateTransactionId } from "../src/app/modules/payment/stripe.config.js";
 import { doctorSearchValidation } from "../src/app/modules/doctor/doctor.validation.js";
-import { createSupportTicketSchema } from "../src/app/modules/supportTickets/support-ticket.validation.js";
+import {
+  createSupportTicketSchema,
+  updateSupportTicketStatusSchema,
+} from "../src/app/modules/supportTickets/support-ticket.validation.js";
 
 let server: ReturnType<typeof app.listen>;
 let baseUrl: string;
@@ -79,6 +91,20 @@ test("patient payment history requires authentication", async () => {
 
   assert.equal(response.status, 401);
   assert.equal(payload.message, "Authentication required.");
+});
+
+test("patient wishlist endpoints require authentication", async () => {
+  const [getResponse, postResponse] = await Promise.all([
+    fetch(`${baseUrl}/api/patient/wishlist`),
+    fetch(`${baseUrl}/api/patient/wishlist`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ doctorId: "507f1f77bcf86cd799439011" }),
+    }),
+  ]);
+
+  assert.equal(getResponse.status, 401);
+  assert.equal(postResponse.status, 401);
 });
 
 test("patient payment methods require authentication", async () => {
@@ -131,6 +157,23 @@ test("public support ticket submissions validate input and honeypot", async () =
   assert.match(honeypotPayload.message, /rejected/i);
 });
 
+test("admin support ticket inbox and updates require authentication", async () => {
+  const [listResponse, updateResponse] = await Promise.all([
+    fetch(`${baseUrl}/api/support/tickets`),
+    fetch(
+      `${baseUrl}/api/support/tickets/507f1f77bcf86cd799439011/status`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "RESOLVED" }),
+      },
+    ),
+  ]);
+
+  assert.equal(listResponse.status, 401);
+  assert.equal(updateResponse.status, 401);
+});
+
 test("support ticket validation accepts complete public ticket details", () => {
   const valid = createSupportTicketSchema.safeParse({
     body: {
@@ -146,6 +189,20 @@ test("support ticket validation accepts complete public ticket details", () => {
   if (valid.success) {
     assert.equal(valid.data.body.name, "Visitor Name");
   }
+});
+
+test("support ticket status updates accept only valid ticket IDs and states", () => {
+  const valid = updateSupportTicketStatusSchema.safeParse({
+    params: { ticketId: "507f1f77bcf86cd799439011" },
+    body: { status: "RESOLVED" },
+  });
+  const invalid = updateSupportTicketStatusSchema.safeParse({
+    params: { ticketId: "not-an-id" },
+    body: { status: "CLOSED" },
+  });
+
+  assert.equal(valid.success, true);
+  assert.equal(invalid.success, false);
 });
 
 test("admin profile updates validate profile and platform settings", () => {
@@ -253,6 +310,8 @@ test("public doctor search accepts top-rated and free-text filters", () => {
       page: "2",
       mode: "ONLINE",
       limit: "8",
+      sortBy: "fee",
+      sortOrder: "asc",
     },
   });
 
@@ -264,6 +323,8 @@ test("public doctor search accepts top-rated and free-text filters", () => {
     assert.equal(result.data.query.page, 2);
     assert.equal(result.data.query.mode, "ONLINE");
     assert.equal(result.data.query.limit, 8);
+    assert.equal(result.data.query.sortBy, "fee");
+    assert.equal(result.data.query.sortOrder, "asc");
   }
 });
 
@@ -318,6 +379,41 @@ test("admin doctor management routes reject missing credentials", async () => {
   assert.equal(verificationPayload.message, "Authentication required.");
 });
 
+test("admin user management routes reject missing credentials", async () => {
+  const [directory, roleUpdate] = await Promise.all([
+    fetch(`${baseUrl}/api/admin/users?role=PATIENT&page=1&limit=10`),
+    fetch(`${baseUrl}/api/admin/users/507f1f77bcf86cd799439011/role`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ role: "OPERATOR" }),
+    }),
+  ]);
+  const [directoryPayload, rolePayload] = await Promise.all([
+    directory.json(),
+    roleUpdate.json(),
+  ]);
+
+  assert.equal(directory.status, 401);
+  assert.equal(directoryPayload.message, "Authentication required.");
+  assert.equal(roleUpdate.status, 401);
+  assert.equal(rolePayload.message, "Authentication required.");
+});
+
+test("operator attendance updates reject missing credentials", async () => {
+  const response = await fetch(
+    `${baseUrl}/api/appointments/507f1f77bcf86cd799439011/attendance`,
+    {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ status: "ATTENDED" }),
+    },
+  );
+  const payload = await response.json();
+
+  assert.equal(response.status, 401);
+  assert.equal(payload.message, "Authentication required.");
+});
+
 test("admin doctor directory validation defaults pagination and status", () => {
   const result = doctorDirectoryQuerySchema.safeParse({ query: {} });
 
@@ -329,6 +425,34 @@ test("admin doctor directory validation defaults pagination and status", () => {
       limit: 20,
     });
   }
+});
+
+test("admin user and appointment attendance validations accept supported values", () => {
+  const userQuery = userDirectoryQuerySchema.safeParse({ query: {} });
+  const userRole = userRoleUpdateSchema.safeParse({
+    params: { id: "507f1f77bcf86cd799439011" },
+    body: { role: "OPERATOR" },
+  });
+  const attendance = appointmentAttendanceValidation.safeParse({
+    params: { id: "507f1f77bcf86cd799439011" },
+    body: { status: "NO_SHOW" },
+  });
+  const invalidAttendance = appointmentAttendanceValidation.safeParse({
+    params: { id: "507f1f77bcf86cd799439011" },
+    body: { status: "ABSENT" },
+  });
+
+  assert.equal(userQuery.success, true);
+  if (userQuery.success) {
+    assert.deepEqual(userQuery.data.query, {
+      role: "ALL",
+      page: 1,
+      limit: 20,
+    });
+  }
+  assert.equal(userRole.success, true);
+  assert.equal(attendance.success, true);
+  assert.equal(invalidAttendance.success, false);
 });
 
 test("admin doctor mutations validate rejection reasons and boolean controls", () => {
@@ -683,20 +807,41 @@ test("a missing or non-HTTPS BMDC certificate prevents verification eligibility"
 
 test("user model uses the ObjectId format stored by Better Auth MongoDB", () => {
   assert.equal(UserModel.schema.path("_id")?.instance, "ObjectId");
+  assert.equal(UserModel.schema.path("wishlist")?.instance, "Array");
 });
 
-test("Stripe booking and verify-stripe endpoints reject missing authentication", async () => {
-  const [bookRes, verifyRes] = await Promise.all([
+test("payment booking and verification endpoints reject missing authentication", async () => {
+  const [bookRes, verifyStripeRes, verifyReturnRes, stripeInitRes, sslInitRes] = await Promise.all([
     fetch(`${baseUrl}/api/appointments/book`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ slotId: "507f1f77bcf86cd799439011" }),
     }),
     fetch(`${baseUrl}/api/payments/verify-stripe?session_id=cs_test_123`),
+    fetch(`${baseUrl}/api/payments/verify?session_id=cs_test_123`),
+    fetch(`${baseUrl}/api/payments/stripe`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        appointmentId: "507f1f77bcf86cd799439011",
+        currency: "USD",
+      }),
+    }),
+    fetch(`${baseUrl}/api/payments/sslcommerz`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        appointmentId: "507f1f77bcf86cd799439011",
+        currency: "BDT",
+      }),
+    }),
   ]);
 
   assert.equal(bookRes.status, 401);
-  assert.equal(verifyRes.status, 401);
+  assert.equal(verifyStripeRes.status, 401);
+  assert.equal(verifyReturnRes.status, 401);
+  assert.equal(stripeInitRes.status, 401);
+  assert.equal(sslInitRes.status, 401);
 });
 
 test("Stripe webhook route accepts raw JSON and rejects missing signature header", async () => {
@@ -724,6 +869,30 @@ test("Stripe validations and transaction ID generator match Assignment 10 specs"
   const goodVerify = verifyStripeValidation.safeParse({
     query: { session_id: "cs_test_abc123" },
   });
+  const goodReturnVerify = verifyPaymentReturnValidation.safeParse({
+    query: { tran_id: "HG360-test" },
+  });
+  const badReturnVerify = verifyPaymentReturnValidation.safeParse({
+    query: {},
+  });
+  const stripeUsd = initiateStripePaymentValidation.safeParse({
+    body: {
+      appointmentId: "507f1f77bcf86cd799439011",
+      currency: "USD",
+    },
+  });
+  const stripeBdt = initiateStripePaymentValidation.safeParse({
+    body: {
+      appointmentId: "507f1f77bcf86cd799439011",
+      currency: "BDT",
+    },
+  });
+  const sslBdt = initiateSslCommerzPaymentValidation.safeParse({
+    body: {
+      appointmentId: "507f1f77bcf86cd799439011",
+      currency: "BDT",
+    },
+  });
   const adminQuery = transactionsQuerySchema.safeParse({
     query: { search: "TXN-", provider: "stripe", status: "UNPAID" },
   });
@@ -732,6 +901,23 @@ test("Stripe validations and transaction ID generator match Assignment 10 specs"
   assert.equal(booking.success, true);
   assert.equal(badVerify.success, false);
   assert.equal(goodVerify.success, true);
+  assert.equal(goodReturnVerify.success, true);
+  assert.equal(badReturnVerify.success, false);
+  assert.equal(stripeUsd.success, true);
+  assert.equal(stripeBdt.success, false);
+  assert.equal(sslBdt.success, true);
   assert.equal(adminQuery.success, true);
   assert.match(txnId, /^TXN-\d+-[A-F0-9]{6}$/);
+});
+
+test("patient wishlist validation accepts valid doctor IDs only", () => {
+  const valid = togglePatientWishlistValidation.safeParse({
+    body: { doctorId: "507f1f77bcf86cd799439011" },
+  });
+  const invalid = togglePatientWishlistValidation.safeParse({
+    body: { doctorId: "not-an-object-id" },
+  });
+
+  assert.equal(valid.success, true);
+  assert.equal(invalid.success, false);
 });

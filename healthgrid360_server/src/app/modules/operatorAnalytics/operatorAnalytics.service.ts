@@ -12,7 +12,7 @@ type PaymentRecord = {
   provider: "sslcommerz" | "stripe";
   amount: number;
   currency: string;
-  status: "PENDING" | "PAID" | "FAILED" | "CANCELLED";
+  status: "UNPAID" | "PENDING" | "PAID" | "FAILED" | "CANCELLED";
   createdAt: Date;
   mode: "ONLINE" | "IN_PERSON";
   appointmentDate: string;
@@ -20,6 +20,33 @@ type PaymentRecord = {
   endTime: string;
   appointmentStatus: string;
   patientId: string;
+};
+
+type OperatorAppointmentRecord = {
+  patientId: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  fee: number;
+  currency: string;
+  mode: "ONLINE" | "IN_PERSON";
+  status: string;
+};
+
+type OperatorCoreAnalytics = {
+  appointments: OperatorAppointmentRecord[];
+  previousAppointments: Array<{ patientId: string }>;
+  appointmentSummary: Array<{
+    totalAppointments: number;
+    completedConsultations: number;
+  }>;
+  paidByCurrency: Array<{ currency: string; amount: number }>;
+  previousPaidByCurrency: Array<{ currency: string; amount: number }>;
+  paidPayments: PaymentRecord[];
+  transactions: PaymentRecord[];
+  volumeTrend: Array<{ key: string; consultations: number }>;
+  revenueTrend: Array<{ key: string; revenue: number }>;
+  doctorRating: Array<{ rating: number; reviewCount: number }>;
 };
 
 function getBusinessDate(date: Date) {
@@ -57,131 +84,265 @@ function getRangeEnd(range: DateRange) {
   return new Date(`${range.toDate}T23:59:59.999+06:00`);
 }
 
-async function findJoinedPayments(
+async function aggregateOperatorCoreAnalytics(
   doctorId: string,
   range: DateRange,
-  options: { status?: PaymentRecord["status"]; limit?: number } = {},
+  previousRange: DateRange,
+  daily: boolean,
 ) {
-  const match: Record<string, unknown> = {
-    createdAt: { $gte: getRangeStart(range), $lte: getRangeEnd(range) },
+  const currentPaymentMatch = {
+    "payments.createdAt": {
+      $gte: getRangeStart(range),
+      $lte: getRangeEnd(range),
+    },
   };
-  if (options.status) match.status = options.status;
+  const previousPaymentMatch = {
+    "payments.createdAt": {
+      $gte: getRangeStart(previousRange),
+      $lte: getRangeEnd(previousRange),
+    },
+  };
+  const appointmentRangeMatch = {
+    "appointment.date": { $gte: range.fromDate, $lte: range.toDate },
+    "appointment.status": { $ne: "CANCELLED" },
+  };
 
-  return PaymentModel.aggregate<PaymentRecord>([
-    { $match: match },
+  const result = await DoctorModel.aggregate<OperatorCoreAnalytics>([
+    { $match: { userId: doctorId } },
     {
       $lookup: {
         from: AppointmentModel.collection.name,
+        localField: "userId",
+        foreignField: "doctorId",
+        as: "appointment",
+      },
+    },
+    {
+      $unwind: { path: "$appointment", preserveNullAndEmptyArrays: true },
+    },
+    {
+      $lookup: {
+        from: PaymentModel.collection.name,
         let: {
-          appointmentObjectId: {
-            $convert: {
-              input: "$appointmentId",
-              to: "objectId",
-              onError: null,
-              onNull: null,
-            },
-          },
+          appointmentId: { $toString: "$appointment._id" },
         },
         pipeline: [
           {
             $match: {
               $expr: {
                 $and: [
-                  { $eq: ["$_id", "$$appointmentObjectId"] },
-                  { $eq: ["$doctorId", doctorId] },
+                  { $eq: ["$appointmentId", "$$appointmentId"] },
+                  { $gte: ["$createdAt", getRangeStart(previousRange)] },
+                  { $lte: ["$createdAt", getRangeEnd(range)] },
                 ],
               },
             },
           },
           {
             $project: {
-              patientId: 1,
-              mode: 1,
-              date: 1,
-              startTime: 1,
-              endTime: 1,
+              appointmentId: 1,
+              providerTransactionId: 1,
+              provider: 1,
+              amount: 1,
+              currency: 1,
               status: 1,
+              createdAt: 1,
+              patientId: 1,
             },
           },
         ],
-        as: "appointment",
-      },
-    },
-    { $unwind: "$appointment" },
-    { $sort: { createdAt: -1 } },
-    ...(options.limit ? [{ $limit: options.limit }] : []),
-    {
-      $project: {
-        appointmentId: 1,
-        providerTransactionId: 1,
-        provider: 1,
-        amount: 1,
-        currency: 1,
-        status: 1,
-        createdAt: 1,
-        mode: "$appointment.mode",
-        appointmentDate: "$appointment.date",
-        startTime: "$appointment.startTime",
-        endTime: "$appointment.endTime",
-        appointmentStatus: "$appointment.status",
-        patientId: "$appointment.patientId",
-      },
-    },
-  ]);
-}
-
-async function aggregatePaidRevenue(doctorId: string, range: DateRange) {
-  return PaymentModel.aggregate<{ currency: string; amount: number }>([
-    {
-      $match: {
-        status: "PAID",
-        createdAt: { $gte: getRangeStart(range), $lte: getRangeEnd(range) },
+        as: "payments",
       },
     },
     {
-      $lookup: {
-        from: AppointmentModel.collection.name,
-        let: {
-          appointmentObjectId: {
-            $convert: {
-              input: "$appointmentId",
-              to: "objectId",
-              onError: null,
-              onNull: null,
+      $facet: {
+        appointments: [
+          { $match: appointmentRangeMatch },
+          {
+            $project: {
+              _id: 0,
+              patientId: "$appointment.patientId",
+              date: "$appointment.date",
+              startTime: "$appointment.startTime",
+              endTime: "$appointment.endTime",
+              fee: "$appointment.fee",
+              currency: "$appointment.currency",
+              mode: "$appointment.mode",
+              status: "$appointment.status",
             },
           },
-        },
-        pipeline: [
+          { $sort: { date: 1, startTime: 1 } },
+        ],
+        previousAppointments: [
           {
             $match: {
-              $expr: {
-                $and: [
-                  { $eq: ["$_id", "$$appointmentObjectId"] },
-                  { $eq: ["$doctorId", doctorId] },
-                ],
+              "appointment.date": {
+                $gte: previousRange.fromDate,
+                $lte: previousRange.toDate,
+              },
+              "appointment.status": { $ne: "CANCELLED" },
+            },
+          },
+          {
+            $project: {
+              _id: 0,
+              patientId: "$appointment.patientId",
+            },
+          },
+        ],
+        appointmentSummary: [
+          { $match: appointmentRangeMatch },
+          {
+            $group: {
+              _id: null,
+              totalAppointments: { $sum: 1 },
+              completedConsultations: {
+                $sum: {
+                  $cond: [
+                    { $eq: ["$appointment.status", "COMPLETED"] },
+                    1,
+                    0,
+                  ],
+                },
               },
             },
           },
+          {
+            $project: {
+              _id: 0,
+              totalAppointments: 1,
+              completedConsultations: 1,
+            },
+          },
         ],
-        as: "appointment",
-      },
-    },
-    { $unwind: "$appointment" },
-    {
-      $group: {
-        _id: { $toUpper: "$currency" },
-        amount: { $sum: "$amount" },
-      },
-    },
-    {
-      $project: {
-        _id: 0,
-        currency: "$_id",
-        amount: { $round: ["$amount", 2] },
+        paidByCurrency: [
+          { $unwind: "$payments" },
+          { $match: { ...currentPaymentMatch, "payments.status": "PAID" } },
+          {
+            $group: {
+              _id: { $toUpper: "$payments.currency" },
+              amount: { $sum: "$payments.amount" },
+            },
+          },
+          {
+            $project: {
+              _id: 0,
+              currency: "$_id",
+              amount: { $round: ["$amount", 2] },
+            },
+          },
+        ],
+        previousPaidByCurrency: [
+          { $unwind: "$payments" },
+          { $match: { ...previousPaymentMatch, "payments.status": "PAID" } },
+          {
+            $group: {
+              _id: { $toUpper: "$payments.currency" },
+              amount: { $sum: "$payments.amount" },
+            },
+          },
+          {
+            $project: {
+              _id: 0,
+              currency: "$_id",
+              amount: { $round: ["$amount", 2] },
+            },
+          },
+        ],
+        paidPayments: [
+          { $unwind: "$payments" },
+          { $match: { ...currentPaymentMatch, "payments.status": "PAID" } },
+          { $project: paymentProjection },
+        ],
+        transactions: [
+          { $unwind: "$payments" },
+          { $match: currentPaymentMatch },
+          { $sort: { "payments.createdAt": -1 } },
+          { $limit: 5 },
+          { $project: paymentProjection },
+        ],
+        volumeTrend: [
+          { $match: appointmentRangeMatch },
+          {
+            $group: {
+              _id: {
+                $substrBytes: ["$appointment.date", 0, daily ? 10 : 7],
+              },
+              consultations: { $sum: 1 },
+            },
+          },
+          {
+            $project: {
+              _id: 0,
+              key: "$_id",
+              consultations: 1,
+            },
+          },
+          { $sort: { key: 1 } },
+        ],
+        revenueTrend: [
+          { $unwind: "$payments" },
+          {
+            $match: {
+              ...currentPaymentMatch,
+              "payments.status": "PAID",
+              "payments.currency": "BDT",
+            },
+          },
+          {
+            $group: {
+              _id: {
+                $dateToString: {
+                  format: daily ? "%Y-%m-%d" : "%Y-%m",
+                  date: "$payments.createdAt",
+                  timezone: "Asia/Dhaka",
+                },
+              },
+              revenue: { $sum: "$payments.amount" },
+            },
+          },
+          {
+            $project: {
+              _id: 0,
+              key: "$_id",
+              revenue: { $round: ["$revenue", 2] },
+            },
+          },
+          { $sort: { key: 1 } },
+        ],
+        doctorRating: [
+          {
+            $group: {
+              _id: null,
+              rating: { $avg: "$rating" },
+              reviewCount: { $max: "$reviewCount" },
+            },
+          },
+          { $project: { _id: 0, rating: 1, reviewCount: 1 } },
+        ],
       },
     },
   ]);
+
+  return result[0];
 }
+
+const paymentProjection = {
+  _id: "$payments._id",
+  appointmentId: "$payments.appointmentId",
+  providerTransactionId: "$payments.providerTransactionId",
+  provider: "$payments.provider",
+  amount: "$payments.amount",
+  currency: "$payments.currency",
+  status: "$payments.status",
+  createdAt: "$payments.createdAt",
+  mode: "$appointment.mode",
+  appointmentDate: "$appointment.date",
+  startTime: "$appointment.startTime",
+  endTime: "$appointment.endTime",
+  appointmentStatus: "$appointment.status",
+  patientId: "$appointment.patientId",
+};
 
 function getTrendBucket(date: string, daily: boolean) {
   return daily ? date.slice(0, 10) : date.slice(0, 7);
@@ -189,8 +350,8 @@ function getTrendBucket(date: string, daily: boolean) {
 
 function buildTrend(
   range: DateRange,
-  appointments: Array<{ date: string }>,
-  payments: PaymentRecord[],
+  volumeTrend: OperatorCoreAnalytics["volumeTrend"],
+  revenueTrend: OperatorCoreAnalytics["revenueTrend"],
 ) {
   const daySpan =
     (Date.parse(`${range.toDate}T00:00:00.000Z`) -
@@ -218,16 +379,13 @@ function buildTrend(
     cursor.setUTCDate(cursor.getUTCDate() + 1);
   }
 
-  for (const appointment of appointments) {
-    const key = getTrendBucket(appointment.date, daily);
-    const bucket = buckets.get(key);
-    if (bucket) bucket.consultations += 1;
+  for (const trend of volumeTrend) {
+    const bucket = buckets.get(trend.key);
+    if (bucket) bucket.consultations = trend.consultations;
   }
-  for (const payment of payments) {
-    if (payment.currency.toUpperCase() !== "BDT") continue;
-    const key = getTrendBucket(getBusinessDate(payment.createdAt), daily);
-    const bucket = buckets.get(key);
-    if (bucket) bucket.revenue += payment.amount;
+  for (const trend of revenueTrend) {
+    const bucket = buckets.get(trend.key);
+    if (bucket) bucket.revenue = trend.revenue;
   }
 
   return [...buckets.entries()].map(([key, value]) => ({
@@ -297,85 +455,36 @@ export async function getOperatorAnalyticsData(
 ) {
   const previousRange = getPreviousRange(range);
   const today = getBusinessDate(new Date());
-  const [
-    appointments,
-    previousAppointments,
-    slots,
-    paidPayments,
-    transactions,
-    upcomingAppointments,
-    appointmentSummary,
-    paidByCurrency,
-    previousPaidByCurrency,
-    doctorRating,
-  ] =
-    await Promise.all([
-      AppointmentModel.find({
-        doctorId,
-        date: { $gte: range.fromDate, $lte: range.toDate },
-        status: { $ne: "CANCELLED" },
-      })
-        .select("patientId date startTime endTime fee currency mode status")
-        .sort({ date: 1, startTime: 1 })
-        .lean(),
-      AppointmentModel.find({
-        doctorId,
-        date: { $gte: previousRange.fromDate, $lte: previousRange.toDate },
-        status: { $ne: "CANCELLED" },
-      })
-        .select("patientId")
-        .lean(),
-      Slot.find({
-        doctorId,
-        date: { $gte: range.fromDate, $lte: range.toDate },
-      })
-        .select("date startTime capacity bookedCount")
-        .lean(),
-      findJoinedPayments(doctorId, range, { status: "PAID" }),
-      findJoinedPayments(doctorId, range, { limit: 5 }),
-      AppointmentModel.find({
-        doctorId,
-        date: { $gte: today },
-        status: { $in: ["PENDING", "CONFIRMED", "IN_PROGRESS"] },
-      })
-        .select("_id")
-        .lean(),
-      AppointmentModel.aggregate<{
-        totalAppointments: number;
-        completedConsultations: number;
-      }>([
-        {
-          $match: {
-            doctorId,
-            date: { $gte: range.fromDate, $lte: range.toDate },
-            status: { $ne: "CANCELLED" },
-          },
-        },
-        {
-          $group: {
-            _id: null,
-            totalAppointments: { $sum: 1 },
-            completedConsultations: {
-              $sum: {
-                $cond: [{ $eq: ["$status", "COMPLETED"] }, 1, 0],
-              },
-            },
-          },
-        },
-        {
-          $project: {
-            _id: 0,
-            totalAppointments: 1,
-            completedConsultations: 1,
-          },
-        },
-      ]),
-      aggregatePaidRevenue(doctorId, range),
-      aggregatePaidRevenue(doctorId, previousRange),
-      DoctorModel.findOne({ userId: doctorId })
-        .select("rating reviewCount")
-        .lean(),
-    ]);
+  const daySpan =
+    (Date.parse(`${range.toDate}T00:00:00.000Z`) -
+      Date.parse(`${range.fromDate}T00:00:00.000Z`)) /
+      86_400_000 +
+    1;
+  const daily = daySpan <= 45;
+  const [core, slots, upcomingAppointments] = await Promise.all([
+    aggregateOperatorCoreAnalytics(doctorId, range, previousRange, daily),
+    Slot.find({
+      doctorId,
+      date: { $gte: range.fromDate, $lte: range.toDate },
+    })
+      .select("date startTime capacity bookedCount")
+      .lean(),
+    AppointmentModel.find({
+      doctorId,
+      date: { $gte: today },
+      status: { $in: ["PENDING", "CONFIRMED", "IN_PROGRESS"] },
+    })
+      .select("_id")
+      .lean(),
+  ]);
+  const appointments = core?.appointments ?? [];
+  const previousAppointments = core?.previousAppointments ?? [];
+  const paidPayments = core?.paidPayments ?? [];
+  const transactions = core?.transactions ?? [];
+  const appointmentSummary = core?.appointmentSummary ?? [];
+  const paidByCurrency = core?.paidByCurrency ?? [];
+  const previousPaidByCurrency = core?.previousPaidByCurrency ?? [];
+  const doctorRating = core?.doctorRating[0];
 
   const upcomingIds = upcomingAppointments.map(({ _id }) => String(_id));
   const escrowPayments = upcomingIds.length
@@ -492,7 +601,11 @@ export async function getOperatorAnalyticsData(
       uniquePatients: currentRepeatRate.uniquePatients,
       repeatPatients: currentRepeatRate.repeatPatients,
     },
-    revenueTrend: buildTrend(range, appointments, paidPayments),
+    revenueTrend: buildTrend(
+      range,
+      core?.volumeTrend ?? [],
+      core?.revenueTrend ?? [],
+    ),
     revenueByMode: [
       {
         mode: "ONLINE",

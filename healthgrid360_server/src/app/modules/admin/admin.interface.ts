@@ -18,6 +18,13 @@ export interface AdminProfileUpdate {
   settings?: Partial<AdminPlatformSettings>;
 }
 
+export interface AdminUserDirectoryQuery {
+  search?: string;
+  role: "ALL" | "PATIENT" | "OPERATOR" | "ADMIN";
+  page: number;
+  limit: number;
+}
+
 export interface AdminListQuery extends AdminDateRange {
   page: number;
   limit: number;

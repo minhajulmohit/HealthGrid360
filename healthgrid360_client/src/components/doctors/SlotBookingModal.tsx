@@ -37,9 +37,21 @@ import {
 } from "@/lib/utils/formatCurrency";
 
 const bookingResponseSchema = z.object({
-  url: z.string().url(),
-  transactionId: z.string().optional(),
+  appointment: z.object({
+    _id: z.string().optional(),
+    id: z.string().optional(),
+  }),
 });
+
+const paymentResponseSchema = z.object({
+  success: z.literal(true),
+  data: z.object({
+    gatewayUrl: z.string().url(),
+    transactionId: z.string().optional(),
+  }),
+});
+
+type PaymentGateway = "stripe" | "sslcommerz";
 
 export interface BookingSlot {
   _id: string;
@@ -91,7 +103,7 @@ function formatSlotTime(value: string) {
 function getReadableError(error: unknown): string {
   if (error instanceof ApiFetchError) return error.message;
   if (error instanceof Error) return error.message;
-  return "Unable to start Stripe Checkout. Please try again.";
+  return "Unable to start secure payment checkout. Please try again.";
 }
 
 async function readResponseError(response: Response): Promise<string> {
@@ -107,11 +119,11 @@ async function readResponseError(response: Response): Promise<string> {
   return `Booking request failed (${response.status}). Please try again.`;
 }
 
-function BookingRedirectSkeleton() {
+function BookingRedirectSkeleton({ gatewayLabel }: { gatewayLabel: string }) {
   return (
     <div
       role="status"
-      aria-label="Creating secure Stripe Checkout session"
+      aria-label={`Creating secure ${gatewayLabel} checkout session`}
       className="space-y-4 py-2"
     >
       <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-3">
@@ -128,7 +140,7 @@ function BookingRedirectSkeleton() {
       </div>
       <div className="flex items-center justify-center gap-2 rounded-xl border border-indigo-500/25 bg-indigo-500/10 px-4 py-3 text-sm text-indigo-200">
         <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-        <span>Securing your slot &amp; redirecting to Stripe Checkout…</span>
+        <span>Securing your slot &amp; redirecting to {gatewayLabel}…</span>
       </div>
     </div>
   );
@@ -158,10 +170,18 @@ function SlotBookingModalBody({
   const [patientNotes, setPatientNotes] = useState("");
   const [aiTriageSummary] = useState<string>(() => readSavedTriageSummary());
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [paymentGateway, setPaymentGateway] = useState<PaymentGateway>(
+    slot.currency === "BDT" ? "sslcommerz" : "stripe",
+  );
+  const [pendingAppointmentId, setPendingAppointmentId] = useState<string | null>(
+    null,
+  );
 
-  const formattedFee = formatCurrency(slot.fee, { currency: "USD" });
+  const formattedFee = formatCurrency(slot.fee, { currency: slot.currency });
+  const gatewayLabel =
+    paymentGateway === "stripe" ? "Stripe Checkout" : "SSLCommerz";
 
-  async function handleProceedToStripe() {
+  async function handleProceedToPayment() {
     if (!session) {
       toast.info("Please sign in as a patient to book a consultation.");
       router.push("/login");
@@ -179,33 +199,72 @@ function SlotBookingModalBody({
     setErrorMessage(null);
 
     try {
-      const response = await apiFetch("/api/appointments/book", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          slotId: slot._id,
-          doctorId: doctor.userId,
-          date: slot.date,
-          patientNotes: patientNotes.trim(),
-          symptomsLog: aiTriageSummary.trim() || undefined,
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error(await readResponseError(response));
-      }
-
-      const payload: unknown = await response.json();
-      const parsed = bookingResponseSchema.safeParse(payload);
-      if (!parsed.success) {
+      const compatibleGateway: PaymentGateway =
+        slot.currency === "BDT" ? "sslcommerz" : "stripe";
+      if (paymentGateway !== compatibleGateway) {
         throw new Error(
-          "The server did not return a valid Stripe Checkout URL.",
+          `This appointment is priced in ${slot.currency}. Select the matching payment method.`,
         );
       }
 
-      const checkoutUrl = new URL(parsed.data.url);
+      let appointmentId = pendingAppointmentId;
+      if (!appointmentId) {
+        const appointmentResponse = await apiFetch("/api/appointments", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            slotId: slot._id,
+            doctorId: doctor.userId,
+            date: slot.date,
+            patientNotes: patientNotes.trim(),
+            symptomsLog: aiTriageSummary.trim() || undefined,
+          }),
+        });
+        if (!appointmentResponse.ok) {
+          throw new Error(await readResponseError(appointmentResponse));
+        }
+        const appointmentPayload: unknown = await appointmentResponse.json();
+        const parsedAppointment =
+          bookingResponseSchema.safeParse(appointmentPayload);
+        if (!parsedAppointment.success) {
+          throw new Error("The server did not return a valid appointment.");
+        }
+        appointmentId =
+          parsedAppointment.data.appointment.id ||
+          parsedAppointment.data.appointment._id ||
+          null;
+        if (!appointmentId) {
+          throw new Error("The server did not return an appointment id.");
+        }
+        setPendingAppointmentId(appointmentId);
+      }
+
+      const paymentResponse = await apiFetch(
+        paymentGateway === "stripe"
+          ? "/api/payments/stripe"
+          : "/api/payments/sslcommerz",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            appointmentId,
+            currency: slot.currency,
+          }),
+        },
+      );
+      if (!paymentResponse.ok) {
+        throw new Error(await readResponseError(paymentResponse));
+      }
+
+      const paymentPayload: unknown = await paymentResponse.json();
+      const parsedPayment = paymentResponseSchema.safeParse(paymentPayload);
+      if (!parsedPayment.success) {
+        throw new Error("The server did not return a valid payment checkout.");
+      }
+
+      const checkoutUrl = new URL(parsedPayment.data.data.gatewayUrl);
       if (checkoutUrl.protocol !== "https:") {
-        throw new Error("Stripe Checkout URL must use HTTPS.");
+        throw new Error(`${gatewayLabel} checkout URL must use HTTPS.`);
       }
 
       if (aiTriageSummary) {
@@ -216,7 +275,7 @@ function SlotBookingModalBody({
         }
       }
 
-      toast.success("Slot reserved! Redirecting to Stripe Checkout…");
+      toast.success(`Slot reserved! Redirecting to ${gatewayLabel}…`);
       window.location.href = checkoutUrl.toString();
     } catch (error) {
       const message = getReadableError(error);
@@ -227,7 +286,7 @@ function SlotBookingModalBody({
   }
 
   if (isSubmitting) {
-    return <BookingRedirectSkeleton />;
+    return <BookingRedirectSkeleton gatewayLabel={gatewayLabel} />;
   }
 
   return (
@@ -273,7 +332,7 @@ function SlotBookingModalBody({
 
         <div className="mt-4 flex items-center justify-between border-t border-slate-800/80 pt-3">
           <span className="text-xs font-medium uppercase tracking-wider text-slate-400">
-            Consultation Fee (USD)
+            Consultation Fee ({slot.currency})
           </span>
           <span className="text-xl font-semibold tabular-nums text-white">
             {formattedFee}
@@ -285,7 +344,7 @@ function SlotBookingModalBody({
       {!session ? (
         <div className="space-y-3 rounded-xl border border-amber-400/25 bg-amber-500/10 p-4">
           <p className="text-sm text-amber-100">
-            Sign in with a patient account to continue to Stripe payment.
+            Sign in with a patient account to continue to payment.
           </p>
           <Button
             asChild
@@ -314,6 +373,38 @@ function SlotBookingModalBody({
               </p>
             </div>
           )}
+
+          <div className="space-y-2">
+            <label
+              htmlFor="booking-payment-gateway"
+              className="text-sm font-medium text-slate-200"
+            >
+              Payment method
+            </label>
+            <select
+              id="booking-payment-gateway"
+              value={paymentGateway}
+              onChange={(event) => {
+                const value = event.currentTarget.value;
+                if (value === "stripe" || value === "sslcommerz") {
+                  setPaymentGateway(value);
+                }
+              }}
+              disabled={Boolean(pendingAppointmentId)}
+              className="h-10 w-full rounded-lg border border-slate-800 bg-slate-950/70 px-3 text-sm text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/40 disabled:cursor-not-allowed disabled:opacity-70"
+            >
+              <option value="stripe" disabled={slot.currency !== "USD"}>
+                Stripe · USD ($)
+              </option>
+              <option value="sslcommerz" disabled={slot.currency !== "BDT"}>
+                SSLCommerz · BDT (৳)
+              </option>
+            </select>
+            <p className="text-xs leading-5 text-slate-400">
+              This slot is priced in {slot.currency}; only its matching gateway
+              is enabled so the displayed fee is never silently converted.
+            </p>
+          </div>
 
           <div className="space-y-2">
             <label
@@ -348,17 +439,18 @@ function SlotBookingModalBody({
           <Button
             type="button"
             disabled={isSubmitting}
-            onClick={() => void handleProceedToStripe()}
+            onClick={() => void handleProceedToPayment()}
             className="h-11 w-full bg-indigo-500 text-sm font-semibold text-white shadow-lg shadow-indigo-950/40 transition hover:bg-indigo-400"
           >
             <CreditCard className="size-4" aria-hidden="true" />
-            Proceed to Stripe Payment · {formattedFee}
+            Continue with {paymentGateway === "stripe" ? "Stripe" : "SSLCommerz"} ·{" "}
+            {formattedFee}
           </Button>
 
           <p className="flex items-center justify-center gap-1.5 text-center text-[11px] text-slate-500">
             <Lock className="size-3" aria-hidden="true" />
-            Encrypted payment handled by Stripe. Anti-collision verified
-            server-side.
+            Encrypted payment handled by {paymentGateway === "stripe" ? "Stripe" : "SSLCommerz"}.
+            Anti-collision verified server-side.
           </p>
         </>
       )}
@@ -386,7 +478,9 @@ export function SlotBookingModal({
           <div className="flex items-center gap-2">
             <Badge className="border-indigo-400/30 bg-indigo-500/15 text-[11px] font-medium text-indigo-200">
               <ShieldCheck className="size-3.5" aria-hidden="true" />
-              Stripe Verified Checkout
+              {slot?.currency === "BDT"
+                ? "SSLCommerz Verified Checkout"
+                : "Stripe Verified Checkout"}
             </Badge>
           </div>
           <DialogTitle className="text-xl font-semibold tracking-tight text-white">
@@ -394,7 +488,7 @@ export function SlotBookingModal({
           </DialogTitle>
           <DialogDescription className="text-sm text-slate-400">
             Add your symptoms or notes below. Your slot is protected against
-            double-booking before redirecting to Stripe.
+            double-booking before secure payment.
           </DialogDescription>
         </div>
 

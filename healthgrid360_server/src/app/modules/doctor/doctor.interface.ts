@@ -66,6 +66,8 @@ export interface DoctorSearchQuery {
   maxFee?: number;
   location?: string;
   rating?: number;
+  sortBy?: "fee" | "rating";
+  sortOrder?: "asc" | "desc";
   skip: number;
   limit: number;
 }

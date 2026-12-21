@@ -6,6 +6,7 @@ import {
   CalendarDays,
   CheckCircle2,
   ClipboardPlus,
+  Download,
   Clock3,
   FileHeart,
   Play,
@@ -33,6 +34,9 @@ type PatientQueueTableProps = {
   onViewSymptoms: (appointment: QueueAppointment) => void;
   onPrescribe: (appointment: QueueAppointment) => void;
   onCancel: (appointment: QueueAppointment) => void;
+  updatingAttendanceAppointmentId: string;
+  onAttendanceToggle: (appointment: QueueAppointment) => void;
+  onDownloadNote: (appointment: QueueAppointment) => void;
 };
 
 const statusStyles: Record<AppointmentStatus, string> = {
@@ -96,6 +100,9 @@ export function PatientQueueTable({
   onViewSymptoms,
   onPrescribe,
   onCancel,
+  updatingAttendanceAppointmentId,
+  onAttendanceToggle,
+  onDownloadNote,
 }: PatientQueueTableProps) {
   if (appointments.length === 0) {
     return (
@@ -122,6 +129,7 @@ export function PatientQueueTable({
           <TableHead className="min-w-48">Time slot &amp; mode</TableHead>
           <TableHead className="min-w-36">Health log</TableHead>
           <TableHead className="min-w-40">Progress</TableHead>
+          <TableHead className="min-w-40">Attendance</TableHead>
           <TableHead className="min-w-52 text-right">Actions</TableHead>
         </TableRow>
       </TableHeader>
@@ -149,6 +157,13 @@ export function PatientQueueTable({
             appointment.paymentStatus !== "PAID";
           const statusSelectLabel = `Update ${patientName}'s consultation progress`;
           const isUpdating = updatingAppointmentId === appointment.id;
+          const isUpdatingAttendance =
+            updatingAttendanceAppointmentId === appointment.id;
+          const canMarkAttendance = [
+            "CONFIRMED",
+            "IN_PROGRESS",
+            "COMPLETED",
+          ].includes(appointment.status);
 
           return (
             <TableRow
@@ -271,6 +286,39 @@ export function PatientQueueTable({
                   ))}
                 </Select>
               </TableCell>
+              <TableCell>
+                <Badge
+                  variant="outline"
+                  className={
+                    appointment.attendanceStatus === "ATTENDED"
+                      ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
+                      : appointment.attendanceStatus === "NO_SHOW"
+                        ? "border-rose-500/25 bg-rose-500/10 text-rose-800 dark:text-rose-300"
+                        : "border-slate-300 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400"
+                  }
+                >
+                  {appointment.attendanceStatus?.replace("_", " ") ??
+                    "Not marked"}
+                </Badge>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="mt-1 h-8 gap-1 px-2 text-xs"
+                  disabled={!canMarkAttendance || isUpdatingAttendance}
+                  onClick={() => onAttendanceToggle(appointment)}
+                  aria-label={`Toggle attendance for ${patientName}`}
+                >
+                  {isUpdatingAttendance ? (
+                    <Clock3 className="size-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                  )}
+                  {appointment.attendanceStatus === "ATTENDED"
+                    ? "Mark no-show"
+                    : "Mark attended"}
+                </Button>
+              </TableCell>
               <TableCell className="text-right">
                 <div className="flex flex-col items-stretch justify-end gap-2 sm:flex-row">
                   {canStart ? (
@@ -319,6 +367,19 @@ export function PatientQueueTable({
                       ? "Prescription issued"
                       : "Prescribe & notes"}
                   </Button>
+                  {appointment.prescription && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => onDownloadNote(appointment)}
+                      className="gap-1.5"
+                      aria-label={`Download consultation note for ${patientName}`}
+                    >
+                      <Download className="size-3.5" aria-hidden="true" />
+                      Download note
+                    </Button>
+                  )}
                   {canCancel && (
                     <Button
                       type="button"

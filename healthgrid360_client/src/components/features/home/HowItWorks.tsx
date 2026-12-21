@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import {
-  Calendar,
+  CalendarDays,
+  CreditCard,
+  Search,
   Sparkles,
-  Stethoscope,
-  UserCheck,
+  Video,
   type LucideIcon,
 } from "lucide-react";
 
@@ -18,24 +19,31 @@ const steps: {
 }[] = [
   {
     number: "01",
-    title: "Search & Triage",
+    title: "Search Specialist",
     description:
-      "Search for a specialist or use AI triage for preliminary symptom guidance.",
-    Icon: UserCheck,
+      "Browse verified specialists by their specialty, location, and care options.",
+    Icon: Search,
   },
   {
     number: "02",
-    title: "Select Verified Slot",
+    title: "Select Time Slot",
     description:
-      "Choose an available appointment time with a verified specialist.",
-    Icon: Calendar,
+      "Choose an available time that fits your schedule and consultation needs.",
+    Icon: CalendarDays,
   },
   {
     number: "03",
-    title: "Book & Get Care",
+    title: "Complete Payment",
     description:
-      "Confirm your booking and meet your specialist by telehealth or in person.",
-    Icon: Stethoscope,
+      "Securely complete the appointment payment to confirm your booking.",
+    Icon: CreditCard,
+  },
+  {
+    number: "04",
+    title: "Join Consultation / Telehealth",
+    description:
+      "Meet your specialist in person or join your scheduled telehealth consultation.",
+    Icon: Video,
   },
 ];
 
@@ -77,7 +85,7 @@ export function HowItWorks() {
         >
           <div className="inline-flex items-center gap-2 rounded-full border border-teal-200/80 bg-white/70 px-4 py-2 text-xs font-semibold tracking-[0.14em] text-teal-800 shadow-sm backdrop-blur-md dark:border-teal-500/20 dark:bg-slate-900/70 dark:text-teal-200">
             <Sparkles className="size-3.5" aria-hidden="true" />
-            3-STEP CARE WORKFLOW
+            4-STEP CARE WORKFLOW
           </div>
           <h2
             id="how-it-works-heading"
@@ -94,7 +102,7 @@ export function HowItWorks() {
         <div className="relative mt-14 lg:mt-20">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute left-[16.66%] right-[16.66%] top-5 hidden h-px bg-gradient-to-r from-teal-300/20 via-teal-500 to-cyan-400/20 lg:block"
+            className="pointer-events-none absolute left-[12.5%] right-[12.5%] top-5 hidden h-px bg-gradient-to-r from-teal-300/20 via-teal-500 to-cyan-400/20 lg:block"
           >
             <motion.div
               initial={{ scaleX: prefersReducedMotion ? 1 : 0 }}
@@ -106,7 +114,7 @@ export function HowItWorks() {
           </div>
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute left-[16.66%] right-[16.66%] top-[13px] hidden items-center justify-between lg:flex"
+            className="pointer-events-none absolute left-[12.5%] right-[12.5%] top-[13px] hidden items-center justify-between lg:flex"
           >
             {steps.map((step) => (
               <span
@@ -116,7 +124,7 @@ export function HowItWorks() {
             ))}
           </div>
 
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {steps.map(({ number, title, description, Icon }, index) => (
               <motion.article
                 key={number}

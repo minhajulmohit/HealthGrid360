@@ -5,6 +5,7 @@ import { validateRequest } from "../../middlewares/validateRequest.js";
 import {
   getMyAppointments,
   getOperatorQueue,
+  patchAppointmentAttendance,
   patchAppointmentCancellation,
   patchAppointmentPrescription,
   patchAppointmentStatus,
@@ -14,6 +15,7 @@ import {
 } from "./appointment.controller.js";
 import {
   appointmentIdValidation,
+  appointmentAttendanceValidation,
   appointmentPrescriptionValidation,
   createAppointmentValidation,
   operatorAppointmentCancellationValidation,
@@ -56,6 +58,14 @@ appointmentRouter.patch(
   requireActiveOperator,
   validateRequest(updateAppointmentStatusValidation),
   patchAppointmentStatus,
+);
+appointmentRouter.patch(
+  "/:id/attendance",
+  requireAuth,
+  requireRole("OPERATOR"),
+  requireActiveOperator,
+  validateRequest(appointmentAttendanceValidation),
+  patchAppointmentAttendance,
 );
 appointmentRouter.patch(
   "/:id/prescription",

@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import {
@@ -13,6 +14,7 @@ import {
   ShieldCheck,
   Sparkles,
   Stethoscope,
+  type LucideIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -21,6 +23,12 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ApiFetchError, apiFetchPublic } from "@/lib/api-client";
+import {
+  departmentListResponseSchema,
+  type MedicalDepartment,
+} from "@/lib/departments";
 
 const features = [
   {
@@ -46,14 +54,36 @@ const features = [
   },
 ];
 
-const specialties = [
-  { name: "Cardiology", Icon: HeartPulse, color: "text-rose-300" },
-  { name: "Neurology", Icon: Brain, color: "text-violet-300" },
-  { name: "Pediatrics", Icon: Baby, color: "text-sky-300" },
-  { name: "Orthopedics", Icon: Bone, color: "text-amber-300" },
-  { name: "Dermatology", Icon: ScanFace, color: "text-emerald-300" },
-  { name: "General Medicine", Icon: Stethoscope, color: "text-teal-300" },
-];
+const specialtyVisuals: Record<
+  string,
+  { Icon: LucideIcon; color: string }
+> = {
+  cardiology: { Icon: HeartPulse, color: "text-rose-500 dark:text-rose-300" },
+  dermatology: {
+    Icon: ScanFace,
+    color: "text-emerald-600 dark:text-emerald-300",
+  },
+  "general-medicine": {
+    Icon: Stethoscope,
+    color: "text-teal-600 dark:text-teal-300",
+  },
+  neurology: {
+    Icon: Brain,
+    color: "text-violet-600 dark:text-violet-300",
+  },
+  orthopedics: {
+    Icon: Bone,
+    color: "text-amber-600 dark:text-amber-300",
+  },
+  pediatrics: { Icon: Baby, color: "text-sky-600 dark:text-sky-300" },
+};
+
+function getSpecialtyErrorMessage(error: unknown) {
+  if (error instanceof ApiFetchError) return error.message;
+  return error instanceof Error
+    ? error.message
+    : "Unable to load medical specialties.";
+}
 
 export function CoreFeatures() {
   const prefersReducedMotion = useReducedMotion();
@@ -124,6 +154,52 @@ export function CoreFeatures() {
 
 export function SpecialtyGrid() {
   const prefersReducedMotion = useReducedMotion();
+  const [specialties, setSpecialties] = useState<MedicalDepartment[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadSpecialties() {
+      try {
+        const response = await apiFetchPublic("/api/departments", {
+          signal: controller.signal,
+        });
+        if (!response.ok) {
+          const payload: unknown = await response.json().catch(() => null);
+          const message =
+            typeof payload === "object" &&
+            payload !== null &&
+            "message" in payload &&
+            typeof payload.message === "string"
+              ? payload.message
+              : `Specialty request failed (${response.status}).`;
+          throw new Error(message);
+        }
+
+        const payload: unknown = await response.json();
+        const result = departmentListResponseSchema.safeParse(payload);
+        if (!result.success) {
+          throw new Error("The specialties API returned an invalid response.");
+        }
+
+        if (!controller.signal.aborted) {
+          setSpecialties(result.data.departments);
+          setLoadError(null);
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setLoadError(getSpecialtyErrorMessage(error));
+        }
+      } finally {
+        if (!controller.signal.aborted) setIsLoading(false);
+      }
+    }
+
+    void loadSpecialties();
+    return () => controller.abort();
+  }, []);
 
   return (
     <section
@@ -152,17 +228,46 @@ export function SpecialtyGrid() {
           </Link>
         </div>
 
-        <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          {specialties.map(({ name, Icon, color }, index) => (
+        {isLoading ? (
+          <div
+            aria-label="Loading medical specialties"
+            aria-busy="true"
+            className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6"
+          >
+            {Array.from({ length: 6 }, (_, index) => (
+              <Skeleton key={index} className="h-36 rounded-2xl" />
+            ))}
+          </div>
+        ) : loadError ? (
+          <p
+            role="alert"
+            className="mt-8 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-400/20 dark:bg-rose-400/5 dark:text-rose-200"
+          >
+            {loadError}
+          </p>
+        ) : specialties.length === 0 ? (
+          <p className="mt-8 rounded-xl border border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
+            No specialties are available right now.
+          </p>
+        ) : (
+          <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            {specialties.map((specialty, index) => {
+              const visual = specialtyVisuals[specialty.slug] ?? {
+                Icon: Stethoscope,
+                color: "text-teal-600 dark:text-teal-300",
+              };
+              const { Icon, color } = visual;
+
+              return (
             <motion.div
-              key={name}
+              key={specialty._id}
               initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.25 }}
               transition={{ duration: 0.35, delay: index * 0.05 }}
             >
               <Link
-                href={`/doctors?department=${encodeURIComponent(name)}`}
+                href={`/doctors?department=${encodeURIComponent(specialty.name)}`}
                 className="group block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400"
               >
                 <Card className="h-full rounded-2xl border border-slate-200 bg-slate-50 py-0 text-slate-900 transition duration-200 group-hover:-translate-y-1 group-hover:border-teal-400/50 group-hover:bg-white dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-100 dark:group-hover:border-teal-400/35 dark:group-hover:bg-slate-900">
@@ -173,13 +278,23 @@ export function SpecialtyGrid() {
                         aria-hidden="true"
                       />
                     </span>
-                    <span className="text-sm font-semibold">{name}</span>
+                    <span className="text-sm font-semibold">{specialty.name}</span>
+                    {typeof specialty.doctorCount === "number" && (
+                      <span className="text-xs text-slate-500 dark:text-slate-400">
+                        {specialty.doctorCount}{" "}
+                        {specialty.doctorCount === 1
+                          ? "verified specialist"
+                          : "verified specialists"}
+                      </span>
+                    )}
                   </CardContent>
                 </Card>
               </Link>
             </motion.div>
-          ))}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </section>
   );

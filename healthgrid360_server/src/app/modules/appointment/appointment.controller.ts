@@ -10,6 +10,7 @@ import {
   issueAppointmentPrescription,
   listOperatorQueue,
   listPatientAppointments,
+  setAppointmentAttendance,
   updateAppointmentStatus,
 } from "./appointment.service.js";
 
@@ -67,6 +68,17 @@ export const patchAppointmentStatus: RequestHandler = catchAsync(
       routeParam(request, "id"),
       request.body.status,
       authenticated(request),
+    );
+    return sendResponse(response, 200, { appointment });
+  },
+);
+
+export const patchAppointmentAttendance: RequestHandler = catchAsync(
+  async (request, response) => {
+    const appointment = await setAppointmentAttendance(
+      routeParam(request, "id"),
+      request.body.status,
+      authenticated(request).doctorId,
     );
     return sendResponse(response, 200, { appointment });
   },

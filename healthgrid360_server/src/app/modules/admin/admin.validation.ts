@@ -12,6 +12,20 @@ export const doctorDirectoryQuerySchema = z.object({
   }),
 });
 
+export const userDirectoryQuerySchema = z.object({
+  query: z.object({
+    search: z.string().trim().max(120).optional(),
+    role: z.enum(["ALL", "PATIENT", "OPERATOR", "ADMIN"]).default("ALL"),
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(20),
+  }),
+});
+
+export const userRoleUpdateSchema = z.object({
+  params: z.object({ id: objectIdSchema }),
+  body: z.object({ role: z.enum(["PATIENT", "OPERATOR", "ADMIN"]) }),
+});
+
 export const doctorVerificationUpdateSchema = z.object({
   params: z.object({ id: objectIdSchema }),
   body: z

@@ -12,6 +12,21 @@ export const createSupportTicketSchema = z.object({
     .strict(),
 });
 
+export const updateSupportTicketStatusSchema = z.object({
+  params: z.object({
+    ticketId: z.string().regex(/^[a-f\d]{24}$/i, "Invalid ticket identifier."),
+  }),
+  body: z
+    .object({
+      status: z.enum(["OPEN", "IN_PROGRESS", "RESOLVED"]),
+    })
+    .strict(),
+});
+
 export type CreateSupportTicketInput = z.infer<
   typeof createSupportTicketSchema
+>["body"];
+
+export type UpdateSupportTicketStatusInput = z.infer<
+  typeof updateSupportTicketStatusSchema
 >["body"];
