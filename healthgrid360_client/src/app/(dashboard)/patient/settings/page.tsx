@@ -160,6 +160,18 @@ export default function PatientSettingsPage() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  async function syncAuthImage(image: string | null) {
+    try {
+      const { error } = await authClient.updateUser({ image });
+      if (error) throw new Error(error.message || "Unable to update account avatar.");
+      return true;
+    } catch (error) {
+      console.error("Updating the account avatar failed", error);
+      toast.warning("Photo saved. Refresh the page if your account avatar does not update.");
+      return false;
+    }
+  }
+
   // Sync #notifications hash with active tab
   useEffect(() => {
     const syncHash = () => {
@@ -366,8 +378,28 @@ export default function PatientSettingsPage() {
         throw new Error("Upload service did not return a valid image URL.");
       }
 
+      let profileResponse = await apiFetch("/api/patient/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ image: data.imageUrl }),
+      });
+      if (profileResponse.status === 404) {
+        profileResponse = await apiFetch("/api/users/me", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ image: data.imageUrl }),
+        });
+      }
+      if (!profileResponse.ok) {
+        const errorBody = await profileResponse.json().catch(() => null);
+        throw new Error(errorBody?.message || "Could not save your profile photo.");
+      }
+
       setForm((prev) => ({ ...prev, image: data.imageUrl }));
-      toast.success("Photo uploaded! Click Save Changes to update your profile.");
+      const authImageSynced = await syncAuthImage(data.imageUrl);
+      if (authImageSynced) {
+        toast.success("Photo uploaded and saved to your profile.");
+      }
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "Failed to upload photo.";
@@ -439,7 +471,10 @@ export default function PatientSettingsPage() {
       }
 
       storeAccessibilityPreferences(form.accessibilityPreferences);
-      toast.success("Profile updated successfully!");
+      const authImageSynced = await syncAuthImage(payload.image);
+      if (authImageSynced) {
+        toast.success("Profile updated successfully!");
+      }
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "Could not save your changes.";
@@ -586,7 +621,11 @@ export default function PatientSettingsPage() {
                   <div className="flex items-center gap-4">
                     <Avatar className="size-16 border border-teal-200 bg-teal-50 dark:border-teal-400/25 dark:bg-teal-500/10">
                       {form.image && (
-                        <AvatarImage src={form.image} alt={form.name || "Patient"} />
+                        <AvatarImage
+                          src={form.image}
+                          alt={form.name || "Patient"}
+                          referrerPolicy="no-referrer"
+                        />
                       )}
                       <AvatarFallback className="text-base font-semibold text-teal-700 dark:text-teal-300">
                         {getInitials(form.name)}

@@ -788,7 +788,11 @@ function AiAssistantChatInner() {
                     </div>
                     <Avatar className="mt-0.5 size-8 shrink-0 border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800">
                       {session?.user.image && (
-                        <AvatarImage src={session.user.image} alt="" />
+                        <AvatarImage
+                          src={session.user.image}
+                          alt=""
+                          referrerPolicy="no-referrer"
+                        />
                       )}
                       <AvatarFallback className="bg-transparent text-[10px] font-semibold text-slate-700 dark:text-slate-200">
                         {userInitials || <UserRound className="size-4" />}

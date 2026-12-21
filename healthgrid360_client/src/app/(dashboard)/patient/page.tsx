@@ -451,7 +451,11 @@ export default function PatientOverviewPage() {
         <div className="flex items-center gap-4">
           <Avatar className="size-14 border border-teal-200 ring-2 ring-teal-500/15 dark:border-teal-500/30">
             {session?.user?.image && (
-              <AvatarImage src={session.user.image} alt={patientName} />
+              <AvatarImage
+                src={session.user.image}
+                alt={patientName}
+                referrerPolicy="no-referrer"
+              />
             )}
             <AvatarFallback className="bg-teal-50 text-base font-semibold text-teal-800 dark:bg-teal-500/15 dark:text-teal-200">
               {getInitials(patientName)}

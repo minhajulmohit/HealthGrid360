@@ -28,8 +28,14 @@ function toSafeAmount(amount: number | string | null | undefined): number {
 export function resolveCurrency(
   options?: FormatCurrencyOptions,
 ): CurrencyCode {
-  // Keep the public platform consistently priced in USD.
-  void options;
+  const gateway = options?.gateway?.toString().trim().toLowerCase();
+  if (gateway === "stripe") return "USD";
+  if (gateway === "sslcommerz") return "BDT";
+
+  const currency = options?.currency?.toString().trim().toUpperCase();
+  if (currency === "BDT") return "BDT";
+  if (currency === "USD") return "USD";
+
   return "USD";
 }
 

@@ -241,7 +241,7 @@ until credentials and callback URLs for the selected provider are configured.
 
 | Method | Path | Access | Behavior |
 | --- | --- | --- | --- |
-| GET | `/api/admin/analytics` | Admin | Use a MongoDB aggregation pipeline (`$match`, `$group`, `$project`) for revenue and doctor-performance analytics. |
+| GET | `/api/admin/analytics` | Admin | Return user, doctor, and appointment totals; paid revenue by currency and gateway; a 12-month revenue trend; consultation distribution by specialty; and top doctors, using MongoDB aggregations. |
 | GET | `/api/admin/transactions` | Admin | Return an audit log of all payments. |
 | GET | `/api/admin/doctors` | Admin | Search and paginate doctor profiles by name, contact, BMDC number, department, and review status; includes directory metrics. |
 | PATCH | `/api/admin/doctors/:id/verify` | Admin | Approve a doctor (and notify them) or reject the application with an audit reason. |

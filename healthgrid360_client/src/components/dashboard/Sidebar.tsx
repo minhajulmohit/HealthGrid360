@@ -156,7 +156,13 @@ export function Sidebar({
       <div className="border-t border-slate-200 p-3 dark:border-slate-800/80">
         <div className="mb-2 flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950/60">
           <Avatar className="size-9 ring-1 ring-teal-200 dark:ring-teal-500/30">
-            {user.image && <AvatarImage src={user.image} alt="" />}
+            {user.image && (
+              <AvatarImage
+                src={user.image}
+                alt=""
+                referrerPolicy="no-referrer"
+              />
+            )}
             <AvatarFallback className="bg-teal-50 text-xs font-semibold text-teal-800 dark:bg-teal-950 dark:text-teal-200">
               {getInitials(user.name)}
             </AvatarFallback>

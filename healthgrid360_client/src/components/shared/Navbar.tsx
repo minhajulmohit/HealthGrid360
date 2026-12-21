@@ -322,6 +322,7 @@ export function Navbar() {
               <AvatarImage
                 src={user.image}
                 alt={`${user.name || "User"} profile`}
+                referrerPolicy="no-referrer"
               />
             )}
             <AvatarFallback>{initials(user.name || user.email)}</AvatarFallback>
@@ -458,6 +459,7 @@ export function Navbar() {
                         <AvatarImage
                           src={user.image}
                           alt={`${user.name || "User"} profile`}
+                          referrerPolicy="no-referrer"
                         />
                       )}
                       <AvatarFallback>
