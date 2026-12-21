@@ -108,7 +108,9 @@ export async function listDoctorSlots(doctorId: string) {
     verificationStatus: "APPROVED",
   });
   if (!activeDoctor) return [];
-  return Slot.find({ doctorId }).sort({ date: 1, startTime: 1 }).lean();
+  return Slot.find({ doctorId, currency: "USD" })
+    .sort({ date: 1, startTime: 1 })
+    .lean();
 }
 
 export async function createSlot(input: CreateSlotInput, auth: AuthContext) {

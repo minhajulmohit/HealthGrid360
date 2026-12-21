@@ -39,9 +39,9 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ApiFetchError, apiFetch } from "@/lib/api-client";
+import { ApiFetchError } from "@/lib/api-client";
 import { storeAiTriageSummary } from "@/lib/ai-triage";
-import { useSession } from "@/lib/auth-client";
+import { getApiAccessToken, useSession } from "@/lib/auth-client";
 
 const departmentEnum = z.enum([
   "Cardiology",
@@ -205,6 +205,18 @@ async function readResponseError(response: Response): Promise<string> {
     return body.message;
   }
   return `AI triage request failed (${response.status}). Please try again.`;
+}
+
+async function postAiAssistant(requestBody: Record<string, unknown>) {
+  const token = await getApiAccessToken();
+  return fetch("/api/ai-assistant", {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${token}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify(requestBody),
+  });
 }
 
 function TriageTypingSkeleton() {
@@ -583,20 +595,12 @@ function AiAssistantChatInner() {
           ? { symptoms, history: recentHistory }
           : { symptoms };
 
-      let response = await apiFetch("/api/ai-assistant", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(requestBody),
-      });
+      let response = await postAiAssistant(requestBody);
 
       if (!response.ok) {
         const errorText = await readResponseError(response);
         if (recentHistory.length > 0 && errorText.includes("history")) {
-          response = await apiFetch("/api/ai-assistant", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ symptoms }),
-          });
+          response = await postAiAssistant({ symptoms });
           if (!response.ok) {
             throw new Error(await readResponseError(response));
           }
