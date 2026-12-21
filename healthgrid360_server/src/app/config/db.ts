@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { AppointmentModel } from "../modules/appointment/appointment.model.js";
+import { Slot } from "../modules/slot/slot.model.js";
 
 const ACTIVE_APPOINTMENT_STATUSES = [
   "PENDING",
@@ -21,6 +22,18 @@ export class AppointmentIndexPreflightError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "AppointmentIndexPreflightError";
+  }
+}
+
+async function migrateLegacySlotCurrencies() {
+  const result = await Slot.collection.updateMany(
+    { currency: "BDT" },
+    { $set: { currency: "USD" } },
+  );
+  if (result.modifiedCount > 0) {
+    console.info(
+      `Migrated ${result.modifiedCount} legacy slot(s) to USD without changing their fee amounts.`,
+    );
   }
 }
 
@@ -98,6 +111,7 @@ export async function connectDatabase() {
   const dbName = process.env.MONGODB_DATABASE || "HealthGrid360";
   await mongoose.connect(uri, { dbName });
   try {
+    await migrateLegacySlotCurrencies();
     await initializeAppointmentIndexes();
   } catch (error) {
     try {
