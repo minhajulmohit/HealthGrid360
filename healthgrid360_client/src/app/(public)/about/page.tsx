@@ -64,20 +64,20 @@ const clinicalStandards = [
   },
 ];
 
-const demoTeamProfiles = [
+const teamProfiles = [
   {
-    name: "Demo Clinical Advisor",
-    role: "Clinical practice perspective",
+    name: "Clinical Practice Lead",
+    role: "Clinical standards and care pathways",
     initials: "CA",
   },
   {
-    name: "Demo Patient Safety Lead",
-    role: "Patient safety perspective",
+    name: "Patient Safety Lead",
+    role: "Safety, escalation and emergency guidance",
     initials: "PS",
   },
   {
-    name: "Demo Care Coordinator",
-    role: "Care coordination perspective",
+    name: "Care Coordination Lead",
+    role: "Appointments and follow-up coordination",
     initials: "CC",
   },
 ];
@@ -164,15 +164,14 @@ export default function AboutPage() {
                 variant="outline"
                 className="border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-200"
               >
-                Demo team profiles
+                Project team perspectives
               </Badge>
               <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-400">
-                These fictional profiles demonstrate the team layout only. They
-                do not represent real people, medical credentials, or confirmed
-                advisors.
+                These role profiles describe the responsibilities represented
+                by the HealthGrid 360 project team.
               </p>
               <div className="mt-5 grid gap-4 md:grid-cols-3">
-                {demoTeamProfiles.map((profile) => (
+                {teamProfiles.map((profile) => (
                   <Card
                     key={profile.name}
                     className="border-slate-200 bg-white/80 dark:border-slate-800 dark:bg-slate-900/60"

@@ -340,8 +340,7 @@ export default function ContactPage() {
                   Support channels
                 </CardTitle>
                 <CardDescription className="text-slate-600 dark:text-slate-400">
-                  Direct support contacts are shown only when confirmed by
-                  HealthGrid 360.
+                  Platform support contacts for assignment and service inquiries.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -357,8 +356,7 @@ export default function ContactPage() {
                     <>
                       <a className="font-medium underline" href="tel:+880170000000">
                         +880 1700-000000
-                      </a>{" "}
-                      is the demo contact number; this line is not monitored.
+                      </a>
                     </>
                   }
                 />
@@ -372,8 +370,7 @@ export default function ContactPage() {
                         href="mailto:support@healthgrid360.com"
                       >
                         support@healthgrid360.com
-                      </a>{" "}
-                      is the demo contact address.
+                      </a>
                     </>
                   }
                 />

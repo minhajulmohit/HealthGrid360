@@ -67,6 +67,12 @@ export async function bookAppointmentWithStripe(
   if (!Number.isFinite(fee) || fee <= 0) {
     throw new AppError("The selected slot does not have a valid consultation fee.", 400);
   }
+  if (slot.currency !== "USD") {
+    throw new AppError(
+      "Stripe booking requires a USD-priced slot. Use SSLCommerz for BDT slots.",
+      400,
+    );
+  }
 
   const doctor = await DoctorModel.findOne({
     userId: slot.doctorId,
