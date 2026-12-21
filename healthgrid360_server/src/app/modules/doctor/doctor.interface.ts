@@ -8,7 +8,7 @@ export interface Doctor {
   qualifications: string[];
   experienceYears?: number;
   consultationFee: number;
-  currency?: "USD" | "BDT";
+  currency?: "USD";
   location?: string;
   bio?: string;
   bmdcNumber?: string;
@@ -43,7 +43,7 @@ export interface CreateDoctorInput {
   phoneNumber?: string;
   experienceYears?: number;
   consultationFee: number;
-  currency?: "USD" | "BDT";
+  currency?: "USD";
   location?: string;
   bio?: string;
   bmdcNumber?: string;
@@ -82,7 +82,7 @@ export interface AvailableSlot {
   startTime: string;
   endTime: string;
   fee: number;
-  currency: "BDT" | "USD";
+  currency: "USD";
   mode: "ONLINE" | "IN_PERSON";
   capacity: number;
   bookedCount: number;

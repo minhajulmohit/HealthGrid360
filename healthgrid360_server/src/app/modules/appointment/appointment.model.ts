@@ -49,7 +49,7 @@ const appointmentSchema = new Schema<AppointmentDocument>(
     fee: { type: Number, required: true, min: 0.01 },
     currency: {
       type: String,
-      enum: ["USD", "BDT"],
+      enum: ["USD"],
       required: true,
       default: "USD",
     },

@@ -36,7 +36,6 @@ import {
   userRoleUpdateSchema,
 } from "../src/app/modules/admin/admin.validation.js";
 import {
-  initiateSslCommerzPaymentValidation,
   initiateStripePaymentValidation,
   verifyPaymentReturnValidation,
   verifyStripeValidation,
@@ -613,7 +612,7 @@ test("slot validation accepts a valid consultation time window", () => {
       startTime: "14:00",
       endTime: "14:30",
       fee: 1000,
-      currency: "BDT",
+      currency: "USD",
       mode: "ONLINE",
       capacity: 1,
     },
@@ -630,7 +629,7 @@ test("slot schedule updates validate dates, fees, and interval order", () => {
       startTime: "14:00",
       endTime: "14:30",
       fee: 1000,
-      currency: "BDT",
+      currency: "USD",
       mode: "ONLINE",
       capacity: 1,
     },
@@ -642,7 +641,7 @@ test("slot schedule updates validate dates, fees, and interval order", () => {
       startTime: "14:30",
       endTime: "14:00",
       fee: 1000,
-      currency: "BDT",
+      currency: "USD",
       mode: "ONLINE",
       capacity: 1,
     },
@@ -797,7 +796,7 @@ test("profile completeness reports required medical fields and accepts a complet
       "BMDC Registration Number",
       "BMDC Certificate Document Link",
       "Educational Degrees",
-      "Default Consultation Fee (BDT)",
+      "Default Consultation Fee (USD)",
     ],
   });
 });
@@ -862,8 +861,16 @@ test("user model uses the ObjectId format stored by Better Auth MongoDB", () => 
   assert.equal(UserModel.schema.path("wishlist")?.instance, "Array");
 });
 
-test("payment booking and verification endpoints reject missing authentication", async () => {
-  const [bookRes, verifyStripeRes, verifyReturnRes, stripeInitRes, sslInitRes] = await Promise.all([
+test("Stripe checkout and verification endpoints require authentication", async () => {
+  const [
+    bookRes,
+    verifyStripeRes,
+    verifyReturnRes,
+    stripeCheckoutRes,
+    oldStripeRouteRes,
+    oldInitiateRouteRes,
+    sslInitRes,
+  ] = await Promise.all([
     fetch(`${baseUrl}/api/appointments/book`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -871,6 +878,14 @@ test("payment booking and verification endpoints reject missing authentication",
     }),
     fetch(`${baseUrl}/api/payments/verify-stripe?session_id=cs_test_123`),
     fetch(`${baseUrl}/api/payments/verify?session_id=cs_test_123`),
+    fetch(`${baseUrl}/api/payments/stripe/create-checkout-session`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        appointmentId: "507f1f77bcf86cd799439011",
+        currency: "USD",
+      }),
+    }),
     fetch(`${baseUrl}/api/payments/stripe`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -879,21 +894,25 @@ test("payment booking and verification endpoints reject missing authentication",
         currency: "USD",
       }),
     }),
+    fetch(`${baseUrl}/api/payments/initiate`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ appointmentId: "507f1f77bcf86cd799439011" }),
+    }),
     fetch(`${baseUrl}/api/payments/sslcommerz`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        appointmentId: "507f1f77bcf86cd799439011",
-        currency: "BDT",
-      }),
+      body: JSON.stringify({ appointmentId: "507f1f77bcf86cd799439011" }),
     }),
   ]);
 
   assert.equal(bookRes.status, 401);
   assert.equal(verifyStripeRes.status, 401);
   assert.equal(verifyReturnRes.status, 401);
-  assert.equal(stripeInitRes.status, 401);
-  assert.equal(sslInitRes.status, 401);
+  assert.equal(stripeCheckoutRes.status, 401);
+  assert.equal(oldStripeRouteRes.status, 404);
+  assert.equal(oldInitiateRouteRes.status, 404);
+  assert.equal(sslInitRes.status, 404);
 });
 
 test("Stripe webhook route accepts raw JSON and rejects missing signature header", async () => {
@@ -933,16 +952,10 @@ test("Stripe validations and transaction ID generator match Assignment 10 specs"
       currency: "USD",
     },
   });
-  const stripeBdt = initiateStripePaymentValidation.safeParse({
+  const nonUsdStripe = initiateStripePaymentValidation.safeParse({
     body: {
       appointmentId: "507f1f77bcf86cd799439011",
-      currency: "BDT",
-    },
-  });
-  const sslBdt = initiateSslCommerzPaymentValidation.safeParse({
-    body: {
-      appointmentId: "507f1f77bcf86cd799439011",
-      currency: "BDT",
+      currency: "EUR",
     },
   });
   const adminQuery = transactionsQuerySchema.safeParse({
@@ -956,8 +969,7 @@ test("Stripe validations and transaction ID generator match Assignment 10 specs"
   assert.equal(goodReturnVerify.success, true);
   assert.equal(badReturnVerify.success, false);
   assert.equal(stripeUsd.success, true);
-  assert.equal(stripeBdt.success, false);
-  assert.equal(sslBdt.success, true);
+  assert.equal(nonUsdStripe.success, false);
   assert.equal(adminQuery.success, true);
   assert.match(txnId, /^TXN-\d+-[A-F0-9]{6}$/);
 });

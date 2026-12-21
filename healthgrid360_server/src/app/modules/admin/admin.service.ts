@@ -488,7 +488,7 @@ export async function getAnalytics(range: AdminDateRange) {
     },
     revenue: revenue.map(
       (item: { _id: string; total: number; transactions: number }) => ({
-        currency: item._id || "BDT",
+        currency: item._id || "USD",
         total: item.total,
         transactions: item.transactions,
       }),

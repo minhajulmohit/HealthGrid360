@@ -29,7 +29,7 @@ const doctorSchema = new Schema<Doctor>(
     },
     experienceYears: { type: Number, min: 0, max: 80 },
     consultationFee: { type: Number, required: true, min: 0 },
-    currency: { type: String, enum: ["USD", "BDT"], default: "USD" },
+    currency: { type: String, enum: ["USD"], default: "USD", immutable: true },
     location: { type: String, trim: true, maxlength: 160 },
     bio: { type: String, trim: true, maxlength: 2000 },
     bmdcNumber: {

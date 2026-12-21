@@ -21,7 +21,7 @@ const slotScheduleSchema = z
     startTime: z.string().regex(timePattern),
     endTime: z.string().regex(timePattern),
     fee: z.number().finite().positive(),
-    currency: z.enum(["BDT", "USD"]),
+    currency: z.literal("USD"),
     mode: z.enum(["ONLINE", "IN_PERSON"]),
     capacity: z.number().int().min(1).max(100),
   })

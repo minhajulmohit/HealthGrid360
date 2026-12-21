@@ -132,7 +132,7 @@ patientRouter.get(
       (sum, payment) => sum + (Number(payment.amount) || 0),
       0,
     );
-    const primaryCurrency = paidPayments[0]?.currency === "BDT" ? "BDT" : "USD";
+    const primaryCurrency = "USD";
     const medicalId = `PID-${patientId.slice(-5).toUpperCase()}`;
 
     sendResponse(response, 200, {

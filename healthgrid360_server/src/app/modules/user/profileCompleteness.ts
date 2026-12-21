@@ -23,7 +23,7 @@ const requiredProfileFields = [
   { key: "bmdcCertificateUrl", label: "BMDC Certificate Document Link" },
   { key: "specialty", label: "Primary Specialty / Department" },
   { key: "degrees", label: "Educational Degrees" },
-  { key: "defaultConsultationFee", label: "Default Consultation Fee (BDT)" },
+  { key: "defaultConsultationFee", label: "Default Consultation Fee (USD)" },
 ] as const;
 
 const optionalProfileFields = [

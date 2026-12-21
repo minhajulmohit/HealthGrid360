@@ -15,7 +15,7 @@ implementation status is described alongside each feature.
 - Frontend: Next.js App Router, TypeScript, Tailwind CSS v4, Framer Motion,
   Lucide icons, ShadCN UI primitives, React Hook Form, Zod, and Sonner.
 - Backend: Node.js, Express.js, TypeScript, MongoDB with Mongoose, Better Auth,
-  JWT-aware authentication middleware, Zod, date-fns, SSLCommerz, and Stripe.
+  JWT-aware authentication middleware, Zod, date-fns, and Stripe.
 - Design system: Linear-inspired dark glass surfaces, ambient glows and subtle
   borders; healthcare-focused Dribbble visual polish; Apple HIG clarity,
   accessibility, and responsive behavior.
@@ -108,7 +108,7 @@ Keep environment/database configuration in `app/config/`, middleware in
 - Better Auth
 - Zod request validation
 - date-fns
-- SSLCommerz and Stripe
+- Stripe
 - Gemini SDK for AI triage
 
 ## Authentication — `/api/auth`
@@ -230,9 +230,7 @@ records without a wishlist are treated as having an empty list.
 
 | Method | Path | Access | Behavior |
 | --- | --- | --- | --- |
-| POST | `/api/payments/initiate` | Patient | Initialize a configured payment checkout for the patient's own pending appointment after validating that no other active booking occupies the doctor/date/start time. |
-| POST | `/api/payments/stripe` | Patient | Initialize Stripe Checkout for a USD-priced pending appointment. |
-| POST | `/api/payments/sslcommerz` | Patient | Initialize SSLCommerz for a BDT-priced pending appointment. |
+| POST | `/api/payments/stripe/create-checkout-session` | Patient | Initialize Stripe Checkout in USD for the patient's own pending appointment after validating that no other active booking occupies the doctor/date/start time. |
 | GET | `/api/payments/verify` | Patient/Admin | Verify a Stripe session or retrieve the authenticated patient's payment status by transaction ID. |
 | POST | `/api/payments/success` | Payment callback | Set `paymentStatus` to `PAID` and booking status to `CONFIRMED`. |
 | POST | `/api/payments/fail` | Payment callback | Set payment status to `FAILED`. |
@@ -242,9 +240,8 @@ records without a wishlist are treated as having an empty list.
 
 Stripe Checkout returns through `GET /api/payments/success` or
 `GET /api/payments/cancel`; the server verifies the session with Stripe before
-changing records. SSLCommerz success uses its validation API; failure/cancel
-callbacks require a valid provider signature. Payment initiation returns `503`
-until credentials and callback URLs for the selected provider are configured.
+changing records. Payment initiation returns `503` until Stripe credentials and
+callback URLs are configured.
 The client payment return pages use `GET /api/payments/verify` to display the
 verified transaction, doctor, amount, and appointment/payment statuses.
 
@@ -334,7 +331,6 @@ healthgrid360_server/
     │       │   └── department.{interface,model,validation,controller,service,route}.ts
     │       ├── payment/
     │       │   ├── payment.{interface,model,validation,controller,service,route}.ts
-    │       │   └── sslcommerz.config.ts
     │       ├── ai/
     │       │   └── ai.{interface,model,validation,controller,service,route}.ts
     │       └── admin/

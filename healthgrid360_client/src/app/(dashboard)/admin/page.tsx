@@ -83,7 +83,7 @@ const adminAnalyticsSchema = z.object({
   revenueByProvider: z
     .array(
       z.object({
-        provider: z.enum(["stripe", "sslcommerz"]),
+        provider: z.literal("stripe"),
         currency: z.string(),
         total: z.number(),
         transactions: z.number(),
@@ -123,7 +123,7 @@ const adminTransactionSchema = z.object({
   amount: z.number(),
   currency: z.string(),
   status: z.enum(["UNPAID", "PENDING", "PAID", "FAILED", "CANCELLED"]),
-  provider: z.enum(["stripe", "sslcommerz"]),
+  provider: z.literal("stripe"),
   createdAt: z.string(),
   patient: z
     .object({
@@ -152,7 +152,7 @@ const transactionsResponseSchema = z.object({
       revenueByProvider: z
         .array(
           z.object({
-            provider: z.enum(["stripe", "sslcommerz"]),
+            provider: z.literal("stripe"),
             currency: z.string(),
             total: z.number(),
             transactions: z.number(),
@@ -166,7 +166,7 @@ const transactionsResponseSchema = z.object({
 type AdminAnalytics = z.infer<typeof adminAnalyticsSchema>;
 type AdminTransaction = z.infer<typeof adminTransactionSchema>;
 type ProviderRevenue = {
-  provider: "stripe" | "sslcommerz";
+  provider: "stripe";
   currency: string;
   total: number;
   transactions: number;
@@ -618,17 +618,16 @@ export default function AdminGlobalOverviewPage() {
       totals[item.provider] += item.transactions;
       return totals;
     },
-    { stripe: 0, sslcommerz: 0 },
+    { stripe: 0 },
   );
   const providerTransactionTotal =
-    transactionCountByProvider.stripe + transactionCountByProvider.sslcommerz;
+    transactionCountByProvider.stripe;
   const monthKeys = useMemo(() => getLastTwelveMonths(), []);
   const currencySeries = useMemo(
     () =>
       Array.from(
         new Set([
           "USD",
-          "BDT",
           ...monthlyRevenue.map((item) => item.currency),
         ]),
       ),
@@ -842,11 +841,7 @@ export default function AdminGlobalOverviewPage() {
                                 key={currency}
                                 title={`${formatCurrency(total, { currency })} · ${month}`}
                                 className={`w-full max-w-3 rounded-t-sm transition-opacity group-hover:opacity-80 ${
-                                  currency === "USD"
-                                    ? "bg-blue-500 dark:bg-blue-400"
-                                    : currency === "BDT"
-                                      ? "bg-teal-500 dark:bg-teal-400"
-                                      : "bg-indigo-500 dark:bg-indigo-400"
+                                  "bg-blue-500 dark:bg-blue-400"
                                 }`}
                                 style={{ height: `${height}%` }}
                               />
@@ -865,10 +860,6 @@ export default function AdminGlobalOverviewPage() {
                         <span className="size-2 rounded-full bg-blue-500 dark:bg-blue-400" />
                         USD
                       </span>
-                      <span className="inline-flex items-center gap-2">
-                        <span className="size-2 rounded-full bg-teal-500 dark:bg-teal-400" />
-                        BDT
-                      </span>
                     </div>
                   </>
                 )}
@@ -885,7 +876,7 @@ export default function AdminGlobalOverviewPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-5 p-5">
-                {(["stripe", "sslcommerz"] as const).map((provider) => {
+                {(["stripe"] as const).map((provider) => {
                   const transactions = providerRevenue
                     .filter((item) => item.provider === provider)
                     .reduce((sum, item) => sum + item.transactions, 0);
@@ -899,13 +890,9 @@ export default function AdminGlobalOverviewPage() {
                     <div key={provider}>
                       <div className="flex items-center justify-between gap-3">
                         <Badge
-                          className={
-                            provider === "stripe"
-                              ? "border-indigo-200 bg-indigo-50 text-indigo-800 dark:border-indigo-400/30 dark:bg-indigo-500/15 dark:text-indigo-200"
-                              : "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-emerald-200"
-                          }
+                          className="border-indigo-200 bg-indigo-50 text-indigo-800 dark:border-indigo-400/30 dark:bg-indigo-500/15 dark:text-indigo-200"
                         >
-                          {provider === "stripe" ? "Stripe" : "SSLCommerz"}
+                          Stripe
                         </Badge>
                         <span className="text-xs text-slate-600 dark:text-slate-400">
                           {transactions.toLocaleString()} payments · {share.toFixed(0)}%
@@ -913,11 +900,7 @@ export default function AdminGlobalOverviewPage() {
                       </div>
                       <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                         <div
-                          className={`h-full rounded-full ${
-                            provider === "stripe"
-                              ? "bg-indigo-500 dark:bg-indigo-400"
-                              : "bg-emerald-500 dark:bg-emerald-400"
-                          }`}
+                          className="h-full rounded-full bg-indigo-500 dark:bg-indigo-400"
                           style={{ width: `${share}%` }}
                         />
                       </div>
@@ -930,9 +913,7 @@ export default function AdminGlobalOverviewPage() {
                                 }),
                               )
                               .join(" · ")
-                          : formatCurrency(0, {
-                              currency: provider === "stripe" ? "USD" : "BDT",
-                            })}
+                          : formatCurrency(0, { currency: "USD" })}
                       </p>
                     </div>
                   );
@@ -1229,9 +1210,7 @@ export default function AdminGlobalOverviewPage() {
                                   : "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-emerald-200"
                               }
                             >
-                              {transaction.provider === "stripe"
-                                ? "Stripe"
-                                : "SSLCommerz"}
+                              Stripe
                             </Badge>
                           </TableCell>
                           <TableCell className="text-right font-semibold tabular-nums text-slate-900 dark:text-slate-100">

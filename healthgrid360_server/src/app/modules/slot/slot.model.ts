@@ -22,7 +22,7 @@ const slotSchema = new Schema<SlotDocument>(
       match: /^(?:[01]\d|2[0-3]):[0-5]\d$/,
     },
     fee: { type: Number, required: true, min: 0.01 },
-    currency: { type: String, enum: ["BDT", "USD"], required: true },
+    currency: { type: String, enum: ["USD"], required: true, default: "USD", immutable: true },
     mode: { type: String, enum: ["ONLINE", "IN_PERSON"], required: true },
     capacity: { type: Number, required: true, min: 1, max: 100 },
     bookedCount: { type: Number, default: 0, min: 0 },

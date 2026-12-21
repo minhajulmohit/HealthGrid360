@@ -65,7 +65,7 @@ const slotFormSchema = z
       .trim()
       .regex(/^\d+(\.\d{1,2})?$/, "Enter a valid consultation fee.")
       .refine((value) => Number(value) > 0, "Fee must be greater than zero."),
-    currency: z.enum(["BDT", "USD"]),
+    currency: z.literal("USD"),
     mode: z.enum(["ONLINE", "IN_PERSON"]),
     capacity: z
       .string()
@@ -95,7 +95,7 @@ const apiSlotSchema = z
     endTime: z.string(),
     fee: z.coerce.number().positive().optional(),
     consultationFee: z.coerce.number().positive().optional(),
-    currency: z.enum(["BDT", "USD"]).optional(),
+    currency: z.literal("USD").optional(),
     mode: z.enum(["ONLINE", "TELEHEALTH", "IN_PERSON"]),
     capacity: z.coerce.number().int().positive().optional(),
     maxPatientCapacity: z.coerce.number().int().positive().optional(),
@@ -115,7 +115,7 @@ const apiSlotSchema = z
 type SlotFormValues = z.infer<typeof slotFormSchema>;
 type SlotMode = "ONLINE" | "IN_PERSON";
 type SlotStatus = "AVAILABLE" | "BOOKED" | "EXPIRED" | "UNAVAILABLE";
-type Currency = "BDT" | "USD";
+type Currency = "USD";
 
 type ConsultationSlot = {
   id: string;
@@ -339,7 +339,7 @@ function formatDate(dateValue: string) {
 }
 
 function formatFee(fee: number, currency: Currency) {
-  return new Intl.NumberFormat(currency === "BDT" ? "bn-BD" : "en-US", {
+  return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency,
     maximumFractionDigits: 2,
@@ -1271,7 +1271,6 @@ export default function SpecialistSlotManagementPage() {
                     {...register("currency")}
                   >
                     <option value="USD">USD $</option>
-                    <option value="BDT">BDT ৳</option>
                   </Select>
                 </div>
                 <FieldError>{errors.fee?.message}</FieldError>

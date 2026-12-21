@@ -220,7 +220,7 @@ export function PaymentHistoryTable({
                 </p>
                 <Badge className="mt-1 gap-1 border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
                   <CreditCard className="size-2.5" aria-hidden="true" />
-                  {payment.provider === "sslcommerz" ? "SSLCommerz" : "Stripe"}
+                  Stripe
                 </Badge>
               </TableCell>
 

@@ -12,7 +12,7 @@ export const publicDoctorSchema = z.object({
   departmentId: departmentReferenceSchema.nullable().optional(),
   qualifications: z.array(z.string()),
   experienceYears: z.number().optional(),
-  currency: z.enum(["USD", "BDT"]).default("USD"),
+  currency: z.literal("USD").default("USD"),
   rating: z.number().nonnegative().nullable().optional(),
   averageRating: z.number().min(0).max(5).nullable().optional(),
   reviewCount: z.number().int().nonnegative().optional(),

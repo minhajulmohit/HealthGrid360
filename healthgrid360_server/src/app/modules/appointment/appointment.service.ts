@@ -69,7 +69,7 @@ export async function bookAppointmentWithStripe(
   }
   if (slot.currency !== "USD") {
     throw new AppError(
-      "Stripe booking requires a USD-priced slot. Use SSLCommerz for BDT slots.",
+      "Stripe booking requires a USD-priced slot.",
       400,
     );
   }

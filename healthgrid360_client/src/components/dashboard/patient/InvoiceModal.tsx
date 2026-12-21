@@ -51,8 +51,8 @@ function formatTime(value: string) {
   }).format(new Date(2000, 0, 1, hours, minutes));
 }
 
-function gatewayName(provider: PatientPayment["provider"]) {
-  return provider === "sslcommerz" ? "SSLCommerz" : "Stripe";
+function gatewayName(_provider: PatientPayment["provider"]) {
+  return "Stripe";
 }
 
 function paymentStatusLabel(status: PatientPayment["status"]) {

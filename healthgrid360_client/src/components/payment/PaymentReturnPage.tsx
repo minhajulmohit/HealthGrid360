@@ -23,9 +23,9 @@ const paymentReturnSchema = z.object({
   data: z.object({
     verified: z.boolean(),
     transactionId: z.string(),
-    provider: z.enum(["stripe", "sslcommerz"]),
+    provider: z.literal("stripe"),
     amount: z.number(),
-    currency: z.enum(["USD", "BDT"]),
+    currency: z.literal("USD"),
     paymentStatus: z.enum(["UNPAID", "PENDING", "PAID", "FAILED", "CANCELLED"]),
     appointmentId: z.string(),
     appointmentStatus: z.string(),
@@ -279,12 +279,8 @@ function PaymentReturnPageContent({ outcome }: PaymentReturnPageProps) {
               </dt>
               <dd className="text-sm text-slate-300">
                 {payment.paymentStatus === "PAID"
-                  ? payment.provider === "stripe"
-                    ? "Stripe-Verified"
-                    : "SSLCommerz-Verified"
-                  : payment.provider === "stripe"
-                    ? "Stripe"
-                    : "SSLCommerz"}
+                  ? "Stripe-Verified"
+                  : "Stripe"}
               </dd>
             </div>
           )}

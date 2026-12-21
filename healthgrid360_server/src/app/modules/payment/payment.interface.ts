@@ -1,6 +1,6 @@
 import type { Document } from "mongoose";
 
-export type PaymentProvider = "sslcommerz" | "stripe";
+export type PaymentProvider = "stripe";
 export type PaymentStatus =
   | "UNPAID"
   | "PENDING"

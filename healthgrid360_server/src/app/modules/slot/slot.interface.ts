@@ -1,7 +1,7 @@
 import type { Document } from "mongoose";
 
 export type SlotMode = "ONLINE" | "IN_PERSON";
-export type SlotCurrency = "BDT" | "USD";
+export type SlotCurrency = "USD";
 
 export interface SlotDocument extends Document {
   doctorId: string;

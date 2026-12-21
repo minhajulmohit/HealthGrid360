@@ -1,26 +1,12 @@
 import { z } from "zod";
 
-export const initiatePaymentValidation = z.object({
-  body: z.object({
-    appointmentId: z.string().trim().min(1).max(128),
-  }).strict(),
-  params: z.object({}).optional(),
-  query: z.object({}).optional(),
-});
-
 const providerInitiateBody = z.object({
   appointmentId: z.string().trim().min(1).max(128),
-  currency: z.enum(["USD", "BDT"]),
+  currency: z.literal("USD"),
 }).strict();
 
 export const initiateStripePaymentValidation = z.object({
   body: providerInitiateBody.extend({ currency: z.literal("USD") }),
-  params: z.object({}).optional(),
-  query: z.object({}).optional(),
-});
-
-export const initiateSslCommerzPaymentValidation = z.object({
-  body: providerInitiateBody.extend({ currency: z.literal("BDT") }),
   params: z.object({}).optional(),
   query: z.object({}).optional(),
 });

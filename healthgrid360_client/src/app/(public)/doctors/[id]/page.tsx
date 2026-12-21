@@ -43,7 +43,7 @@ const slotSchema = z.object({
   startTime: z.string(),
   endTime: z.string(),
   fee: z.number(),
-  currency: z.enum(["BDT", "USD"]),
+  currency: z.literal("USD"),
   mode: z.enum(["ONLINE", "IN_PERSON"]),
   isAvailable: z.boolean(),
   bookedCount: z.number().int().nonnegative(),
@@ -151,8 +151,8 @@ function formatTime(value: string) {
   }).format(new Date(2000, 0, 1, hours, minutes));
 }
 
-function formatFee(amount: number, currency: "USD" | "BDT") {
-  return formatCurrency(amount, { currency });
+function formatFee(amount: number, _currency: "USD") {
+  return formatCurrency(amount, { currency: "USD" });
 }
 
 function getInitials(name: string) {

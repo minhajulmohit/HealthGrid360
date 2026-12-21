@@ -132,7 +132,7 @@ type AdminTransactionsResponse = z.infer<
   typeof adminTransactionsResponseSchema
 >;
 type StatusFilter = "ALL" | "PAID" | "UNPAID" | "PENDING" | "FAILED" | "CANCELLED";
-type ProviderFilter = "ALL" | "stripe" | "sslcommerz";
+type ProviderFilter = "ALL" | "stripe";
 type DateRangeFilter = "TODAY" | "LAST_7_DAYS" | "LAST_30_DAYS" | "ALL_TIME";
 
 const statusStyles: Record<AdminTransaction["status"], string> = {
@@ -435,7 +435,7 @@ export default function AdminTransactionsPage() {
               `${formatCurrency(item.total, { currency: item.currency })} · ${item.transactions}`,
           )
           .join(" / ")
-      : `${formatCurrency(0, { currency: provider === "stripe" ? "USD" : "BDT" })} · 0`;
+      : `${formatCurrency(0, { currency: "USD" })} · 0`;
   };
 
   async function copyTransactionId(transactionId: string) {
@@ -719,9 +719,6 @@ export default function AdminTransactionsPage() {
                     <p className="mt-2 truncate text-sm font-semibold text-indigo-700 dark:text-indigo-200">
                       Stripe <span className="font-medium text-slate-700 dark:text-slate-200">{providerVolumeLabel("stripe")}</span>
                     </p>
-                    <p className="mt-1 truncate text-sm font-semibold text-emerald-700 dark:text-emerald-200">
-                      SSLCommerz <span className="font-medium text-slate-700 dark:text-slate-200">{providerVolumeLabel("sslcommerz")}</span>
-                    </p>
                     {!summary?.revenueByProvider && (
                       <p className="mt-1 text-[10px] text-slate-600 dark:text-slate-500">
                         Current page totals
@@ -845,7 +842,6 @@ export default function AdminTransactionsPage() {
                 >
                   <option value="ALL">All gateways</option>
                   <option value="stripe">Stripe</option>
-                  <option value="sslcommerz">SSLCommerz</option>
                 </Select>
                 <Select
                   value={dateRangeFilter}
@@ -1010,9 +1006,7 @@ export default function AdminTransactionsPage() {
                                   : "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-emerald-200"
                               }
                             >
-                              {txn.provider === "stripe"
-                                ? "Stripe"
-                                : "SSLCommerz"}
+                              Stripe
                             </Badge>
                           </TableCell>
                           <TableCell className="text-right font-semibold tabular-nums text-slate-900 dark:text-white">
@@ -1180,9 +1174,7 @@ export default function AdminTransactionsPage() {
                 <div>
                   <dt className="text-xs text-slate-600 dark:text-slate-400">Payment gateway</dt>
                   <dd className="mt-1 text-sm font-medium">
-                    {selectedTransaction.provider === "stripe"
-                      ? "Stripe"
-                      : "SSLCommerz"}
+                    Stripe
                   </dd>
                 </div>
                 <div>

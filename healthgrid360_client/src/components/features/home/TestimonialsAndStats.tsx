@@ -104,7 +104,7 @@ const trustItems = [
     Icon: LockKeyhole,
   },
   {
-    title: "SSLCommerz & Stripe",
+    title: "Stripe",
     subtitle: "Verified payments",
     Icon: CreditCard,
   },

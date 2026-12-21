@@ -9,7 +9,7 @@ type PaymentRecord = {
   _id: unknown;
   appointmentId: string;
   providerTransactionId: string;
-  provider: "sslcommerz" | "stripe";
+  provider: "stripe";
   amount: number;
   currency: string;
   status: "UNPAID" | "PENDING" | "PAID" | "FAILED" | "CANCELLED";
@@ -290,7 +290,7 @@ async function aggregateOperatorCoreAnalytics(
             $match: {
               ...currentPaymentMatch,
               "payments.status": "PAID",
-              "payments.currency": { $in: ["BDT", "USD"] },
+              "payments.currency": "USD",
             },
           },
           {
@@ -388,7 +388,7 @@ function buildTrend(
     {
       label: string;
       revenue: number;
-      revenueByCurrency: { BDT: number; USD: number };
+      revenueByCurrency: { USD: number };
       consultations: number;
     }
   >();
@@ -402,7 +402,7 @@ function buildTrend(
       buckets.set(key, {
         label: dateKey,
         revenue: 0,
-        revenueByCurrency: { BDT: 0, USD: 0 },
+        revenueByCurrency: { USD: 0 },
         consultations: 0,
       });
     }
@@ -417,9 +417,9 @@ function buildTrend(
     const bucket = buckets.get(trend.key);
     if (!bucket) continue;
     const currency = trend.currency.toUpperCase();
-    if (currency === "BDT" || currency === "USD") {
+    if (currency === "USD") {
       bucket.revenueByCurrency[currency] = trend.revenue;
-      if (currency === "BDT") bucket.revenue = trend.revenue;
+      bucket.revenue = trend.revenue;
     }
   }
 
@@ -438,7 +438,6 @@ function buildTrend(
         }).format(new Date(`${key}-01T12:00:00.000Z`)),
     revenue: Math.round(value.revenue * 100) / 100,
     revenueByCurrency: {
-      BDT: Math.round(value.revenueByCurrency.BDT * 100) / 100,
       USD: Math.round(value.revenueByCurrency.USD * 100) / 100,
     },
     consultations: value.consultations,
@@ -551,18 +550,18 @@ export async function getOperatorAnalyticsData(
 
   const escrowByCurrency = sumByCurrency(escrowPayments);
   const totalGrossRevenue = paidByCurrency.find(
-    ({ currency }) => currency === "BDT",
+    ({ currency }) => currency === "USD",
   )?.amount ?? 0;
   const previousGrossRevenue = previousPaidByCurrency.find(
-    ({ currency }) => currency === "BDT",
+    ({ currency }) => currency === "USD",
   )?.amount ?? 0;
   const completedAppointments = appointments.filter(
     (appointment) => appointment.status === "COMPLETED",
   );
-  const completedBdtAppointments = completedAppointments.filter(
-    (appointment) => appointment.currency === "BDT",
+  const completedUsdAppointments = completedAppointments.filter(
+    (appointment) => appointment.currency === "USD",
   );
-  const totalCompletedBdtFees = completedBdtAppointments.reduce(
+  const totalCompletedUsdFees = completedUsdAppointments.reduce(
     (sum, appointment) => sum + appointment.fee,
     0,
   );
@@ -573,7 +572,7 @@ export async function getOperatorAnalyticsData(
     ["IN_PERSON", 0],
   ]);
   for (const payment of paidPayments) {
-    if (payment.currency.toUpperCase() === "BDT") {
+    if (payment.currency.toUpperCase() === "USD") {
       bucketByMode.set(
         payment.mode,
         (bucketByMode.get(payment.mode) ?? 0) + payment.amount,
@@ -625,9 +624,9 @@ export async function getOperatorAnalyticsData(
           ? doctorRating.rating
           : null,
       patientRatingCount: doctorRating?.reviewCount ?? 0,
-      averageCompletedFeeBdt: completedBdtAppointments.length
+      averageCompletedFeeBdt: completedUsdAppointments.length
         ? Math.round(
-            (totalCompletedBdtFees / completedBdtAppointments.length) * 100,
+            (totalCompletedUsdFees / completedUsdAppointments.length) * 100,
           ) / 100
         : 0,
       escrowAwaitingCompletion: escrowByCurrency,

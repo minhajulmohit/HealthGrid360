@@ -312,10 +312,10 @@ function PatientPaymentsContent() {
   async function handleRetryPayment(payment: PatientPayment) {
     setRetryingPaymentId(payment.id);
     try {
-      const response = await apiFetch("/api/payments/initiate", {
+      const response = await apiFetch("/api/payments/stripe/create-checkout-session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ appointmentId: payment.appointmentId }),
+        body: JSON.stringify({ appointmentId: payment.appointmentId, currency: "USD" }),
       });
 
       const body: unknown = await response.json().catch(() => null);
@@ -336,6 +336,8 @@ function PatientPaymentsContent() {
           : (body as Record<string, unknown> | null);
 
       const checkoutUrl =
+        (typeof payloadData?.gatewayUrl === "string" &&
+          payloadData.gatewayUrl) ||
         (typeof payloadData?.checkoutUrl === "string" &&
           payloadData.checkoutUrl) ||
         (typeof payloadData?.gatewayPageUrl === "string" &&

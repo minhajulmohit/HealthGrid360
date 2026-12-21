@@ -35,7 +35,7 @@ const queueAppointmentSchema = z
     startTime: z.string(),
     endTime: z.string(),
     fee: z.number(),
-    currency: z.enum(["BDT", "USD"]),
+    currency: z.literal("USD"),
     mode: z.enum(["ONLINE", "IN_PERSON"]),
     status: z.enum(appointmentProgressStatuses),
     attendanceStatus: z.enum(["ATTENDED", "NO_SHOW"]).optional(),

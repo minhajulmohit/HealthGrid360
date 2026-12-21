@@ -1,13 +1,12 @@
 import { jsPDF } from "jspdf";
 import type { PatientPayment } from "@/lib/patient-payments";
 
-function formatCurrency(amount: number, currency: PatientPayment["currency"]): string {
-  const symbol = currency === "BDT" ? "৳" : "$";
+function formatCurrency(amount: number, _currency: PatientPayment["currency"]): string {
   const formattedAmount = new Intl.NumberFormat("en-US", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(amount);
-  return `${symbol}${formattedAmount} ${currency}`;
+  return `$${formattedAmount} USD`;
 }
 
 function formatReadableDate(value: string): string {
@@ -47,8 +46,7 @@ export function downloadPaymentInvoicePdf(payment: PatientPayment): void {
   const contentWidth = pageWidth - margin * 2;
   const appointment = payment.appointment;
   const doctor = appointment?.doctor;
-  const verifiedBy =
-    payment.provider === "stripe" ? "Stripe-Verified" : "SSLCommerz-Verified";
+  const verifiedBy = "Stripe-Verified";
 
   // Brand Header Band
   doc.setFillColor(15, 23, 42); // slate-900
@@ -94,11 +92,7 @@ export function downloadPaymentInvoicePdf(payment: PatientPayment): void {
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10.5);
   doc.text(formatReadableDate(payment.createdAt), margin + 210, y);
-  doc.text(
-    payment.provider === "stripe" ? "Stripe Checkout (Card)" : "SSLCommerz",
-    margin + 355,
-    y,
-  );
+  doc.text("Stripe Checkout (Card)", margin + 355, y);
 
   // Hairline Divider
   y += 22;

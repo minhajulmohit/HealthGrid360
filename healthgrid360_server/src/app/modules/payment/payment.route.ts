@@ -2,9 +2,7 @@ import { Router } from "express";
 import { requireAuth, requireRole } from "../../middlewares/auth.js";
 import { validateRequest } from "../../middlewares/validateRequest.js";
 import {
-  initiatePaymentController,
   initiateStripePaymentController,
-  initiateSslCommerzPaymentController,
   getPaymentMethodsController,
   listMyPaymentsController,
   paymentCancelController,
@@ -15,9 +13,6 @@ import {
 } from "./payment.controller.js";
 import {
   initiateStripePaymentValidation,
-  initiateSslCommerzPaymentValidation,
-  initiatePaymentValidation,
-  paymentCallbackValidation,
   paymentRedirectValidation,
   verifyPaymentReturnValidation,
   verifyStripeValidation,
@@ -52,45 +47,16 @@ paymentRouter.get(
   verifyPaymentReturnController,
 );
 paymentRouter.post(
-  "/stripe",
+  "/stripe/create-checkout-session",
   requireAuth,
   requireRole("PATIENT"),
   validateRequest(initiateStripePaymentValidation),
   initiateStripePaymentController,
 );
-paymentRouter.post(
-  "/sslcommerz",
-  requireAuth,
-  requireRole("PATIENT"),
-  validateRequest(initiateSslCommerzPaymentValidation),
-  initiateSslCommerzPaymentController,
-);
-paymentRouter.post(
-  "/initiate",
-  requireAuth,
-  requireRole("PATIENT"),
-  validateRequest(initiatePaymentValidation),
-  initiatePaymentController,
-);
-paymentRouter.post(
-  "/success",
-  validateRequest(paymentCallbackValidation),
-  paymentSuccessController,
-);
 paymentRouter.get(
   "/success",
   validateRequest(paymentRedirectValidation),
   paymentSuccessController,
-);
-paymentRouter.post(
-  "/fail",
-  validateRequest(paymentCallbackValidation),
-  paymentFailController,
-);
-paymentRouter.post(
-  "/cancel",
-  validateRequest(paymentCallbackValidation),
-  paymentCancelController,
 );
 paymentRouter.get(
   "/cancel",

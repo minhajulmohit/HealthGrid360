@@ -51,15 +51,13 @@ const paymentResponseSchema = z.object({
   }),
 });
 
-type PaymentGateway = "stripe" | "sslcommerz";
-
 export interface BookingSlot {
   _id: string;
   date: string;
   startTime: string;
   endTime: string;
   fee: number;
-  currency: "BDT" | "USD";
+  currency: "USD";
   mode: "ONLINE" | "IN_PERSON";
   isAvailable: boolean;
   bookedCount: number;
@@ -170,16 +168,12 @@ function SlotBookingModalBody({
   const [patientNotes, setPatientNotes] = useState("");
   const [aiTriageSummary] = useState<string>(() => readSavedTriageSummary());
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [paymentGateway, setPaymentGateway] = useState<PaymentGateway>(
-    slot.currency === "BDT" ? "sslcommerz" : "stripe",
-  );
   const [pendingAppointmentId, setPendingAppointmentId] = useState<string | null>(
     null,
   );
 
   const formattedFee = formatCurrency(slot.fee, { currency: slot.currency });
-  const gatewayLabel =
-    paymentGateway === "stripe" ? "Stripe Checkout" : "SSLCommerz";
+  const gatewayLabel = "Stripe Checkout";
 
   async function handleProceedToPayment() {
     if (!session) {
@@ -199,12 +193,8 @@ function SlotBookingModalBody({
     setErrorMessage(null);
 
     try {
-      const compatibleGateway: PaymentGateway =
-        slot.currency === "BDT" ? "sslcommerz" : "stripe";
-      if (paymentGateway !== compatibleGateway) {
-        throw new Error(
-          `This appointment is priced in ${slot.currency}. Select the matching payment method.`,
-        );
+      if (slot.currency !== "USD") {
+        throw new Error("This platform accepts USD appointments only.");
       }
 
       let appointmentId = pendingAppointmentId;
@@ -240,15 +230,13 @@ function SlotBookingModalBody({
       }
 
       const paymentResponse = await apiFetch(
-        paymentGateway === "stripe"
-          ? "/api/payments/stripe"
-          : "/api/payments/sslcommerz",
+        "/api/payments/stripe/create-checkout-session",
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             appointmentId,
-            currency: slot.currency,
+            currency: "USD",
           }),
         },
       );
@@ -375,34 +363,12 @@ function SlotBookingModalBody({
           )}
 
           <div className="space-y-2">
-            <label
-              htmlFor="booking-payment-gateway"
-              className="text-sm font-medium text-slate-200"
-            >
-              Payment method
-            </label>
-            <select
-              id="booking-payment-gateway"
-              value={paymentGateway}
-              onChange={(event) => {
-                const value = event.currentTarget.value;
-                if (value === "stripe" || value === "sslcommerz") {
-                  setPaymentGateway(value);
-                }
-              }}
-              disabled={Boolean(pendingAppointmentId)}
-              className="h-10 w-full rounded-lg border border-slate-800 bg-slate-950/70 px-3 text-sm text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/40 disabled:cursor-not-allowed disabled:opacity-70"
-            >
-              <option value="stripe" disabled={slot.currency !== "USD"}>
-                Stripe · USD ($)
-              </option>
-              <option value="sslcommerz" disabled={slot.currency !== "BDT"}>
-                SSLCommerz · BDT (৳)
-              </option>
-            </select>
+            <p className="text-sm font-medium text-slate-200">Payment method</p>
+            <div className="flex h-10 items-center rounded-lg border border-slate-800 bg-slate-950/70 px-3 text-sm text-slate-100">
+              Stripe · USD ($)
+            </div>
             <p className="text-xs leading-5 text-slate-400">
-              This slot is priced in {slot.currency}; only its matching gateway
-              is enabled so the displayed fee is never silently converted.
+              This slot is priced in USD. Stripe is the only payment gateway.
             </p>
           </div>
 
@@ -443,13 +409,12 @@ function SlotBookingModalBody({
             className="h-11 w-full bg-indigo-500 text-sm font-semibold text-white shadow-lg shadow-indigo-950/40 transition hover:bg-indigo-400"
           >
             <CreditCard className="size-4" aria-hidden="true" />
-            Continue with {paymentGateway === "stripe" ? "Stripe" : "SSLCommerz"} ·{" "}
-            {formattedFee}
+            Continue with Stripe · {formattedFee}
           </Button>
 
           <p className="flex items-center justify-center gap-1.5 text-center text-[11px] text-slate-500">
             <Lock className="size-3" aria-hidden="true" />
-            Encrypted payment handled by {paymentGateway === "stripe" ? "Stripe" : "SSLCommerz"}.
+            Encrypted payment handled by Stripe.
             Anti-collision verified server-side.
           </p>
         </>
@@ -478,9 +443,7 @@ export function SlotBookingModal({
           <div className="flex items-center gap-2">
             <Badge className="border-indigo-400/30 bg-indigo-500/15 text-[11px] font-medium text-indigo-200">
               <ShieldCheck className="size-3.5" aria-hidden="true" />
-              {slot?.currency === "BDT"
-                ? "SSLCommerz Verified Checkout"
-                : "Stripe Verified Checkout"}
+              Stripe Verified Checkout
             </Badge>
           </div>
           <DialogTitle className="text-xl font-semibold tracking-tight text-white">

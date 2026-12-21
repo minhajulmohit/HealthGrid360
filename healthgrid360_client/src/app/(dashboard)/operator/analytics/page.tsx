@@ -160,12 +160,12 @@ async function fetchAnalytics(range: DateRange): Promise<OperatorAnalytics> {
   return parsed.data;
 }
 
-function money(amount: number, currency = "BDT") {
+function money(amount: number, _currency = "USD") {
   const formatted = new Intl.NumberFormat("en", {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   }).format(amount);
-  return currency === "BDT" ? `৳${formatted}` : `$${formatted}`;
+  return `$${formatted}`;
 }
 
 function formatReportDate(value: string) {
@@ -249,9 +249,9 @@ function ChartTooltip({
   active,
   payload,
   label,
-  currency = "BDT",
+  currency = "USD",
 }: TooltipContentProps<number, string> & {
-  currency?: "BDT" | "USD";
+  currency?: "USD";
 }) {
   if (!active || !payload?.length) return null;
   return (
@@ -337,7 +337,7 @@ export default function OperatorAnalyticsPage() {
 
   const [today, setToday] = useState("");
   const [timeRange, setTimeRange] = useState<TimeRange>("MONTH");
-  const [trendCurrency, setTrendCurrency] = useState<"BDT" | "USD">("BDT");
+  const [trendCurrency, setTrendCurrency] = useState<"USD">("USD");
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
   const [analytics, setAnalytics] = useState<OperatorAnalytics | null>(null);
@@ -452,7 +452,7 @@ export default function OperatorAnalyticsPage() {
       `Gross paid revenue: ${revenueByCurrency}`,
       `Completed consultations: ${reportMetrics.completedConsultations}`,
       `Total appointment volume: ${reportMetrics.totalAppointmentVolume}`,
-      `Average completed BDT fee: BDT ${reportMetrics.averageCompletedFeeBdt.toFixed(2)}`,
+      `Average completed USD fee: $${reportMetrics.averageCompletedFeeBdt.toFixed(2)} USD`,
       `Average patient rating: ${reportMetrics.averagePatientRating === null ? "No ratings yet" : `${reportMetrics.averagePatientRating.toFixed(1)} / 5 (${reportMetrics.patientRatingCount} reviews)`}`,
       `Paid appointments awaiting completion: ${escrowByCurrency}`,
       `Upcoming booked appointments: ${reportMetrics.upcomingBookedSlots}`,
@@ -481,7 +481,7 @@ export default function OperatorAnalyticsPage() {
       `Appointment date: ${transaction.appointmentDate}`,
       `Consultation time: ${transaction.startTime} - ${transaction.endTime}`,
       `Mode: ${transaction.mode === "ONLINE" ? "Telehealth" : "In-person"}`,
-      `Payment gateway: ${transaction.provider === "stripe" ? "Stripe" : "SSLCommerz"}`,
+      "Payment gateway: Stripe",
       `Amount: ${transaction.currency} ${transaction.amount.toFixed(2)}`,
       `Payment status: ${transaction.status}`,
       `Specialist: ${doctorName}`,
@@ -523,7 +523,7 @@ export default function OperatorAnalyticsPage() {
   const metricsCards = [
     {
       label: "Total gross revenue",
-      value: isLoading ? null : money(currencyTotal(paidRevenue, "BDT")),
+      value: isLoading ? null : money(currencyTotal(paidRevenue, "USD")),
       context:
         revenueChange === null
           ? "No previous paid revenue to compare"
@@ -545,7 +545,7 @@ export default function OperatorAnalyticsPage() {
     {
       label: "Completed consultations",
       value: isLoading ? null : String(metrics?.completedConsultations ?? 0),
-      context: `Avg. ${money(metrics?.averageCompletedFeeBdt ?? 0)} / completed BDT consultation`,
+      context: `Avg. ${money(metrics?.averageCompletedFeeBdt ?? 0)} / completed USD consultation`,
       icon: CheckCircle2,
       accent: "text-cyan-700 dark:text-cyan-300",
       iconColor: "text-cyan-700 dark:text-cyan-300",
@@ -572,7 +572,7 @@ export default function OperatorAnalyticsPage() {
       label: "Pending escrow payouts",
       value: isLoading
         ? null
-        : money(currencyTotal(escrowRevenue, "BDT")),
+        : money(currencyTotal(escrowRevenue, "USD")),
       context: `${metrics?.upcomingBookedSlots ?? 0} upcoming booked appointments · paid, awaiting visit`,
       icon: Clock3,
       accent: "text-amber-700 dark:text-amber-300",
@@ -684,7 +684,7 @@ export default function OperatorAnalyticsPage() {
         </p>
         {currentAnalytics && (
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Currency totals are shown separately; BDT charts exclude USD payments.
+            All revenue totals are displayed in USD ($).
           </p>
         )}
       </div>
@@ -782,13 +782,13 @@ export default function OperatorAnalyticsPage() {
                     !isLoading &&
                     !showError &&
                     paidRevenue.some(
-                      (item) => item.currency.toUpperCase() !== "BDT",
+                      (item) => item.currency.toUpperCase() === "USD",
                     ) && (
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">
                         Also paid:{" "}
                         {paidRevenue
                           .filter(
-                            (item) => item.currency.toUpperCase() !== "BDT",
+                            (item) => item.currency.toUpperCase() === "USD",
                           )
                           .map(({ currency, amount }) => money(amount, currency))
                           .join(" · ")}
@@ -798,13 +798,13 @@ export default function OperatorAnalyticsPage() {
                     !isLoading &&
                     !showError &&
                     escrowRevenue.some(
-                      (item) => item.currency.toUpperCase() !== "BDT",
+                      (item) => item.currency.toUpperCase() === "USD",
                     ) && (
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">
                         Other currencies:{" "}
                         {escrowRevenue
                           .filter(
-                            (item) => item.currency.toUpperCase() !== "BDT",
+                            (item) => item.currency.toUpperCase() === "USD",
                           )
                           .map(({ currency, amount }) => money(amount, currency))
                           .join(" · ")}
@@ -823,7 +823,7 @@ export default function OperatorAnalyticsPage() {
             Revenue &amp; consultation performance
           </CardTitle>
           <CardDescription className="text-slate-500 dark:text-slate-400">
-            Compare paid BDT revenue, consultation volume, and slot utilization.
+            Compare paid USD revenue, consultation volume, and slot utilization.
           </CardDescription>
         </CardHeader>
         <CardContent className="p-4 sm:p-5">
@@ -852,29 +852,9 @@ export default function OperatorAnalyticsPage() {
                           appointments
                         </CardDescription>
                       </div>
-                      <div
-                        className="flex gap-1"
-                        aria-label="Revenue trend currency"
-                      >
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant={trendCurrency === "BDT" ? "default" : "outline"}
-                          aria-pressed={trendCurrency === "BDT"}
-                          onClick={() => setTrendCurrency("BDT")}
-                        >
-                          BDT ৳
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant={trendCurrency === "USD" ? "default" : "outline"}
-                          aria-pressed={trendCurrency === "USD"}
-                          onClick={() => setTrendCurrency("USD")}
-                        >
-                          USD $
-                        </Button>
-                      </div>
+                      <Badge variant="outline" className="w-fit">
+                        USD $
+                      </Badge>
                     </CardHeader>
                     <CardContent className="px-2 pb-4 pt-2 sm:px-4">
                       {currentAnalytics?.revenueTrend.length ? (
@@ -924,8 +904,8 @@ export default function OperatorAnalyticsPage() {
                                 tick={{ fill: "#94a3b8", fontSize: 11 }}
                                 tickFormatter={(value: number) =>
                                   value >= 1000
-                                    ? `${trendCurrency === "BDT" ? "৳" : "$"}${Math.round(value / 1000)}k`
-                                    : `${trendCurrency === "BDT" ? "৳" : "$"}${value}`
+                                    ? `$${Math.round(value / 1000)}k USD`
+                                    : `$${value} USD`
                                 }
                               />
                               <YAxis
@@ -996,7 +976,7 @@ export default function OperatorAnalyticsPage() {
                         Revenue by consultation mode
                       </CardTitle>
                       <CardDescription>
-                        Paid BDT revenue distribution
+                        Paid USD revenue distribution
                       </CardDescription>
                     </CardHeader>
                     <CardContent className="pb-5">

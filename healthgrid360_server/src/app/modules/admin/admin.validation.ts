@@ -110,7 +110,7 @@ export const transactionsQuerySchema = z.object({
       status: z
         .enum(["UNPAID", "PENDING", "PAID", "FAILED", "CANCELLED"])
         .optional(),
-      provider: z.enum(["stripe", "sslcommerz"]).optional(),
+      provider: z.literal("stripe").optional(),
       search: z.string().trim().max(120).optional(),
     })
     .refine(

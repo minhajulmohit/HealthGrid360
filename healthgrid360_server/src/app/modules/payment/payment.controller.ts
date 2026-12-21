@@ -3,23 +3,15 @@ import { catchAsync } from "../../utils/catchAsync.js";
 import { sendResponse } from "../../utils/sendResponse.js";
 import {
   handlePaymentFailure,
-  handleSslSuccess,
   handleStripeSuccess,
   handleStripeWebhook,
   getActivePaymentMethod,
   initiatePaymentWithProvider,
-  initiatePayment,
   listPatientPayments,
   verifyPaymentReturn,
   verifyStripeCheckoutSession,
 } from "./payment.service.js";
 import { AppError } from "../../utils/AppError.js";
-
-export const initiatePaymentController = catchAsync(async (request: Request, response: Response) => {
-  if (!request.auth) throw new AppError("Authentication required.", 401);
-  const result = await initiatePayment(request.body.appointmentId, request.auth.userId);
-  sendResponse(response, 201, { success: true, data: result });
-});
 
 export const initiateStripePaymentController = catchAsync(async (request: Request, response: Response) => {
   if (!request.auth) throw new AppError("Authentication required.", 401);
@@ -27,17 +19,6 @@ export const initiateStripePaymentController = catchAsync(async (request: Reques
     request.body.appointmentId,
     request.auth.userId,
     "stripe",
-    request.body.currency,
-  );
-  sendResponse(response, 201, { success: true, data: result });
-});
-
-export const initiateSslCommerzPaymentController = catchAsync(async (request: Request, response: Response) => {
-  if (!request.auth) throw new AppError("Authentication required.", 401);
-  const result = await initiatePaymentWithProvider(
-    request.body.appointmentId,
-    request.auth.userId,
-    "sslcommerz",
     request.body.currency,
   );
   sendResponse(response, 201, { success: true, data: result });
@@ -72,9 +53,10 @@ export const paymentSuccessController = catchAsync(async (request: Request, resp
     request.method === "GET" ? request.query : request.body;
   const sessionId =
     typeof callbackBody.session_id === "string" ? callbackBody.session_id : undefined;
-  const payment = sessionId
-    ? await handleStripeSuccess(callbackBody)
-    : await handleSslSuccess(callbackBody);
+  if (!sessionId) {
+    throw new AppError("Missing Stripe checkout session id.", 400);
+  }
+  const payment = await handleStripeSuccess(callbackBody);
   if (request.method === "GET" || !sessionId) {
     response.redirect(
       303,

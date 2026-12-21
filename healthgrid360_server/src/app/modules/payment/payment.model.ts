@@ -5,18 +5,16 @@ const paymentSchema = new Schema<IPaymentDocument>(
   {
     appointmentId: { type: String, required: true, index: true },
     patientId: { type: String, required: true, index: true },
-    provider: { type: String, enum: ["sslcommerz", "stripe"], required: true },
+    provider: { type: String, enum: ["stripe"], required: true, default: "stripe" },
     providerTransactionId: { type: String, required: true, unique: true },
     stripeSessionId: { type: String, trim: true, index: true, sparse: true },
     amount: { type: Number, required: true, min: 0 },
     currency: {
       type: String,
-      enum: ["USD", "BDT"],
+      enum: ["USD"],
       required: true,
       uppercase: true,
-      default: function (this: { provider?: string }) {
-        return this.provider === "sslcommerz" ? "BDT" : "USD";
-      },
+      default: "USD",
     },
     status: {
       type: String,

@@ -96,7 +96,7 @@ const appointmentSchema = z
     startTime: z.string(),
     endTime: z.string(),
     fee: z.number(),
-    currency: z.enum(["BDT", "USD"]),
+    currency: z.literal("USD"),
     mode: z.enum(["ONLINE", "IN_PERSON"]),
     status: appointmentStatusSchema,
     patientRating: z.number().int().min(1).max(5).optional(),
@@ -833,10 +833,10 @@ function PatientAppointmentsContent() {
   async function handleCompletePayment(appointment: Appointment) {
     setPayingId(appointment.id);
     try {
-      const response = await apiFetch("/api/payments/initiate", {
+      const response = await apiFetch("/api/payments/stripe/create-checkout-session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ appointmentId: appointment.id }),
+        body: JSON.stringify({ appointmentId: appointment.id, currency: "USD" }),
       });
 
       const body: unknown = await response.json().catch(() => null);
@@ -857,6 +857,8 @@ function PatientAppointmentsContent() {
           : (body as Record<string, unknown> | null);
 
       const checkoutUrl =
+        (typeof payloadData?.gatewayUrl === "string" &&
+          payloadData.gatewayUrl) ||
         (typeof payloadData?.checkoutUrl === "string" &&
           payloadData.checkoutUrl) ||
         (typeof payloadData?.gatewayPageUrl === "string" &&

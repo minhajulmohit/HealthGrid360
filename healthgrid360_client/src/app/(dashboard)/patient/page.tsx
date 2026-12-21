@@ -59,7 +59,7 @@ interface OverviewAppointment {
   startTime: string;
   endTime: string;
   fee: number;
-  currency: "USD" | "BDT";
+  currency: "USD";
   mode: "ONLINE" | "IN_PERSON";
   status: "PENDING" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
   paymentStatus: "UNPAID" | "PENDING" | "PAID" | "FAILED" | "CANCELLED";
@@ -73,7 +73,7 @@ interface DashboardStats {
   upcomingCount: number;
   completedCount: number;
   totalSpent: number;
-  currency: "USD" | "BDT";
+  currency: "USD";
   aiTriageCount: number;
   nextUpcomingVisit: OverviewAppointment | null;
   recentAppointments: OverviewAppointment[];
@@ -188,7 +188,7 @@ function toInvoicePayload(
     appointmentId: appointment.id,
     transactionId:
       appointment.transactionId || `TXN-${appointment.id.slice(-8).toUpperCase()}`,
-    provider: appointment.currency === "BDT" ? "sslcommerz" : "stripe",
+    provider: "stripe",
     amount: appointment.fee,
     currency: appointment.currency,
     status: appointment.paymentStatus === "PAID" ? "PAID" : "UNPAID",
@@ -292,7 +292,7 @@ export default function PatientOverviewPage() {
               startTime: String(item.startTime || ""),
               endTime: String(item.endTime || ""),
               fee: Number(item.fee || 0),
-              currency: item.currency === "BDT" ? "BDT" : "USD",
+              currency: "USD",
               mode: item.mode === "ONLINE" ? "ONLINE" : "IN_PERSON",
               status:
                 (item.status as OverviewAppointment["status"]) || "PENDING",
@@ -332,7 +332,7 @@ export default function PatientOverviewPage() {
                 (a) => a.status === "COMPLETED",
               ).length,
               totalSpent,
-              currency: settled[0]?.currency === "BDT" ? "BDT" : "USD",
+              currency: "USD",
               aiTriageCount: 0,
               nextUpcomingVisit:
                 rawAppointments.find((a) => a.status === "CONFIRMED") ?? null,
@@ -369,10 +369,10 @@ export default function PatientOverviewPage() {
   async function handlePayNow(appointment: OverviewAppointment) {
     setPayingId(appointment.id);
     try {
-      const response = await apiFetch("/api/payments/initiate", {
+      const response = await apiFetch("/api/payments/stripe/create-checkout-session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ appointmentId: appointment.id }),
+        body: JSON.stringify({ appointmentId: appointment.id, currency: "USD" }),
       });
 
       const body: unknown = await response.json().catch(() => null);
@@ -393,6 +393,8 @@ export default function PatientOverviewPage() {
           : (body as Record<string, unknown> | null);
 
       const checkoutUrl =
+        (typeof payloadData?.gatewayUrl === "string" &&
+          payloadData.gatewayUrl) ||
         (typeof payloadData?.checkoutUrl === "string" &&
           payloadData.checkoutUrl) ||
         (typeof payloadData?.gatewayPageUrl === "string" &&
