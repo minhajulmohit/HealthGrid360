@@ -13,6 +13,7 @@ import { slotRouter } from "../modules/slot/slot.route.js";
 import { userRouter } from "../modules/user/user.route.js";
 import { patientRouter } from "../modules/user/patient.route.js";
 import { uploadRouter } from "../modules/upload/upload.route.js";
+import { supportTicketRouter } from "../modules/supportTickets/support-ticket.route.js";
 
 export const apiRouter = Router();
 
@@ -29,6 +30,7 @@ apiRouter.use("/auth", authRouter);
 apiRouter.use("/users", userRouter);
 apiRouter.use("/patient", patientRouter);
 apiRouter.use("/upload", uploadRouter);
+apiRouter.use("/support-tickets", supportTicketRouter);
 apiRouter.use("/doctors", doctorRouter);
 apiRouter.use("/departments", departmentRouter);
 apiRouter.use("/slots", slotRouter);

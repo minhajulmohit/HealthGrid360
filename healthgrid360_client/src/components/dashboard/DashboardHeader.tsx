@@ -65,10 +65,11 @@ const pageTitles: Record<string, string> = {
   "/dashboard/operator/queue": "Patient queue",
   "/dashboard/operator/slots": "Slot management",
   "/dashboard/operator/profile": "Profile settings",
-  "/dashboard/admin": "Admin overview",
-  "/dashboard/admin/analytics": "Analytics & revenue",
+  "/dashboard/admin": "Overview & Revenue",
+  "/dashboard/admin/analytics": "Overview & Revenue",
   "/dashboard/admin/doctors": "Doctor verification",
   "/dashboard/admin/transactions": "Transaction audit",
+  "/dashboard/admin/settings": "Profile & system settings",
   "/dashboard/admin/users": "User management",
 };
 
@@ -153,8 +154,8 @@ export function DashboardHeader({
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search doctors..."
-            aria-label="Search doctors"
+            placeholder="Search doctors or city..."
+            aria-label="Search doctors by name or city"
             className="h-10 min-w-0 flex-1 bg-transparent px-2 text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100 dark:placeholder:text-slate-500"
           />
           <kbd className="rounded border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-500 dark:border-slate-700">
@@ -218,7 +219,7 @@ export function DashboardHeader({
                       ? "/dashboard/operator/profile"
                       : role === "PATIENT"
                         ? "/dashboard/patient/settings"
-                        : "/profile"
+                        : "/dashboard/admin/settings"
                   }
                 />
               }
@@ -250,8 +251,8 @@ export function DashboardHeader({
             autoFocus
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search doctors..."
-            aria-label="Search doctors"
+            placeholder="Search doctors or city..."
+            aria-label="Search doctors by name or city"
             className="h-10 min-w-0 flex-1 bg-transparent px-2 text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100 dark:placeholder:text-slate-500"
           />
           <Button

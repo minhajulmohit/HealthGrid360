@@ -30,6 +30,7 @@ function toUserProfile(user: {
   email: string;
   role: UserProfile["role"];
   image?: string | null;
+  city?: string;
   clinicAffiliation?: string;
   emailVerified: boolean;
   phoneNumber?: string;
@@ -66,6 +67,7 @@ function toUserProfile(user: {
     email: user.email,
     role: user.role,
     image: user.image ?? null,
+    city: user.city ?? "",
     clinicAffiliation: user.clinicAffiliation || null,
     emailVerified: user.emailVerified,
     phoneNumber: user.phoneNumber ?? "",
@@ -148,6 +150,7 @@ export async function updateUserProfile(
   input: UpdateUserProfileInput,
 ) {
   const operatorFields: (keyof UpdateUserProfileInput)[] = [
+    "city",
     "clinicAffiliation",
     "bio",
     "medicalRegistrationNumber",

@@ -6,6 +6,7 @@ export interface UserProfile {
   email: string;
   role: UserRole;
   image: string | null;
+  city: string;
   clinicAffiliation: string | null;
   emailVerified: boolean;
   phoneNumber: string;
@@ -107,6 +108,7 @@ export interface UserSummary {
 export interface UpdateUserProfileInput {
   name?: string;
   image?: string | null;
+  city?: string;
   clinicAffiliation?: string;
   phoneNumber?: string;
   dateOfBirth?: string;

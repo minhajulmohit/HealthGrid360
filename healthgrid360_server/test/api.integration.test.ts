@@ -21,6 +21,7 @@ import {
   checkProfileCompleteness,
 } from "../src/app/modules/user/profileCompleteness.js";
 import {
+  adminProfileUpdateSchema,
   doctorBadgeUpdateSchema,
   doctorDirectoryQuerySchema,
   doctorSuspensionUpdateSchema,
@@ -30,6 +31,7 @@ import {
 import { verifyStripeValidation } from "../src/app/modules/payment/payment.validation.js";
 import { generateTransactionId } from "../src/app/modules/payment/stripe.config.js";
 import { doctorSearchValidation } from "../src/app/modules/doctor/doctor.validation.js";
+import { createSupportTicketSchema } from "../src/app/modules/supportTickets/support-ticket.validation.js";
 
 let server: ReturnType<typeof app.listen>;
 let baseUrl: string;
@@ -85,6 +87,90 @@ test("patient payment methods require authentication", async () => {
 
   assert.equal(response.status, 401);
   assert.equal(payload.message, "Authentication required.");
+});
+
+test("admin profile endpoints require authentication", async () => {
+  const [getResponse, patchResponse] = await Promise.all([
+    fetch(`${baseUrl}/api/admin/profile`),
+    fetch(`${baseUrl}/api/admin/profile`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Admin" }),
+    }),
+  ]);
+
+  assert.equal(getResponse.status, 401);
+  assert.equal(patchResponse.status, 401);
+});
+
+test("public support ticket submissions validate input and honeypot", async () => {
+  const invalidResponse = await fetch(`${baseUrl}/api/support-tickets`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: "not-an-email" }),
+  });
+  const invalidPayload = await invalidResponse.json();
+
+  assert.equal(invalidResponse.status, 400);
+  assert.match(invalidPayload.message, /body\.name/);
+
+  const honeypotResponse = await fetch(`${baseUrl}/api/support-tickets`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name: "Visitor",
+      email: "visitor@example.com",
+      subject: "Platform question",
+      message: "I would like to know more about the platform.",
+      website: "https://spam.example",
+    }),
+  });
+  const honeypotPayload = await honeypotResponse.json();
+
+  assert.equal(honeypotResponse.status, 400);
+  assert.match(honeypotPayload.message, /rejected/i);
+});
+
+test("support ticket validation accepts complete public ticket details", () => {
+  const valid = createSupportTicketSchema.safeParse({
+    body: {
+      name: "  Visitor Name  ",
+      email: "visitor@example.com",
+      subject: "Platform question",
+      message: "I would like to know more about the platform.",
+      website: "",
+    },
+  });
+
+  assert.equal(valid.success, true);
+  if (valid.success) {
+    assert.equal(valid.data.body.name, "Visitor Name");
+  }
+});
+
+test("admin profile updates validate profile and platform settings", () => {
+  const valid = adminProfileUpdateSchema.safeParse({
+    body: {
+      name: "  Admin User  ",
+      phoneNumber: "",
+      officeLocation: "HQ",
+      department: "Operations",
+      settings: {
+        maintenanceMode: true,
+        doctorApplicationAlerts: false,
+        securityAuditAlerts: true,
+      },
+    },
+  });
+  const invalid = adminProfileUpdateSchema.safeParse({
+    body: { settings: { maintenanceMode: "enabled" } },
+  });
+
+  assert.equal(valid.success, true);
+  assert.equal(invalid.success, false);
+  if (valid.success) {
+    assert.equal(valid.data.body.name, "Admin User");
+  }
 });
 
 test("appointment booking validates and accepts optional patient notes", () => {
@@ -163,6 +249,7 @@ test("public doctor search accepts top-rated and free-text filters", () => {
     query: {
       topRated: "true",
       search: "  Cardiology  ",
+      location: "  Dhaka  ",
       page: "2",
       mode: "ONLINE",
       limit: "8",
@@ -173,6 +260,7 @@ test("public doctor search accepts top-rated and free-text filters", () => {
   if (result.success) {
     assert.equal(result.data.query.topRated, true);
     assert.equal(result.data.query.search, "Cardiology");
+    assert.equal(result.data.query.location, "Dhaka");
     assert.equal(result.data.query.page, 2);
     assert.equal(result.data.query.mode, "ONLINE");
     assert.equal(result.data.query.limit, 8);
@@ -438,6 +526,7 @@ test("operator profile validation accepts typed accessibility preferences", () =
       medicalRegistrationNumber: "A-12345",
       yearsExperience: 8,
       defaultConsultationFee: 1200,
+      city: "  Dhaka  ",
       accessibilityPreferences: {
         isSoundEnabled: true,
         isSpeechEnabled: false,
@@ -448,6 +537,7 @@ test("operator profile validation accepts typed accessibility preferences", () =
   });
 
   assert.equal(result.success, true);
+  if (result.success) assert.equal(result.data.body.city, "Dhaka");
 });
 
 test("patient profile validation accepts health details and rejects invalid age", () => {

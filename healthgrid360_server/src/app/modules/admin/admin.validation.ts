@@ -39,6 +39,39 @@ export const doctorBadgeUpdateSchema = z.object({
   body: z.object({ isVerified: z.boolean() }),
 });
 
+const adminPlatformSettingsSchema = z
+  .object({
+    maintenanceMode: z.boolean().optional(),
+    doctorApplicationAlerts: z.boolean().optional(),
+    securityAuditAlerts: z.boolean().optional(),
+  })
+  .strict();
+
+export const adminProfileUpdateSchema = z.object({
+  body: z
+    .object({
+      name: z.string().trim().min(1).max(120).optional(),
+      image: z
+        .string()
+        .url()
+        .max(2048)
+        .refine(
+          (value) => value.startsWith("https://") || value.startsWith("http://"),
+          "Image URL must use HTTP or HTTPS.",
+        )
+        .nullable()
+        .optional(),
+      phoneNumber: z.string().trim().max(32).optional(),
+      officeLocation: z.string().trim().max(160).optional(),
+      department: z.string().trim().max(120).optional(),
+      settings: adminPlatformSettingsSchema.optional(),
+    })
+    .strict()
+    .refine((body) => Object.keys(body).length > 0, {
+      message: "At least one admin profile setting is required.",
+    }),
+});
+
 const rangeFields = {
   fromDate: z.iso.date().optional(),
   toDate: z.iso.date().optional(),

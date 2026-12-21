@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   ArrowRight,
+  Camera,
   Check,
   Eye,
   EyeOff,
@@ -25,7 +27,8 @@ import { z } from "zod";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { signUp } from "@/lib/auth-client";
+import { apiFetch } from "@/lib/api-client";
+import { authClient, signUp } from "@/lib/auth-client";
 
 const registerSchema = z
   .object({
@@ -70,14 +73,39 @@ const careFeatures = [
   "Get AI-assisted guidance whenever you need it",
 ];
 
+async function getResponseMessage(response: Response, fallback: string) {
+  const body: unknown = await response.json().catch(() => null);
+  if (
+    typeof body === "object" &&
+    body !== null &&
+    "message" in body &&
+    typeof body.message === "string"
+  ) {
+    return body.message;
+  }
+  return fallback;
+}
+
 export default function RegisterPage() {
   const router = useRouter();
   const prefersReducedMotion = useReducedMotion();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [profilePhoto, setProfilePhoto] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState("");
+  const [photoError, setPhotoError] = useState("");
+  const [accountCreated, setAccountCreated] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const [registeredRole, setRegisteredRole] = useState<
+    RegisterFormValues["role"] | null
+  >(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const photoPreviewRef = useRef<string | null>(null);
   const {
     register,
     handleSubmit,
+    getValues,
+    setError,
     setValue,
     control,
     formState: { errors, isSubmitting },
@@ -94,7 +122,134 @@ export default function RegisterPage() {
   });
   const selectedRole = useWatch({ control, name: "role" });
 
+  useEffect(
+    () => () => {
+      if (photoPreviewRef.current) {
+        URL.revokeObjectURL(photoPreviewRef.current);
+      }
+    },
+    [],
+  );
+
+  function handlePhotoSelection(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (!file) return;
+
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setPhotoError("Choose a JPEG, PNG, or WebP photo.");
+      setProfilePhoto(null);
+      setPhotoPreview("");
+      if (photoPreviewRef.current) {
+        URL.revokeObjectURL(photoPreviewRef.current);
+        photoPreviewRef.current = null;
+      }
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setPhotoError("Your photo must be 5 MB or smaller.");
+      setProfilePhoto(null);
+      setPhotoPreview("");
+      if (photoPreviewRef.current) {
+        URL.revokeObjectURL(photoPreviewRef.current);
+        photoPreviewRef.current = null;
+      }
+      return;
+    }
+
+    if (photoPreviewRef.current) {
+      URL.revokeObjectURL(photoPreviewRef.current);
+    }
+    const previewUrl = URL.createObjectURL(file);
+    photoPreviewRef.current = previewUrl;
+    setProfilePhoto(file);
+    setPhotoPreview(previewUrl);
+    setPhotoError("");
+  }
+
+  async function uploadProfilePhoto(
+    file: File,
+    role: RegisterFormValues["role"],
+  ) {
+    const formData = new FormData();
+    formData.append("image", file);
+
+    const uploadResponse = await apiFetch("/api/upload", {
+      method: "POST",
+      body: formData,
+    });
+    if (!uploadResponse.ok) {
+      throw new Error(
+        await getResponseMessage(uploadResponse, "Photo upload failed."),
+      );
+    }
+
+    const uploadResult: unknown = await uploadResponse.json();
+    if (
+      typeof uploadResult !== "object" ||
+      uploadResult === null ||
+      !("imageUrl" in uploadResult) ||
+      typeof uploadResult.imageUrl !== "string"
+    ) {
+      throw new Error("The photo upload service returned an invalid response.");
+    }
+
+    const profileResponse = await apiFetch("/api/users/me", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image: uploadResult.imageUrl }),
+    });
+    if (!profileResponse.ok) {
+      throw new Error(
+        await getResponseMessage(
+          profileResponse,
+          "Could not save your profile photo.",
+        ),
+      );
+    }
+
+    try {
+      const { error } = await authClient.updateUser({
+        image: uploadResult.imageUrl,
+      });
+      if (error) {
+        throw new Error(error.message || "Could not sync your account photo.");
+      }
+      toast.success("Your HealthGrid 360 account is ready.");
+    } catch (error) {
+      console.error("Syncing the registered profile photo failed", error);
+      toast.warning(
+        "Your photo was saved. It may take a moment to appear on your account.",
+      );
+    }
+
+    router.push(
+      role === "PATIENT" ? "/dashboard/patient" : "/dashboard/operator",
+    );
+  }
+
   async function onSubmit(values: RegisterFormValues) {
+    if (!profilePhoto) {
+      setPhotoError("A profile photo is required to create your account.");
+      toast.error("Please add a profile photo to continue.");
+      return;
+    }
+
+    if (accountCreated) {
+      try {
+        await uploadProfilePhoto(profilePhoto, registeredRole ?? values.role);
+      } catch (error) {
+        toast.error(
+          error instanceof Error
+            ? `Your account was created, but the photo could not be saved: ${error.message}`
+            : "Your account was created, but the photo could not be saved. Try again.",
+        );
+      }
+      return;
+    }
+
+    let signUpError: string | null = null;
     try {
       const { error } = await signUp.email({
         email: values.email,
@@ -104,17 +259,62 @@ export default function RegisterPage() {
       });
 
       if (error) {
-        toast.error(error.message || "Unable to create your account.");
-        return;
+        signUpError = error.message || "Unable to create your account.";
+      } else {
+        setRegisteredRole(values.role);
+        setAccountCreated(true);
       }
-
-      toast.success("Your HealthGrid 360 account is ready.");
-      router.push(
-        values.role === "PATIENT" ? "/dashboard/patient" : "/dashboard/operator",
-      );
     } catch (error) {
       console.error("Registration failed", error);
-      toast.error("Unable to create your account. Please try again.");
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Unable to create your account. Please try again.",
+      );
+      return;
+    }
+
+    if (signUpError) {
+      toast.error(signUpError);
+      return;
+    }
+
+    try {
+      await uploadProfilePhoto(profilePhoto, values.role);
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? `Your account was created, but the photo could not be saved: ${error.message}`
+          : "Your account was created, but the photo could not be saved. Try again.",
+      );
+    }
+  }
+
+  async function onGoogleSignUp() {
+    if (!getValues("acceptTerms")) {
+      const message = "You must agree to the terms to create an account.";
+      setError("acceptTerms", { type: "manual", message });
+      toast.error(message);
+      return;
+    }
+
+    setIsGoogleLoading(true);
+
+    try {
+      const { error } = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: "/callback",
+        additionalData: { role: selectedRole },
+      });
+
+      if (error) {
+        toast.error(error.message || "Unable to create an account with Google.");
+      }
+    } catch (error) {
+      console.error("Google registration failed", error);
+      toast.error("Unable to create an account with Google. Please try again.");
+    } finally {
+      setIsGoogleLoading(false);
     }
   }
 
@@ -296,6 +496,78 @@ export default function RegisterPage() {
                     </p>
                   )}
                 </fieldset>
+
+                <div>
+                  <label
+                    htmlFor="profilePhoto"
+                    className="mb-1.5 block text-sm font-medium text-slate-800 dark:text-slate-200"
+                  >
+                    Profile photo <span className="text-rose-600">Required</span>
+                  </label>
+                  <input
+                    ref={photoInputRef}
+                    id="profilePhoto"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    required
+                    aria-invalid={Boolean(photoError)}
+                    aria-describedby={
+                      photoError ? "profilePhoto-error" : "profilePhoto-help"
+                    }
+                    onChange={handlePhotoSelection}
+                    className="sr-only"
+                  />
+                  <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white/60 p-4 sm:flex-row sm:items-center dark:border-slate-700 dark:bg-slate-900/40">
+                    <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
+                      {photoPreview ? (
+                        <Image
+                          src={photoPreview}
+                          alt="Selected profile photo preview"
+                          width={64}
+                          height={64}
+                          unoptimized
+                          className="size-full object-cover"
+                        />
+                      ) : (
+                        <Camera className="size-6" aria-hidden="true" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                        {profilePhoto?.name ?? "Add a photo of yourself"}
+                      </p>
+                      <p
+                        id="profilePhoto-help"
+                        className="mt-1 text-xs text-slate-500 dark:text-slate-400"
+                      >
+                        JPEG, PNG, or WebP. Maximum file size: 5 MB.
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => photoInputRef.current?.click()}
+                      className="shrink-0 border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                    >
+                      <Camera className="size-4" aria-hidden="true" />
+                      {profilePhoto ? "Change photo" : "Choose photo"}
+                    </Button>
+                  </div>
+                  {accountCreated && (
+                    <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">
+                      Your account is created. Upload your photo to finish setup.
+                    </p>
+                  )}
+                  {photoError && (
+                    <p
+                      id="profilePhoto-error"
+                      className="mt-1.5 text-xs text-rose-600"
+                      role="alert"
+                    >
+                      {photoError}
+                    </p>
+                  )}
+                </div>
 
                 <div>
                   <label
@@ -516,14 +788,44 @@ export default function RegisterPage() {
                         className="size-4 animate-spin"
                         aria-hidden="true"
                       />
-                      Creating Account...
+                      {accountCreated ? "Saving Photo..." : "Creating Account..."}
                     </>
                   ) : (
                     <>
-                      Create Account
+                      {accountCreated ? "Retry Photo Upload" : "Create Account"}
                       <ArrowRight className="size-4" aria-hidden="true" />
                     </>
                   )}
+                </Button>
+
+                <div className="relative py-1 text-center">
+                  <span className="absolute inset-x-0 top-1/2 border-t border-slate-200 dark:border-slate-700" />
+                  <span className="relative bg-white px-3 text-xs text-slate-500 dark:bg-slate-900 dark:text-slate-400">
+                    or continue with
+                  </span>
+                </div>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={onGoogleSignUp}
+                  disabled={isSubmitting || isGoogleLoading || accountCreated}
+                  className="h-12 w-full gap-3 rounded-xl border-slate-300 bg-white/70 text-sm font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950/40 dark:text-slate-100 dark:hover:bg-slate-800"
+                >
+                  {isGoogleLoading ? (
+                    <LoaderCircle
+                      className="size-4 animate-spin"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className="text-lg font-bold text-[#4285F4]"
+                    >
+                      G
+                    </span>
+                  )}
+                  Continue with Google
                 </Button>
               </form>
 

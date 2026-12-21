@@ -3,6 +3,21 @@ export interface AdminDateRange {
   toDate?: string;
 }
 
+export interface AdminPlatformSettings {
+  maintenanceMode: boolean;
+  doctorApplicationAlerts: boolean;
+  securityAuditAlerts: boolean;
+}
+
+export interface AdminProfileUpdate {
+  name?: string;
+  image?: string | null;
+  phoneNumber?: string;
+  officeLocation?: string;
+  department?: string;
+  settings?: Partial<AdminPlatformSettings>;
+}
+
 export interface AdminListQuery extends AdminDateRange {
   page: number;
   limit: number;

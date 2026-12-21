@@ -601,8 +601,8 @@ export default function DoctorVerificationPage() {
                   setIsLoading(true);
                   setSearch(event.target.value);
                 }}
-                placeholder="Search name, email, phone, or BMDC license..."
-                aria-label="Search doctors by name, email, phone, or BMDC license"
+                placeholder="Search name, city, email, phone, or BMDC license..."
+                aria-label="Search doctors by name, city, email, phone, or BMDC license"
                 className="pl-9"
               />
             </label>

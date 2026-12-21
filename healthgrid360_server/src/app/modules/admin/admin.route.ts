@@ -3,14 +3,17 @@ import { requireAuth, requireRole } from "../../middlewares/auth.js";
 import { validateRequest } from "../../middlewares/validateRequest.js";
 import { catchAsync } from "../../utils/catchAsync.js";
 import {
+  getAdminProfile,
   getAdminAnalytics,
   getAdminDoctors,
   getAdminTransactions,
+  patchAdminProfile,
   patchAdminDoctorBadge,
   patchAdminDoctorSuspension,
   patchAdminDoctorVerification,
 } from "./admin.controller.js";
 import {
+  adminProfileUpdateSchema,
   analyticsQuerySchema,
   doctorBadgeUpdateSchema,
   doctorDirectoryQuerySchema,
@@ -21,6 +24,19 @@ import {
 
 export const adminRouter = Router();
 
+adminRouter.get(
+  "/profile",
+  requireAuth,
+  requireRole("ADMIN"),
+  catchAsync(getAdminProfile),
+);
+adminRouter.patch(
+  "/profile",
+  requireAuth,
+  requireRole("ADMIN"),
+  validateRequest(adminProfileUpdateSchema),
+  catchAsync(patchAdminProfile),
+);
 adminRouter.get(
   "/doctors",
   requireAuth,

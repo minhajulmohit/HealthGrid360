@@ -4,11 +4,120 @@ import { UserModel } from "../user/user.model.js";
 import { AppointmentModel } from "../appointment/appointment.model.js";
 import { DoctorModel } from "../doctor/doctor.model.js";
 import { PaymentModel } from "../payment/payment.model.js";
+import { AppError } from "../../utils/AppError.js";
 import type {
+  AdminPlatformSettings,
+  AdminProfileUpdate,
   AdminDateRange,
   AdminListQuery,
   AdminTransactionList,
 } from "./admin.interface.js";
+import { AdminSettingsModel } from "./admin-settings.model.js";
+
+const DEFAULT_ADMIN_SETTINGS: AdminPlatformSettings = {
+  maintenanceMode: false,
+  doctorApplicationAlerts: true,
+  securityAuditAlerts: true,
+};
+
+function getAdminSettings(
+  settings?: Partial<AdminPlatformSettings> | null,
+): AdminPlatformSettings {
+  return {
+    maintenanceMode:
+      settings?.maintenanceMode ?? DEFAULT_ADMIN_SETTINGS.maintenanceMode,
+    doctorApplicationAlerts:
+      settings?.doctorApplicationAlerts ??
+      DEFAULT_ADMIN_SETTINGS.doctorApplicationAlerts,
+    securityAuditAlerts:
+      settings?.securityAuditAlerts ??
+      DEFAULT_ADMIN_SETTINGS.securityAuditAlerts,
+  };
+}
+
+function toAdminProfile(
+  user: {
+    name: string;
+    email: string;
+    image?: string | null;
+    phoneNumber?: string;
+    officeLocation?: string;
+    department?: string;
+  },
+  settings?: Partial<AdminPlatformSettings> | null,
+) {
+  return {
+    name: user.name,
+    email: user.email,
+    image: user.image ?? null,
+    phoneNumber: user.phoneNumber ?? "",
+    officeLocation: user.officeLocation ?? "",
+    department: user.department ?? "",
+    settings: getAdminSettings(settings),
+  };
+}
+
+export async function getAdminProfile(userId: string) {
+  const [user, settings] = await Promise.all([
+    UserModel.findOne({
+      _id: userId,
+      role: "ADMIN",
+      banned: { $ne: true },
+    })
+      .select("name email image phoneNumber officeLocation department")
+      .lean(),
+    AdminSettingsModel.findById("platform").lean(),
+  ]);
+  if (!user) throw new AppError("Admin profile not found.", 404);
+  return toAdminProfile(user, settings);
+}
+
+export async function updateAdminProfile(
+  userId: string,
+  input: AdminProfileUpdate,
+) {
+  const query = {
+    _id: userId,
+    role: "ADMIN",
+    banned: { $ne: true },
+  };
+  const currentUser = await UserModel.findOne(query)
+    .select("name email image phoneNumber officeLocation department")
+    .lean();
+  if (!currentUser) throw new AppError("Admin profile not found.", 404);
+
+  const userUpdate: Record<string, string | null> = {};
+  if (input.name !== undefined) userUpdate.name = input.name;
+  if (input.image !== undefined) userUpdate.image = input.image;
+  if (input.phoneNumber !== undefined) {
+    userUpdate.phoneNumber = input.phoneNumber;
+  }
+  if (input.officeLocation !== undefined) {
+    userUpdate.officeLocation = input.officeLocation;
+  }
+  if (input.department !== undefined) userUpdate.department = input.department;
+
+  const user =
+    Object.keys(userUpdate).length > 0
+      ? await UserModel.findOneAndUpdate(query, { $set: userUpdate }, {
+          new: true,
+          runValidators: true,
+        })
+          .select("name email image phoneNumber officeLocation department")
+          .lean()
+      : currentUser;
+  if (!user) throw new AppError("Admin profile not found.", 404);
+
+  const savedSettings = input.settings
+    ? await AdminSettingsModel.findByIdAndUpdate(
+        "platform",
+        { $set: input.settings },
+        { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true },
+      ).lean()
+    : await AdminSettingsModel.findById("platform").lean();
+
+  return toAdminProfile(user, savedSettings);
+}
 
 type DoctorDirectoryQuery = {
   search?: string;
@@ -75,6 +184,8 @@ export async function listAdminDoctors(query: DoctorDirectoryQuery) {
       $or: [
         { name: expression },
         { bmdcNumber: expression },
+        { location: expression },
+        { clinicAffiliation: expression },
         { userId: { $in: matchingUsers.map((user) => user._id.toString()) } },
       ],
     });

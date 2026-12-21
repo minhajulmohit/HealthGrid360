@@ -79,6 +79,7 @@ export const updateUserProfileSchema = z.object({
     .object({
       name: z.string().trim().min(1).max(120).optional(),
       image: imageSchema.optional(),
+      city: z.string().trim().max(100).optional(),
       clinicAffiliation: z.string().trim().max(200).optional(),
       phoneNumber: z.string().trim().max(32).optional(),
       dateOfBirth: z.string().trim().max(32).optional(),

@@ -237,10 +237,22 @@ until credentials and callback URLs for the selected provider are configured.
 | --- | --- | --- | --- |
 | POST | `/api/ai/triage` | Patient | Send bounded symptom details to configured Gemini service and return a suggested department with health disclaimers. |
 
+## Support Tickets — `/api/support-tickets`
+
+| Method | Path | Access | Behavior |
+| --- | --- | --- | --- |
+| POST | `/api/support-tickets` | Public | Validate and persist a support ticket with an `OPEN` status; returns a ticket reference. A honeypot field is used to reject basic automated submissions. |
+
+Ticket submission does not send an email or provide an administrative ticket inbox. Do
+not include urgent symptoms or sensitive medical records; this endpoint is not
+an emergency service.
+
 ## Admin Analytics — `/api/admin`
 
 | Method | Path | Access | Behavior |
 | --- | --- | --- | --- |
+| GET | `/api/admin/profile` | Admin | Return the authenticated administrator's identity, contact details, and persisted platform alert settings. |
+| PATCH | `/api/admin/profile` | Admin | Update administrator name, avatar, contact and workplace details, and platform maintenance/alert settings. |
 | GET | `/api/admin/analytics` | Admin | Return user, doctor, and appointment totals; paid revenue by currency and gateway; a 12-month revenue trend; consultation distribution by specialty; and top doctors, using MongoDB aggregations. |
 | GET | `/api/admin/transactions` | Admin | Return an audit log of all payments. |
 | GET | `/api/admin/doctors` | Admin | Search and paginate doctor profiles by name, contact, BMDC number, department, and review status; includes directory metrics. |

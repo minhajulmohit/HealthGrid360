@@ -8,6 +8,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import {
   CalendarCheck,
   Clock3,
+  MapPin,
   MessageSquareText,
   Search,
   ShieldCheck,
@@ -20,15 +21,19 @@ import { Input } from "@/components/ui/input";
 
 export function HeroSection() {
   const [doctorOrSpecialty, setDoctorOrSpecialty] = useState("");
+  const [city, setCity] = useState("");
   const router = useRouter();
   const prefersReducedMotion = useReducedMotion();
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const params = new URLSearchParams();
     const query = doctorOrSpecialty.trim();
-    router.push(
-      query ? `/doctors?search=${encodeURIComponent(query)}` : "/doctors",
-    );
+    const selectedCity = city.trim();
+    if (query) params.set("search", query);
+    if (selectedCity) params.set("location", selectedCity);
+    const queryString = params.toString();
+    router.push(queryString ? `/doctors?${queryString}` : "/doctors");
   }
 
   return (
@@ -96,21 +101,39 @@ export function HeroSection() {
 
           <form
             onSubmit={handleSubmit}
-            aria-label="Search doctors and specialties"
-            className="mt-10 grid gap-3 rounded-2xl border border-teal-200 bg-white p-3 shadow-2xl shadow-teal-950/10 sm:grid-cols-[1fr_auto] dark:border-white/20 dark:bg-slate-900 dark:shadow-teal-950/20"
+            aria-label="Search doctors by name, specialty, or city"
+            className="mt-10 grid gap-3 rounded-2xl border border-teal-200 bg-white p-3 shadow-2xl shadow-teal-950/10 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,0.7fr)_auto] dark:border-white/20 dark:bg-slate-900 dark:shadow-teal-950/20"
           >
             <label className="relative block">
-              <span className="sr-only">Search doctor or specialty</span>
+              <span className="sr-only">
+                Search doctor, specialty, or city
+              </span>
               <Search
                 className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-teal-700"
                 aria-hidden="true"
               />
               <Input
                 type="search"
-                aria-label="Doctor or specialty"
+                aria-label="Doctor, specialty, or city"
                 value={doctorOrSpecialty}
                 onChange={(event) => setDoctorOrSpecialty(event.target.value)}
-                placeholder="Search a doctor, specialty, or medical condition"
+                placeholder="Doctor, specialty, condition, or city"
+                className="h-12 w-full rounded-xl border-slate-200 bg-slate-50 pl-11 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:border-teal-500 focus-visible:ring-teal-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500"
+              />
+            </label>
+
+            <label className="relative block">
+              <span className="sr-only">City</span>
+              <MapPin
+                className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-teal-700"
+                aria-hidden="true"
+              />
+              <Input
+                type="search"
+                aria-label="City"
+                value={city}
+                onChange={(event) => setCity(event.target.value)}
+                placeholder="City"
                 className="h-12 w-full rounded-xl border-slate-200 bg-slate-50 pl-11 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:border-teal-500 focus-visible:ring-teal-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500"
               />
             </label>

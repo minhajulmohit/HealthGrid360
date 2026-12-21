@@ -31,7 +31,6 @@ import {
   ChevronDown,
   CreditCard,
   LayoutDashboard,
-  ListChecks,
   LogOut,
   Menu,
   Moon,
@@ -88,11 +87,10 @@ const ROLE_MENU_ITEMS = {
     { label: "Profile Settings", href: "/dashboard/operator/profile", Icon: Settings },
   ],
   ADMIN: [
-    { label: "Dashboard", href: "/dashboard/admin", Icon: LayoutDashboard },
+    { label: "Overview & Revenue", href: "/dashboard/admin", Icon: LayoutDashboard },
     { label: "Doctor Verification", href: "/dashboard/admin/doctors", Icon: ShieldCheck },
-    { label: "Global Analytics", href: "/dashboard/admin/analytics", Icon: ListChecks },
     { label: "Transaction Audit", href: "/dashboard/admin/transactions", Icon: CreditCard },
-    { label: "Profile Settings", href: "/profile", Icon: Settings },
+    { label: "Profile & System Settings", href: "/dashboard/admin/settings", Icon: Settings },
   ],
 } satisfies Record<
   DashboardRole,

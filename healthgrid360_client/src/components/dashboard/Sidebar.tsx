@@ -56,10 +56,10 @@ const navigation = {
     { label: "Profile Settings", href: "/dashboard/operator/profile", Icon: Settings },
   ],
   ADMIN: [
-    { label: "Overview", href: "/dashboard/admin", Icon: LayoutDashboard },
-    { label: "Analytics & Revenue", href: "/dashboard/admin/analytics", Icon: Activity },
+    { label: "Overview & Revenue", href: "/dashboard/admin", Icon: LayoutDashboard },
     { label: "Doctor Verification", href: "/dashboard/admin/doctors", Icon: ShieldCheck },
     { label: "Transaction Audit", href: "/dashboard/admin/transactions", Icon: CreditCard },
+    { label: "Profile & System Settings", href: "/dashboard/admin/settings", Icon: Settings },
   ],
 } satisfies Record<
   DashboardRole,

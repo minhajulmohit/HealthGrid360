@@ -25,7 +25,7 @@ import { z } from "zod";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { signIn } from "@/lib/auth-client";
+import { authClient, signIn } from "@/lib/auth-client";
 
 const loginSchema = z.object({
   email: z.string().trim().email("Enter a valid email address."),
@@ -58,6 +58,7 @@ export default function LoginPage() {
   const router = useRouter();
   const prefersReducedMotion = useReducedMotion();
   const [showPassword, setShowPassword] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const {
     register,
     handleSubmit,
@@ -113,6 +114,26 @@ export default function LoginPage() {
       const message = "Unable to sign in right now. Please try again.";
       setError("root.server", { type: "server", message });
       toast.error(message);
+    }
+  }
+
+  async function onGoogleSignIn() {
+    setIsGoogleLoading(true);
+
+    try {
+      const { error } = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: "/callback",
+      });
+
+      if (error) {
+        toast.error(error.message || "Unable to sign in with Google.");
+      }
+    } catch (error) {
+      console.error("Google sign-in failed", error);
+      toast.error("Unable to sign in with Google. Please try again.");
+    } finally {
+      setIsGoogleLoading(false);
     }
   }
 
@@ -372,6 +393,36 @@ export default function LoginPage() {
                       <ArrowRight className="size-4" aria-hidden="true" />
                     </>
                   )}
+                </Button>
+
+                <div className="relative py-1 text-center">
+                  <span className="absolute inset-x-0 top-1/2 border-t border-slate-200 dark:border-slate-700" />
+                  <span className="relative bg-white px-3 text-xs text-slate-500 dark:bg-slate-900 dark:text-slate-400">
+                    or continue with
+                  </span>
+                </div>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={onGoogleSignIn}
+                  disabled={isSubmitting || isGoogleLoading}
+                  className="h-12 w-full gap-3 rounded-xl border-slate-300 bg-white/70 text-sm font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950/40 dark:text-slate-100 dark:hover:bg-slate-800"
+                >
+                  {isGoogleLoading ? (
+                    <LoaderCircle
+                      className="size-4 animate-spin"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className="text-lg font-bold text-[#4285F4]"
+                    >
+                      G
+                    </span>
+                  )}
+                  Continue with Google
                 </Button>
               </form>
 

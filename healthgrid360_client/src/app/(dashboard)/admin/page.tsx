@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
   Activity,
@@ -55,7 +55,6 @@ import {
 import { useSession } from "@/lib/auth-client";
 import { formatCurrency } from "@/lib/utils/formatCurrency";
 import {
-  getCanonicalDashboardPath,
   getDashboardHomePath,
 } from "@/lib/dashboard-routes";
 
@@ -373,9 +372,6 @@ function MetricCard({
 }
 
 export default function AdminGlobalOverviewPage() {
-  const pathname = usePathname() ?? "/";
-  const isAnalyticsPage =
-    getCanonicalDashboardPath(pathname) === "/dashboard/admin/analytics";
   const router = useRouter();
   const { data: session, isPending: sessionPending } = useSession();
   const isAdmin = session?.user.role === "ADMIN";
@@ -677,14 +673,10 @@ export default function AdminGlobalOverviewPage() {
               Global administration
             </Badge>
             <h1 className="text-2xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-3xl">
-              {isAnalyticsPage
-                ? "Admin Analytics & Revenue"
-                : "HealthGrid 360 Overview"}
+              Overview &amp; Revenue
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-400">
-              {isAnalyticsPage
-                ? "Revenue performance, payment gateway mix, and platform activity at a glance."
-                : "Platform activity, revenue performance, and doctor onboarding at a glance."}
+              Platform activity, revenue performance, and doctor onboarding at a glance.
             </p>
             <div className="mt-4 flex items-center gap-3">
               <Avatar className="size-10 border border-blue-200 ring-2 ring-blue-500/10 dark:border-blue-400/30">

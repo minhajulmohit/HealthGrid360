@@ -144,6 +144,7 @@ const profileSchema = z.object({
     .refine((value) => value === "" || Number(value) <= 1000000, {
       message: "Fee cannot exceed $1,000,000.",
     }),
+  city: z.string().trim().max(100, "City must be 100 characters or fewer."),
   clinicAffiliation: z.string().trim().max(200),
   languagesSpoken: z.string().trim().max(200),
   linkedinUrl: optionalHttpUrlSchema,
@@ -193,6 +194,7 @@ const initialValues: ProfileFormValues = {
   degrees: "",
   yearsExperience: "",
   defaultConsultationFee: "",
+  city: "",
   clinicAffiliation: "",
   languagesSpoken: "",
   linkedinUrl: "",
@@ -541,6 +543,7 @@ export default function OperatorProfilePage() {
             typeof payload.defaultConsultationFee === "number"
               ? String(payload.defaultConsultationFee)
               : "",
+          city: typeof payload.city === "string" ? payload.city : "",
           clinicAffiliation:
             typeof payload.clinicAffiliation === "string"
               ? payload.clinicAffiliation
@@ -832,6 +835,7 @@ export default function OperatorProfilePage() {
             values.defaultConsultationFee === ""
               ? null
               : Number(values.defaultConsultationFee),
+          city: values.city,
           clinicAffiliation: values.clinicAffiliation,
           languagesSpoken: values.languagesSpoken,
           professionalLinks: {
@@ -965,6 +969,7 @@ export default function OperatorProfilePage() {
       formErrors.degrees ||
       formErrors.yearsExperience ||
       formErrors.defaultConsultationFee ||
+      formErrors.city ||
       formErrors.clinicAffiliation ||
       formErrors.languagesSpoken ||
       formErrors.linkedinUrl ||
@@ -1432,6 +1437,22 @@ export default function OperatorProfilePage() {
                       {...register("defaultConsultationFee")}
                     />
                   </div>
+                </ProfileField>
+                <ProfileField
+                  id="doctor-city"
+                  label="City"
+                  hint="optional"
+                  error={errors.city?.message}
+                >
+                  <Input
+                    id="doctor-city"
+                    placeholder="e.g. Dhaka"
+                    aria-invalid={Boolean(errors.city)}
+                    aria-describedby={
+                      errors.city ? "doctor-city-error" : undefined
+                    }
+                    {...register("city")}
+                  />
                 </ProfileField>
                 <ProfileField
                   id="clinic-affiliation"

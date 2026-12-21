@@ -1,6 +1,7 @@
 import type { RequestHandler } from "express";
 import { AppError } from "../../utils/AppError.js";
 import { sendResponse } from "../../utils/sendResponse.js";
+import type { AdminProfileUpdate } from "./admin.interface.js";
 import {
   approveDoctor,
   rejectDoctor,
@@ -8,10 +9,35 @@ import {
   setDoctorVerifiedBadge,
 } from "../doctor/doctor.service.js";
 import {
+  getAdminProfile as loadAdminProfile,
   getAnalytics,
   getTransactions,
   listAdminDoctors,
+  updateAdminProfile,
 } from "./admin.service.js";
+
+export const getAdminProfile: RequestHandler = async (request, response) => {
+  if (!request.auth) throw new AppError("Authentication required.", 401);
+  return sendResponse(
+    response,
+    200,
+    await loadAdminProfile(request.auth.userId),
+  );
+};
+
+export const patchAdminProfile: RequestHandler = async (
+  request,
+  response,
+) => {
+  if (!request.auth) throw new AppError("Authentication required.", 401);
+  const body = request.validated?.body as AdminProfileUpdate | undefined;
+  if (!body) throw new AppError("Validated admin profile is unavailable.", 500);
+  return sendResponse(
+    response,
+    200,
+    await updateAdminProfile(request.auth.userId, body),
+  );
+};
 
 export const getAdminAnalytics: RequestHandler = async (request, response) => {
   const range = request.validated?.query as

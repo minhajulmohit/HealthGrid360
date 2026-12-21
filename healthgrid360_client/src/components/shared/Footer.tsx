@@ -155,9 +155,15 @@ export function Footer() {
           </div>
         </div>
 
+        <p className="mt-10 max-w-4xl text-xs leading-5 text-slate-600 dark:text-slate-400">
+          HealthGrid 360 and its AI-assisted tools provide general information
+          only and are not a substitute for professional medical advice,
+          diagnosis, or treatment. For emergencies, contact your local
+          emergency services.
+        </p>
+
         <div className="mt-10 flex flex-col gap-3 border-t border-slate-300 pt-6 text-sm text-slate-600 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:text-slate-400">
           <p>© 2026 HealthGrid 360. All rights reserved.</p>
-          <p>Built with Next.js &amp; Tailwind CSS</p>
         </div>
       </div>
     </footer>

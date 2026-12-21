@@ -67,6 +67,8 @@ export async function searchDoctors(query: DoctorSearchQuery) {
       { name: new RegExp(escapedSearch, "i") },
       { bio: new RegExp(escapedSearch, "i") },
       { qualifications: new RegExp(escapedSearch, "i") },
+      { location: new RegExp(escapedSearch, "i") },
+      { clinicAffiliation: new RegExp(escapedSearch, "i") },
     ];
     if (matchingDepartment) {
       searchConditions.push({ departmentId: matchingDepartment._id });
@@ -254,6 +256,7 @@ export async function syncOperatorDoctorProfile(
     name: string;
     image?: string | null;
     phoneNumber?: string;
+    city?: string;
     clinicAffiliation?: string;
     bio?: string;
     medicalRegistrationNumber?: string;
@@ -332,7 +335,8 @@ export async function syncOperatorDoctorProfile(
       .filter(Boolean),
     experienceYears: user.yearsExperience ?? undefined,
     consultationFee: user.defaultConsultationFee ?? 0,
-    location: user.clinicAffiliation?.trim() || undefined,
+    location:
+      user.city?.trim() || user.clinicAffiliation?.trim() || undefined,
     clinicAffiliation: user.clinicAffiliation || "",
     bio: user.bio || "",
     bmdcNumber: user.medicalRegistrationNumber,

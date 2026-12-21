@@ -266,6 +266,8 @@ export default function DoctorsCatalogPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [city, setCity] = useState("");
+  const [debouncedCity, setDebouncedCity] = useState("");
   const [department, setDepartment] = useState("ALL");
   const [consultationMode, setConsultationMode] =
     useState<ConsultationFilter>("ALL");
@@ -286,6 +288,7 @@ export default function DoctorsCatalogPage() {
         limit: String(pageSize),
       });
       if (debouncedQuery) params.set("search", debouncedQuery);
+      if (debouncedCity) params.set("location", debouncedCity);
       if (department !== "ALL") params.set("department", department);
       if (consultationMode !== "ALL") params.set("mode", consultationMode);
       if (feeRange === "UNDER_500") params.set("maxFee", "499.99");
@@ -336,7 +339,14 @@ export default function DoctorsCatalogPage() {
         }
       }
     },
-    [consultationMode, debouncedQuery, department, feeRange, minimumRating],
+    [
+      consultationMode,
+      debouncedCity,
+      debouncedQuery,
+      department,
+      feeRange,
+      minimumRating,
+    ],
   );
 
   useEffect(() => {
@@ -391,6 +401,11 @@ export default function DoctorsCatalogPage() {
   }, [query]);
 
   useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedCity(city.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [city]);
+
+  useEffect(() => {
     const timer = window.setTimeout(() => {
       const searchParams = new URLSearchParams(window.location.search);
       const requestedDepartment = searchParams
@@ -424,12 +439,16 @@ export default function DoctorsCatalogPage() {
       const requestedQuery =
         searchParams.get("search")?.trim() || searchParams.get("q")?.trim();
       if (requestedQuery) setQuery(requestedQuery);
+      const requestedCity =
+        searchParams.get("location")?.trim() || searchParams.get("city")?.trim();
+      if (requestedCity) setCity(requestedCity);
     }, 0);
     return () => window.clearTimeout(timer);
   }, []);
 
   const hasActiveFilters =
     query.trim() !== "" ||
+    city.trim() !== "" ||
     department !== "ALL" ||
     consultationMode !== "ALL" ||
     feeRange !== "ALL" ||
@@ -471,6 +490,7 @@ export default function DoctorsCatalogPage() {
 
   function clearFilters() {
     setQuery("");
+    setCity("");
     setDepartment("ALL");
     setConsultationMode("ALL");
     setFeeRange("ALL");
@@ -496,8 +516,8 @@ export default function DoctorsCatalogPage() {
               Find &amp; Book Verified Medical Specialists
             </h1>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300 sm:text-base">
-              Search trusted specialists by name, health concern, or specialty,
-              then choose the consultation that works for you.
+              Search trusted specialists by name, health concern, specialty, or
+              city, then choose the consultation that works for you.
             </p>
             <div className="relative mt-6 max-w-2xl">
               <Search
@@ -517,8 +537,8 @@ export default function DoctorsCatalogPage() {
                     page: null,
                   });
                 }}
-                placeholder="Doctor name, disease, or specialty"
-                aria-label="Search doctors by name, disease, or specialty"
+                placeholder="Doctor name, disease, specialty, or city"
+                aria-label="Search doctors by name, disease, specialty, or city"
                 className="h-12 rounded-xl border-slate-200 bg-white pl-12 pr-11 text-slate-900 placeholder:text-slate-400 focus-visible:border-teal-500 focus-visible:ring-teal-500/20 dark:border-slate-700 dark:bg-slate-950/80 dark:text-white dark:placeholder:text-slate-500 dark:focus-visible:border-teal-400 dark:focus-visible:ring-teal-400/20"
               />
               {query && (
@@ -566,7 +586,7 @@ export default function DoctorsCatalogPage() {
             )}
           </div>
 
-          <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-sm shadow-slate-900/5 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/60 dark:shadow-none sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-sm shadow-slate-900/5 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/60 dark:shadow-none sm:grid-cols-2 lg:grid-cols-5">
             <div className="space-y-2">
               <label
                 htmlFor="doctor-specialty"
@@ -596,6 +616,31 @@ export default function DoctorsCatalogPage() {
                   </option>
                 ))}
               </Select>
+            </div>
+            <div className="space-y-2">
+              <label
+                htmlFor="doctor-city"
+                className="text-xs font-medium text-slate-600 dark:text-slate-400"
+              >
+                City
+              </label>
+              <Input
+                id="doctor-city"
+                type="search"
+                value={city}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setCity(value);
+                  setCurrentPage(1);
+                  replaceUrl({
+                    location: value.trim() || null,
+                    city: null,
+                    page: null,
+                  });
+                }}
+                placeholder="City, e.g. Dhaka"
+                className="border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-100 dark:placeholder:text-slate-500"
+              />
             </div>
             <div className="space-y-2">
               <label

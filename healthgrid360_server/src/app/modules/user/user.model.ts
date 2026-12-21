@@ -12,6 +12,9 @@ export interface UserDocument extends mongoose.Document<mongoose.Types.ObjectId>
   name: string;
   email: string;
   phoneNumber?: string;
+  city?: string;
+  officeLocation?: string;
+  department?: string;
   dateOfBirth?: string;
   age?: number | null;
   gender?: PatientGender | null;
@@ -57,6 +60,9 @@ const userSchema = new Schema<UserDocument>(
     },
     image: { type: String, default: null },
     phoneNumber: { type: String, default: "" },
+    city: { type: String, default: "", trim: true, maxlength: 100 },
+    officeLocation: { type: String, default: "", maxlength: 160 },
+    department: { type: String, default: "", maxlength: 120 },
     dateOfBirth: { type: String, default: "", maxlength: 32 },
     age: { type: Number, min: 0, max: 130, default: null },
     gender: {
