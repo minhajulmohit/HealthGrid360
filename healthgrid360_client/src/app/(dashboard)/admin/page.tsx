@@ -62,7 +62,8 @@ const adminAnalyticsSchema = z.object({
   users: z.object({
     total: z.number(),
     patients: z.number(),
-    operators: z.number(),
+    doctorOperators: z.number(),
+    admins: z.number(),
   }),
   doctors: z.object({
     total: z.number(),
@@ -777,7 +778,7 @@ export default function AdminGlobalOverviewPage() {
             <MetricCard
               title="Total System Users"
               value={analytics.users.total.toLocaleString()}
-              detail={`${analytics.users.patients.toLocaleString()} patients · ${analytics.doctors.total.toLocaleString()} doctors · ${analytics.users.operators.toLocaleString()} operators`}
+              detail={`${analytics.users.patients.toLocaleString()} patients · ${analytics.users.doctorOperators.toLocaleString()} doctor/operator · ${analytics.users.admins.toLocaleString()} admins`}
               Icon={Users}
               accent="blue"
             />

@@ -34,7 +34,8 @@ export interface AdminAnalyticsResponse {
   users: {
     total: number;
     patients: number;
-    operators: number;
+    doctorOperators: number;
+    admins: number;
   };
   doctors: {
     total: number;

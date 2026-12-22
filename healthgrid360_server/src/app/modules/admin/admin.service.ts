@@ -339,7 +339,7 @@ export async function getAnalytics(range: AdminDateRange) {
   const [
     totalUsers,
     patients,
-    operators,
+    doctorUserIds,
     doctors,
     verifiedDoctors,
     statuses,
@@ -352,7 +352,7 @@ export async function getAnalytics(range: AdminDateRange) {
     await Promise.all([
       UserModel.countDocuments({ banned: { $ne: true } }),
       UserModel.countDocuments({ role: "PATIENT", banned: { $ne: true } }),
-      UserModel.countDocuments({ role: "OPERATOR", banned: { $ne: true } }),
+      DoctorModel.distinct("userId"),
       DoctorModel.countDocuments({}),
       DoctorModel.countDocuments({
         isSuspended: { $ne: true },
@@ -450,6 +450,23 @@ export async function getAnalytics(range: AdminDateRange) {
       ]),
     ]);
 
+  const [doctorOperators, admins] = await Promise.all([
+    UserModel.countDocuments({
+      banned: { $ne: true },
+      $or: [
+        { role: "OPERATOR" },
+        {
+          _id: {
+            $in: doctorUserIds
+              .filter((userId): userId is string => mongoose.isValidObjectId(userId))
+              .map((userId) => new mongoose.Types.ObjectId(userId)),
+          },
+        },
+      ],
+    }),
+    UserModel.countDocuments({ role: "ADMIN", banned: { $ne: true } }),
+  ]);
+
   const topDoctors = await Promise.all(
     topDoctorAppointments.map(async (item) => {
       const doctor = await DoctorModel.findOne({ userId: String(item._id) })
@@ -467,7 +484,8 @@ export async function getAnalytics(range: AdminDateRange) {
     users: {
       total: totalUsers,
       patients,
-      operators,
+      doctorOperators,
+      admins,
     },
     doctors: {
       total: doctors,
