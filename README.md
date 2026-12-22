@@ -48,3 +48,14 @@ both set to the frontend production origin, and use the same MongoDB connection
 string/database as the frontend. Better Auth runs in the frontend's
 `/api/auth` route; its client uses the current site origin, not the backend API
 origin. Redeploy both projects after changing environment variables.
+
+Configure the backend Vercel project with Stripe:
+
+- `STRIPE_SECRET_KEY=<live-or-test-secret-key>`
+- `STRIPE_WEBHOOK_SECRET=<webhook-signing-secret>`
+- `STRIPE_SUCCESS_URL=https://<frontend-production-domain>/payment/success`
+- `STRIPE_CANCEL_URL=https://<frontend-production-domain>/payment/cancel`
+
+`STRIPE_SUCCESS_URL` and `STRIPE_CANCEL_URL` may be omitted when `CLIENT_URL`
+already points to the frontend production origin. In that case the server
+automatically uses `/payment/success` and `/payment/cancel`.

@@ -9,7 +9,11 @@ import { DoctorModel } from "../doctor/doctor.model.js";
 import { DepartmentModel } from "../department/department.model.js";
 import type Stripe from "stripe";
 import { Payment } from "./payment.model.js";
-import { getStripeClient, getStripeWebhookSecret } from "./stripe.config.js";
+import {
+  getClientBaseUrl,
+  getStripeClient,
+  getStripeWebhookSecret,
+} from "./stripe.config.js";
 import type { IPaymentDocument, PaymentStatus } from "./payment.interface.js";
 
 type CallbackBody = Record<string, unknown>;
@@ -91,9 +95,34 @@ async function stripeInitiate(appointmentId: string, patientId: string) {
     throw new AppError("Stripe payments are available only in USD.", 400);
   }
   const customer = await getPaymentCustomer(patientId);
-  const successUrl = process.env.STRIPE_SUCCESS_URL || process.env.PAYMENT_SUCCESS_URL;
-  const cancelUrl = process.env.STRIPE_CANCEL_URL || process.env.PAYMENT_CANCEL_URL;
-  if (!successUrl || !cancelUrl) throw new AppError("Stripe callback URLs are not configured.", 503);
+  const clientBaseUrl = getClientBaseUrl();
+  const successUrl =
+    process.env.STRIPE_SUCCESS_URL?.trim() ||
+    process.env.PAYMENT_SUCCESS_URL?.trim() ||
+    `${clientBaseUrl}/payment/success`;
+  const cancelUrl =
+    process.env.STRIPE_CANCEL_URL?.trim() ||
+    process.env.PAYMENT_CANCEL_URL?.trim() ||
+    `${clientBaseUrl}/payment/cancel`;
+
+  try {
+    const parsedSuccessUrl = new URL(successUrl);
+    const parsedCancelUrl = new URL(cancelUrl);
+    if (
+      parsedSuccessUrl.protocol !== "https:" &&
+      parsedSuccessUrl.protocol !== "http:"
+    ) {
+      throw new Error("Invalid success callback protocol.");
+    }
+    if (
+      parsedCancelUrl.protocol !== "https:" &&
+      parsedCancelUrl.protocol !== "http:"
+    ) {
+      throw new Error("Invalid cancel callback protocol.");
+    }
+  } catch {
+    throw new AppError("Stripe callback URLs are invalid.", 503);
+  }
 
   const transactionId = `HG360-${randomUUID()}`;
   const sessionParam = "session_id={CHECKOUT_SESSION_ID}";
