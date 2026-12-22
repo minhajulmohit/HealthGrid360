@@ -324,9 +324,9 @@ export default function PatientOverviewPage() {
               medicalId: `PID-${userId.slice(-5).toUpperCase()}`,
               upcomingCount: rawAppointments.filter(
                 (a) =>
-                  a.status === "PENDING" ||
-                  a.status === "CONFIRMED" ||
-                  a.status === "IN_PROGRESS",
+                  a.paymentStatus === "PAID" &&
+                  (a.status === "CONFIRMED" ||
+                    a.status === "IN_PROGRESS"),
               ).length,
               completedCount: rawAppointments.filter(
                 (a) => a.status === "COMPLETED",

@@ -213,7 +213,11 @@ export default function PatientSettingsPage() {
             if (typeof entry !== "object" || entry === null) continue;
             const appt = entry as Record<string, unknown>;
             const status = String(appt.status ?? "").toUpperCase();
+            const paymentStatus = String(
+              appt.paymentStatus ?? "",
+            ).toUpperCase();
             if (status === "CANCELLED" || status === "COMPLETED") continue;
+            if (paymentStatus !== "PAID") continue;
             const slot = appt.slotId as Record<string, unknown> | undefined;
             const doctor = appt.doctorId as Record<string, unknown> | undefined;
             const dateStr =

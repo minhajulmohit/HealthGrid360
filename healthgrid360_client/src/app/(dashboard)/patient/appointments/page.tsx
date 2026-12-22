@@ -784,9 +784,9 @@ function PatientAppointmentsContent() {
     };
     for (const appointment of appointments) {
       if (
-        appointment.status === "PENDING" ||
-        appointment.status === "CONFIRMED" ||
-        appointment.status === "IN_PROGRESS"
+        appointment.paymentStatus === "PAID" &&
+        (appointment.status === "CONFIRMED" ||
+          appointment.status === "IN_PROGRESS")
       ) {
         values.UPCOMING += 1;
       } else if (appointment.status === "COMPLETED") {
@@ -805,8 +805,8 @@ function PatientAppointmentsContent() {
       const matchesTab =
         tabFilter === "ALL" ||
         (tabFilter === "UPCOMING" &&
-          (appointment.status === "PENDING" ||
-            appointment.status === "CONFIRMED" ||
+          appointment.paymentStatus === "PAID" &&
+          (appointment.status === "CONFIRMED" ||
             appointment.status === "IN_PROGRESS")) ||
         (tabFilter === "COMPLETED" && appointment.status === "COMPLETED") ||
         (tabFilter === "CANCELLED" && appointment.status === "CANCELLED");
@@ -1109,9 +1109,9 @@ function PatientAppointmentsContent() {
                   (!appointment.paymentStatus &&
                     appointment.status === "PENDING");
                 const isUpcoming =
-                  appointment.status === "PENDING" ||
-                  appointment.status === "CONFIRMED" ||
-                  appointment.status === "IN_PROGRESS";
+                  appointment.paymentStatus === "PAID" &&
+                  (appointment.status === "CONFIRMED" ||
+                    appointment.status === "IN_PROGRESS");
                 const isPaying = payingId === appointment.id;
 
                 return (

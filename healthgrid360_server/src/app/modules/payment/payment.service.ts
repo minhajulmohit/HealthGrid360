@@ -293,8 +293,7 @@ export async function listPatientPayments(patientId: string) {
     const department = doctor
         ? departmentsById.get(doctor.departmentId.toString())
         : undefined;
-    const unpaidStatus =
-        appointment.paymentStatus === "PENDING" ? "PENDING" : "UNPAID";
+    const unpaidStatus = "UNPAID";
 
     payments.push({
         id: `appointment-${appointmentId}`,
