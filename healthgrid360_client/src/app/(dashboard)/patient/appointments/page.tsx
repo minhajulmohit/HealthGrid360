@@ -133,11 +133,17 @@ const appointmentResponseSchema = z.object({
 
 type Appointment = z.infer<typeof appointmentSchema>;
 type AppointmentStatus = z.infer<typeof appointmentStatusSchema>;
-type TabFilter = "ALL" | "UPCOMING" | "COMPLETED" | "CANCELLED";
+type TabFilter =
+  | "ALL"
+  | "UPCOMING"
+  | "UNPAID"
+  | "COMPLETED"
+  | "CANCELLED";
 
 const TAB_FILTERS: { value: TabFilter; label: string }[] = [
   { value: "ALL", label: "All Appointments" },
   { value: "UPCOMING", label: "Upcoming" },
+  { value: "UNPAID", label: "Unpaid" },
   { value: "COMPLETED", label: "Completed" },
   { value: "CANCELLED", label: "Cancelled" },
 ];
@@ -779,10 +785,18 @@ function PatientAppointmentsContent() {
     const values: Record<TabFilter, number> = {
       ALL: appointments.length,
       UPCOMING: 0,
+      UNPAID: 0,
       COMPLETED: 0,
       CANCELLED: 0,
     };
     for (const appointment of appointments) {
+      if (
+        appointment.status !== "CANCELLED" &&
+        (appointment.paymentStatus === "UNPAID" ||
+          appointment.paymentStatus === "PENDING")
+      ) {
+        values.UNPAID += 1;
+      }
       if (
         appointment.paymentStatus === "PAID" &&
         (appointment.status === "CONFIRMED" ||
@@ -808,6 +822,10 @@ function PatientAppointmentsContent() {
           appointment.paymentStatus === "PAID" &&
           (appointment.status === "CONFIRMED" ||
             appointment.status === "IN_PROGRESS")) ||
+        (tabFilter === "UNPAID" &&
+          appointment.status !== "CANCELLED" &&
+          (appointment.paymentStatus === "UNPAID" ||
+            appointment.paymentStatus === "PENDING")) ||
         (tabFilter === "COMPLETED" && appointment.status === "COMPLETED") ||
         (tabFilter === "CANCELLED" && appointment.status === "CANCELLED");
 
