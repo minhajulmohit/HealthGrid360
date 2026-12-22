@@ -154,7 +154,6 @@ export async function updateUserProfile(
   const operatorFields: (keyof UpdateUserProfileInput)[] = [
     "city",
     "clinicAffiliation",
-    "bio",
     "medicalRegistrationNumber",
     "bmdcCertificateUrl",
     "specialty",
@@ -184,6 +183,7 @@ export async function updateUserProfile(
   ];
   const sharedFields: (keyof UpdateUserProfileInput)[] = [
     "phoneNumber",
+    "bio",
     "accessibilityPreferences",
   ];
   const roleRestrictedFields =
@@ -191,7 +191,7 @@ export async function updateUserProfile(
       ? operatorFields
       : role === "OPERATOR"
         ? patientFields
-        : [...operatorFields, ...patientFields, ...sharedFields];
+        : [...operatorFields, ...patientFields];
   if (roleRestrictedFields.some((field) => input[field] !== undefined)) {
     throw new AppError("These profile fields are not editable for your role.", 403);
   }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import {
   Activity,
   Ban,
@@ -109,6 +110,13 @@ export function PatientQueueTable({
   onAttendanceToggle,
   onDownloadNote,
 }: PatientQueueTableProps) {
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   if (appointments.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-slate-300 px-5 py-14 text-center dark:border-slate-700">
@@ -152,7 +160,6 @@ export function PatientQueueTable({
               : null,
           ].filter(Boolean);
           const nextStatuses = allowedNextStatuses(appointment.status);
-          const now = Date.now();
           const scheduledStart = getScheduledTime(
             appointment.date,
             appointment.startTime,

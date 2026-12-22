@@ -73,6 +73,7 @@ const patientProfileResponseSchema = z.object({
   knownAllergies: z.string(),
   chronicConditions: z.string(),
   pastSurgeries: z.string(),
+  bio: z.string().optional().default(""),
   accessibilityPreferences: preferenceSchema,
 });
 
@@ -103,6 +104,7 @@ const patientProfileFormSchema = z.object({
     .string()
     .trim()
     .max(2000, "Surgery history must be 2000 characters or fewer."),
+  bio: z.string().trim().max(1600, "Bio must be 1600 characters or fewer."),
   isSoundEnabled: z.boolean(),
   isSpeechEnabled: z.boolean(),
   highContrast: z.boolean(),
@@ -127,6 +129,7 @@ const defaultValues: PatientProfileFormValues = {
   knownAllergies: "",
   chronicConditions: "",
   pastSurgeries: "",
+  bio: "",
   isSoundEnabled: false,
   isSpeechEnabled: false,
   highContrast: false,
@@ -167,6 +170,7 @@ function profileToFormValues(profile: PatientProfile): PatientProfileFormValues 
     knownAllergies: profile.knownAllergies,
     chronicConditions: profile.chronicConditions,
     pastSurgeries: profile.pastSurgeries,
+    bio: profile.bio,
     ...profile.accessibilityPreferences,
   };
 }
@@ -347,6 +351,7 @@ export default function PatientProfileSettingsPage() {
           knownAllergies: values.knownAllergies,
           chronicConditions: values.chronicConditions,
           pastSurgeries: values.pastSurgeries,
+          bio: values.bio,
           accessibilityPreferences: accessibilityPreferences(values),
         }),
       });
@@ -798,6 +803,20 @@ export default function PatientProfileSettingsPage() {
                             autoComplete="street-address"
                             aria-invalid={Boolean(errors.homeAddress)}
                             {...register("homeAddress")}
+                          />
+                        </TextField>
+                        <TextField
+                          id="patient-bio"
+                          label="About you (bio)"
+                          description="Optional short description about yourself for your care team."
+                          error={fieldError(errors, "bio")}
+                        >
+                          <Textarea
+                            id="patient-bio"
+                            rows={4}
+                            placeholder="Tell your care team a little about yourself, such as lifestyle or care preferences."
+                            aria-invalid={Boolean(errors.bio)}
+                            {...register("bio")}
                           />
                         </TextField>
                       </section>
