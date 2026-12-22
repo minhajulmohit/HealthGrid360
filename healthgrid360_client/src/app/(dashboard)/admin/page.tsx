@@ -778,7 +778,7 @@ export default function AdminGlobalOverviewPage() {
             <MetricCard
               title="Total System Users"
               value={analytics.users.total.toLocaleString()}
-              detail={`${analytics.users.patients.toLocaleString()} patients · ${analytics.users.doctorOperators.toLocaleString()} doctor/operator · ${analytics.users.admins.toLocaleString()} admins`}
+              detail={`${analytics.users.patients.toLocaleString()} patients · ${analytics.users.doctorOperators.toLocaleString()} Specialist / Doctor · ${analytics.users.admins.toLocaleString()} admins`}
               Icon={Users}
               accent="blue"
             />
