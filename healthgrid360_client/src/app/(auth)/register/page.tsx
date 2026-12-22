@@ -28,7 +28,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { apiFetch } from "@/lib/api-client";
-import { authClient, signUp } from "@/lib/auth-client";
+import { authClient, signUp, useSession } from "@/lib/auth-client";
+import { getDashboardHomePath } from "@/lib/dashboard-routes";
 
 const registerSchema = z
   .object({
@@ -88,6 +89,7 @@ async function getResponseMessage(response: Response, fallback: string) {
 
 export default function RegisterPage() {
   const router = useRouter();
+  const { data: session, isPending: isSessionPending } = useSession();
   const prefersReducedMotion = useReducedMotion();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -121,6 +123,12 @@ export default function RegisterPage() {
     },
   });
   const selectedRole = useWatch({ control, name: "role" });
+
+  useEffect(() => {
+    if (isSessionPending || !session) return;
+    const dashboardPath = getDashboardHomePath(session.user.role);
+    if (dashboardPath) router.replace(dashboardPath);
+  }, [isSessionPending, router, session]);
 
   useEffect(
     () => () => {

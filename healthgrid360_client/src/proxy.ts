@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-const AUTH_PATHS = new Set(["/login", "/register"]);
 const PRIVATE_PATH_PREFIXES = [
   "/dashboard",
 ];
@@ -23,10 +22,6 @@ function isPrivatePath(pathname: string) {
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const hasSession = hasSessionCookie(request);
-
-  if (AUTH_PATHS.has(pathname) && hasSession) {
-    return NextResponse.redirect(new URL("/dashboard/patient", request.url));
-  }
 
   if (isPrivatePath(pathname) && !hasSession) {
     return NextResponse.redirect(new URL("/login", request.url));

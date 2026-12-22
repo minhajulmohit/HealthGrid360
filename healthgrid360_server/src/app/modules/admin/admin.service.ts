@@ -545,14 +545,6 @@ export async function getTransactions(
   const baseDateFilter = getDateFilter(query);
   const filter: Record<string, unknown> = {
     ...baseDateFilter,
-    ...(query.status
-      ? {
-          status:
-            query.status === "UNPAID"
-              ? { $in: ["UNPAID", "PENDING"] }
-              : query.status,
-        }
-      : {}),
     ...(query.provider ? { provider: query.provider } : {}),
   };
 
@@ -590,9 +582,39 @@ export async function getTransactions(
     ];
   }
 
+  const allPayments = await PaymentModel.find(filter).sort({ createdAt: -1 }).lean();
+  const byAppointment = new Map<string, (typeof allPayments)[number]>();
+  for (const payment of allPayments) {
+    const current = byAppointment.get(payment.appointmentId);
+    if (!current) {
+      byAppointment.set(payment.appointmentId, payment);
+      continue;
+    }
+    if (current.status !== "PAID" && payment.status === "PAID") {
+      byAppointment.set(payment.appointmentId, payment);
+    }
+  }
+  let uniquePayments = [...byAppointment.values()];
+  if (query.status) {
+    uniquePayments =
+      query.status === "UNPAID"
+        ? uniquePayments.filter(
+            (payment) =>
+              payment.status === "UNPAID" || payment.status === "PENDING",
+          )
+        : uniquePayments.filter((payment) => payment.status === query.status);
+  }
+  uniquePayments.sort(
+    (left, right) =>
+      new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime(),
+  );
+  const total = uniquePayments.length;
+  const payments = uniquePayments.slice(
+    (query.page - 1) * query.limit,
+    query.page * query.limit,
+  );
+
   const [
-    payments,
-    total,
     volumeByCurrencyAgg,
     volumeByProviderAgg,
     totalTransactions,
@@ -601,14 +623,16 @@ export async function getTransactions(
     failedCount,
     stripeCount,
   ] = await Promise.all([
-    PaymentModel.find(filter)
-      .sort({ createdAt: -1 })
-      .skip((query.page - 1) * query.limit)
-      .limit(query.limit)
-      .lean(),
-    PaymentModel.countDocuments(filter),
     PaymentModel.aggregate([
       { $match: { ...baseDateFilter, status: "PAID" } },
+      { $sort: { createdAt: -1 } },
+      {
+        $group: {
+          _id: "$appointmentId",
+          payment: { $first: "$$ROOT" },
+        },
+      },
+      { $replaceRoot: { newRoot: "$payment" } },
       {
         $group: {
           _id: "$currency",
@@ -620,6 +644,14 @@ export async function getTransactions(
     ]),
     PaymentModel.aggregate([
       { $match: { ...baseDateFilter, status: "PAID" } },
+      { $sort: { createdAt: -1 } },
+      {
+        $group: {
+          _id: "$appointmentId",
+          payment: { $first: "$$ROOT" },
+        },
+      },
+      { $replaceRoot: { newRoot: "$payment" } },
       {
         $group: {
           _id: { provider: "$provider", currency: "$currency" },

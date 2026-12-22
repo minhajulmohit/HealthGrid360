@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -25,7 +25,8 @@ import { z } from "zod";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { authClient, signIn } from "@/lib/auth-client";
+import { authClient, signIn, useSession } from "@/lib/auth-client";
+import { getDashboardHomePath } from "@/lib/dashboard-routes";
 
 const loginSchema = z.object({
   email: z.string().trim().email("Enter a valid email address."),
@@ -56,8 +57,15 @@ function getDashboardPath(role: string) {
 
 export default function LoginPage() {
   const router = useRouter();
+  const { data: session, isPending: isSessionPending } = useSession();
   const prefersReducedMotion = useReducedMotion();
   const [showPassword, setShowPassword] = useState(false);
+
+  useEffect(() => {
+    if (isSessionPending || !session) return;
+    const dashboardPath = getDashboardHomePath(session.user.role);
+    if (dashboardPath) router.replace(dashboardPath);
+  }, [isSessionPending, router, session]);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const {
     register,
