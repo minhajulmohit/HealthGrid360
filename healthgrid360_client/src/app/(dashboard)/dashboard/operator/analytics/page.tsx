@@ -58,7 +58,13 @@ import {
 } from "@/lib/operator-analytics";
 import { getDashboardHomePath } from "@/lib/dashboard-routes";
 
-type TimeRange = "TODAY" | "WEEK" | "MONTH" | "YTD" | "CUSTOM";
+type TimeRange =
+  | "ALL_TIME"
+  | "TODAY"
+  | "WEEK"
+  | "MONTH"
+  | "YTD"
+  | "CUSTOM";
 type DateRange = { fromDate: string; toDate: string };
 type LoadError = { title: string; message: string };
 
@@ -87,6 +93,9 @@ function getDateRange(
   customTo: string,
 ): DateRange | null {
   if (!today) return null;
+  if (range === "ALL_TIME") {
+    return { fromDate: "1970-01-01", toDate: today };
+  }
   if (range === "CUSTOM") {
     if (!customFrom || !customTo || customFrom > customTo) return null;
     const span =
@@ -132,8 +141,12 @@ function getLoadError(error: unknown): LoadError {
   };
 }
 
-async function fetchAnalytics(range: DateRange): Promise<OperatorAnalytics> {
+async function fetchAnalytics(
+  range: DateRange,
+  allTime: boolean,
+): Promise<OperatorAnalytics> {
   const query = new URLSearchParams(range);
+  if (allTime) query.set("allTime", "true");
   const response = await apiFetch(`/api/analytics/operator?${query}`);
   const payload: unknown = await response.json().catch(() => null);
   if (!response.ok) {
@@ -393,7 +406,7 @@ export default function OperatorAnalyticsPage() {
   useEffect(() => {
     if (sessionPending || !isOperator || !dateRange || !requestKey) return;
     let active = true;
-    void fetchAnalytics(dateRange)
+    void fetchAnalytics(dateRange, timeRange === "ALL_TIME")
       .then((result) => {
         if (!active) return;
         setAnalytics(result);
@@ -411,7 +424,7 @@ export default function OperatorAnalyticsPage() {
     return () => {
       active = false;
     };
-  }, [dateRange, isOperator, requestKey, sessionPending]);
+  }, [dateRange, isOperator, requestKey, sessionPending, timeRange]);
 
   const isRequestCurrent = loadedRequestKey === requestKey;
   const showError = Boolean(loadError && isRequestCurrent);
@@ -622,6 +635,7 @@ export default function OperatorAnalyticsPage() {
               onChange={(event) => setTimeRange(event.target.value as TimeRange)}
               aria-label="Select analytics time range"
             >
+              <option value="ALL_TIME">All time</option>
               <option value="TODAY">Today</option>
               <option value="WEEK">This week</option>
               <option value="MONTH">This month</option>
