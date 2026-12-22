@@ -222,10 +222,17 @@ async function aggregateOperatorCoreAnalytics(
         paidByCurrency: [
           { $unwind: "$payments" },
           { $match: { ...currentPaymentMatch, "payments.status": "PAID" } },
+          { $sort: { "payments.createdAt": -1 } },
           {
             $group: {
-              _id: { $toUpper: "$payments.currency" },
-              amount: { $sum: "$payments.amount" },
+              _id: "$payments.appointmentId",
+              payment: { $first: "$payments" },
+            },
+          },
+          {
+            $group: {
+              _id: { $toUpper: "$payment.currency" },
+              amount: { $sum: "$payment.amount" },
             },
           },
           {
@@ -239,10 +246,17 @@ async function aggregateOperatorCoreAnalytics(
         previousPaidByCurrency: [
           { $unwind: "$payments" },
           { $match: { ...previousPaymentMatch, "payments.status": "PAID" } },
+          { $sort: { "payments.createdAt": -1 } },
           {
             $group: {
-              _id: { $toUpper: "$payments.currency" },
-              amount: { $sum: "$payments.amount" },
+              _id: "$payments.appointmentId",
+              payment: { $first: "$payments" },
+            },
+          },
+          {
+            $group: {
+              _id: { $toUpper: "$payment.currency" },
+              amount: { $sum: "$payment.amount" },
             },
           },
           {
@@ -256,11 +270,34 @@ async function aggregateOperatorCoreAnalytics(
         paidPayments: [
           { $unwind: "$payments" },
           { $match: { ...currentPaymentMatch, "payments.status": "PAID" } },
+          { $sort: { "payments.createdAt": -1 } },
+          {
+            $group: {
+              _id: "$payments.appointmentId",
+              payment: { $first: "$$ROOT" },
+            },
+          },
+          { $replaceRoot: { newRoot: "$payment" } },
           { $project: paymentProjection },
         ],
         transactions: [
           { $unwind: "$payments" },
           { $match: currentPaymentMatch },
+          {
+            $addFields: {
+              paidPriority: {
+                $cond: [{ $eq: ["$payments.status", "PAID"] }, 1, 0],
+              },
+            },
+          },
+          { $sort: { paidPriority: -1, "payments.createdAt": -1 } },
+          {
+            $group: {
+              _id: "$payments.appointmentId",
+              payment: { $first: "$$ROOT" },
+            },
+          },
+          { $replaceRoot: { newRoot: "$payment" } },
           { $sort: { "payments.createdAt": -1 } },
           { $limit: 5 },
           { $project: paymentProjection },
@@ -293,6 +330,14 @@ async function aggregateOperatorCoreAnalytics(
               "payments.currency": "USD",
             },
           },
+          { $sort: { "payments.createdAt": -1 } },
+          {
+            $group: {
+              _id: "$payments.appointmentId",
+              payment: { $first: "$$ROOT" },
+            },
+          },
+          { $replaceRoot: { newRoot: "$payment" } },
           {
             $group: {
               _id: {
