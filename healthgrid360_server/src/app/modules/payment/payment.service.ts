@@ -252,7 +252,23 @@ export async function listPatientPayments(patientId: string) {
   const settledByCurrency = new Map<string, number>();
   let settledCount = 0;
 
-  const payments = paymentRecords.map((payment) => {
+  const recordsByAppointment = new Map<
+    string,
+    (typeof paymentRecords)[number]
+  >();
+  for (const payment of paymentRecords) {
+    const current = recordsByAppointment.get(payment.appointmentId);
+    if (!current) {
+      recordsByAppointment.set(payment.appointmentId, payment);
+      continue;
+    }
+    if (current.status !== "PAID" && payment.status === "PAID") {
+      recordsByAppointment.set(payment.appointmentId, payment);
+    }
+  }
+
+  const uniquePaymentRecords = [...recordsByAppointment.values()];
+  const payments = uniquePaymentRecords.map((payment) => {
     const appointment = appointmentsById.get(payment.appointmentId);
     const doctor = appointment
       ? doctorsById.get(appointment.doctorId)
