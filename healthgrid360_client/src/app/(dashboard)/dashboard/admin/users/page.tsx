@@ -440,8 +440,8 @@ export default function AdminUsersPage() {
                       <TableHead className="min-w-64">User</TableHead>
                       <TableHead className="min-w-44">Role</TableHead>
                       <TableHead className="min-w-40">Account</TableHead>
-                      <TableHead className="min-w-56 text-right">
-                        Change role
+                      <TableHead className="min-w-72 text-right">
+                        Role &amp; account actions
                       </TableHead>
                     </TableRow>
                   </TableHeader>
@@ -510,7 +510,7 @@ export default function AdminUsersPage() {
                           </div>
                         </TableCell>
                         <TableCell className="text-right">
-                          <div className="flex items-center justify-end gap-2">
+                          <div className="flex flex-col items-end gap-2">
                             <Select
                               value={account.role}
                               disabled={updatingUserId === account.id}
