@@ -70,13 +70,6 @@ import {
 import { useSession } from "@/lib/auth-client";
 import { getDashboardHomePath } from "@/lib/dashboard-routes";
 
-const initialStats: AdminDoctorStats = {
-  pendingVerifications: 0,
-  verifiedActive: 0,
-  suspended: 0,
-  registered: 0,
-};
-
 const statusPresentation: Record<
   AdminDoctorStatus | "SUSPENDED",
   { label: string; className: string }
@@ -202,13 +195,15 @@ function formatAppliedAt(value: string) {
 function StatCard({
   label,
   value,
+  isLoading,
   detail,
   Icon,
   color,
   delay,
 }: {
   label: string;
-  value: number;
+  value: number | null;
+  isLoading: boolean;
   detail: string;
   Icon: LucideIcon;
   color: "amber" | "emerald" | "rose" | "teal";
@@ -236,7 +231,18 @@ function StatCard({
               {label}
             </p>
             <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-950 dark:text-white">
-              {value.toLocaleString()}
+              {isLoading ? (
+                <span role="status" aria-label={`Loading ${label}`}>
+                  <Skeleton
+                    aria-hidden="true"
+                    className="h-8 w-16 bg-slate-200 dark:bg-slate-800"
+                  />
+                </span>
+              ) : value === null ? (
+                "—"
+              ) : (
+                value.toLocaleString()
+              )}
             </p>
             <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
               {detail}
@@ -263,7 +269,7 @@ export default function DoctorVerificationPage() {
   const [page, setPage] = useState(1);
   const [doctors, setDoctors] = useState<AdminDoctor[]>([]);
   const [departments, setDepartments] = useState<AdminDepartment[]>([]);
-  const [stats, setStats] = useState<AdminDoctorStats>(initialStats);
+  const [stats, setStats] = useState<AdminDoctorStats | null>(null);
   const [totalPages, setTotalPages] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [loadingError, setLoadingError] = useState("");
@@ -548,7 +554,8 @@ export default function DoctorVerificationPage() {
       >
         <StatCard
           label="Pending verification applications"
-          value={stats.pendingVerifications}
+          value={stats?.pendingVerifications ?? null}
+          isLoading={isLoading && stats === null}
           detail="Awaiting credential review"
           Icon={FileClock}
           color="amber"
@@ -556,7 +563,8 @@ export default function DoctorVerificationPage() {
         />
         <StatCard
           label="Verified active specialists"
-          value={stats.verifiedActive}
+          value={stats?.verifiedActive ?? null}
+          isLoading={isLoading && stats === null}
           detail="Approved and publicly listed"
           Icon={ShieldCheck}
           color="emerald"
@@ -564,7 +572,8 @@ export default function DoctorVerificationPage() {
         />
         <StatCard
           label="Suspended accounts"
-          value={stats.suspended}
+          value={stats?.suspended ?? null}
+          isLoading={isLoading && stats === null}
           detail="Access temporarily restricted"
           Icon={UserRoundX}
           color="rose"
@@ -572,7 +581,8 @@ export default function DoctorVerificationPage() {
         />
         <StatCard
           label="Registered practitioners"
-          value={stats.registered}
+          value={stats?.registered ?? null}
+          isLoading={isLoading && stats === null}
           detail="Doctor profiles on the platform"
           Icon={Stethoscope}
           color="teal"
