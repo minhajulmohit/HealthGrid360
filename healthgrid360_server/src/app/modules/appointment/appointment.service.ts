@@ -623,6 +623,19 @@ export async function setAppointmentAttendance(
     );
   }
 
+  const scheduledStart = new Date(
+    `${appointment.date}T${appointment.startTime}:00+06:00`,
+  );
+  if (Number.isNaN(scheduledStart.getTime())) {
+    throw new AppError("Appointment schedule is invalid.", 409);
+  }
+  if (Date.now() < scheduledStart.getTime()) {
+    throw new AppError(
+      "Attendance can only be recorded at or after the scheduled start time.",
+      409,
+    );
+  }
+
   appointment.attendanceStatus = attendanceStatus;
   await appointment.save();
   return appointment;

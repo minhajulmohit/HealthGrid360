@@ -191,7 +191,9 @@ export function PatientQueueTable({
             "CONFIRMED",
             "IN_PROGRESS",
             "COMPLETED",
-          ].includes(appointment.status);
+          ].includes(appointment.status) &&
+            scheduledStart !== null &&
+            now >= scheduledStart;
 
           return (
             <TableRow
