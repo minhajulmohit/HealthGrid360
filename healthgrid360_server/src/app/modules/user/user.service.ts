@@ -124,6 +124,7 @@ function toUserSummary(user: {
   image?: string | null;
   clinicAffiliation?: string;
   emailVerified: boolean;
+  banned?: boolean;
 }): UserSummary {
   return {
     id: user._id.toString(),
@@ -133,6 +134,7 @@ function toUserSummary(user: {
     image: user.image ?? null,
     clinicAffiliation: user.clinicAffiliation || null,
     emailVerified: user.emailVerified,
+    isSuspended: user.banned === true,
   };
 }
 

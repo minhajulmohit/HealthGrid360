@@ -103,6 +103,7 @@ export interface UserSummary {
   image: string | null;
   clinicAffiliation: string | null;
   emailVerified: boolean;
+  isSuspended: boolean;
 }
 
 export interface UpdateUserProfileInput {

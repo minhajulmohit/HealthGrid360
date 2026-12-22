@@ -265,7 +265,7 @@ export async function listAdminUsers(
 
   const [users, total] = await Promise.all([
     UserModel.find(filter)
-      .select("name email role image clinicAffiliation emailVerified")
+      .select("name email role image clinicAffiliation emailVerified banned")
       .sort({ name: 1, _id: 1 })
       .skip((query.page - 1) * query.limit)
       .limit(query.limit)
@@ -282,6 +282,7 @@ export async function listAdminUsers(
       image: user.image ?? null,
       clinicAffiliation: user.clinicAffiliation ?? null,
       emailVerified: user.emailVerified,
+      isSuspended: user.banned === true,
     })),
     pagination: {
       page: query.page,
@@ -298,7 +299,7 @@ export async function updateAdminUserRole(id: string, role: UserRole) {
     { $set: { role } },
     { new: true, runValidators: true },
   )
-    .select("name email role image clinicAffiliation emailVerified")
+    .select("name email role image clinicAffiliation emailVerified banned")
     .lean();
   if (!user) throw new AppError("User not found.", 404);
 
@@ -310,6 +311,29 @@ export async function updateAdminUserRole(id: string, role: UserRole) {
     image: user.image ?? null,
     clinicAffiliation: user.clinicAffiliation ?? null,
     emailVerified: user.emailVerified,
+    isSuspended: user.banned === true,
+  } satisfies UserSummary;
+}
+
+export async function updateAdminUserSuspension(id: string, isSuspended: boolean) {
+  const user = await UserModel.findByIdAndUpdate(
+    id,
+    { $set: { banned: isSuspended } },
+    { new: true, runValidators: true },
+  )
+    .select("name email role image clinicAffiliation emailVerified banned")
+    .lean();
+  if (!user) throw new AppError("User not found.", 404);
+
+  return {
+    id: user._id.toString(),
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    image: user.image ?? null,
+    clinicAffiliation: user.clinicAffiliation ?? null,
+    emailVerified: user.emailVerified,
+    isSuspended: user.banned === true,
   } satisfies UserSummary;
 }
 

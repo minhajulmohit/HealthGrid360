@@ -17,6 +17,7 @@ import {
   listAdminUsers,
   updateAdminProfile,
   updateAdminUserRole,
+  updateAdminUserSuspension,
 } from "./admin.service.js";
 
 export const getAdminProfile: RequestHandler = async (request, response) => {
@@ -118,6 +119,19 @@ export const patchAdminUserRole: RequestHandler = async (
     throw new AppError("Validated user role details are unavailable.", 500);
   }
   const user = await updateAdminUserRole(params.id, body.role);
+  return sendResponse(response, 200, { user });
+};
+
+export const patchAdminUserSuspension: RequestHandler = async (
+  request,
+  response,
+) => {
+  const params = request.validated?.params as { id?: string } | undefined;
+  const body = request.validated?.body as { isSuspended?: boolean } | undefined;
+  if (!params?.id || body?.isSuspended === undefined) {
+    throw new AppError("Validated suspension details are unavailable.", 500);
+  }
+  const user = await updateAdminUserSuspension(params.id, body.isSuspended);
   return sendResponse(response, 200, { user });
 };
 

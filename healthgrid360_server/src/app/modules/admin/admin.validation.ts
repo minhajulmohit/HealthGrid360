@@ -26,6 +26,11 @@ export const userRoleUpdateSchema = z.object({
   body: z.object({ role: z.enum(["PATIENT", "OPERATOR", "ADMIN"]) }),
 });
 
+export const userSuspensionUpdateSchema = z.object({
+  params: z.object({ id: objectIdSchema }),
+  body: z.object({ isSuspended: z.boolean() }),
+});
+
 export const doctorVerificationUpdateSchema = z.object({
   params: z.object({ id: objectIdSchema }),
   body: z

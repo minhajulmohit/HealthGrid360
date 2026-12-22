@@ -9,6 +9,8 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
+  Ban,
+  RotateCcw,
   UsersRound,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -46,6 +48,7 @@ const adminUserSchema = z.object({
   image: z.string().nullable(),
   clinicAffiliation: z.string().nullable(),
   emailVerified: z.boolean(),
+  isSuspended: z.boolean(),
 });
 const usersResponseSchema = z.object({
   users: z.array(adminUserSchema),
@@ -120,6 +123,8 @@ export default function AdminUsersPage() {
     total: 0,
     pages: 0,
   });
+  const [updatingSuspensionUserId, setUpdatingSuspensionUserId] =
+    useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [updatingUserId, setUpdatingUserId] = useState<string | null>(null);
@@ -248,6 +253,58 @@ export default function AdminUsersPage() {
     }
   }
 
+  async function updateUserSuspension(
+    account: AdminUser,
+    isSuspended: boolean,
+  ) {
+    if (account.id === user?.id) {
+      toast.error("You cannot suspend your own admin account.");
+      return;
+    }
+    setUpdatingSuspensionUserId(account.id);
+    try {
+      const response = await apiFetch(
+        `/api/admin/users/${encodeURIComponent(account.id)}/suspension`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ isSuspended }),
+        },
+      );
+      if (!response.ok) {
+        throw new Error(
+          await responseMessage(
+            response,
+            isSuspended ? "Could not suspend user" : "Could not reactivate user",
+          ),
+        );
+      }
+      const payload: unknown = await response.json();
+      const parsed = updateUserResponseSchema.safeParse(payload);
+      if (!parsed.success) {
+        throw new Error("The suspension API returned an invalid response.");
+      }
+      setUsers((current) =>
+        current.map((item) =>
+          item.id === parsed.data.user.id ? parsed.data.user : item,
+        ),
+      );
+      toast.success(
+        isSuspended
+          ? `${account.name} was suspended.`
+          : `${account.name} was reactivated.`,
+      );
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Could not update account suspension.",
+      );
+    } finally {
+      setUpdatingSuspensionUserId(null);
+    }
+  }
+
   if (sessionPending || !session || !isAdmin) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center gap-3 text-sm text-slate-600 dark:text-slate-300">
@@ -319,8 +376,8 @@ export default function AdminUsersPage() {
                   setPage(1);
                   setSearch(event.target.value);
                 }}
-                placeholder="Search by name, email, or phone"
-                aria-label="Search users by name, email, or phone"
+                placeholder="Search by name or email"
+                aria-label="Search users by name or email "
                 className="pl-9"
               />
             </label>
@@ -429,36 +486,75 @@ export default function AdminUsersPage() {
                           </Badge>
                         </TableCell>
                         <TableCell>
-                          <Badge
-                            variant="outline"
-                            className={
-                              account.emailVerified
-                                ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-200"
-                                : "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-200"
-                            }
-                          >
-                            {account.emailVerified
-                              ? "Email verified"
-                              : "Unverified"}
-                          </Badge>
+                          <div className="flex flex-wrap gap-1.5">
+                            <Badge
+                              variant="outline"
+                              className={
+                                account.emailVerified
+                                  ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-200"
+                                  : "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-200"
+                              }
+                            >
+                              {account.emailVerified
+                                ? "Email verified"
+                                : "Unverified"}
+                            </Badge>
+                            {account.isSuspended && (
+                              <Badge
+                                variant="outline"
+                                className="border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-400/20 dark:bg-rose-400/10 dark:text-rose-200"
+                              >
+                                Suspended
+                              </Badge>
+                            )}
+                          </div>
                         </TableCell>
                         <TableCell className="text-right">
-                          <Select
-                            value={account.role}
-                            disabled={updatingUserId === account.id}
-                            onChange={(event) =>
-                              void updateUserRole(
-                                account,
-                                event.target.value as AdminUser["role"],
-                              )
-                            }
-                            aria-label={`Change role for ${account.name}`}
-                            className="ml-auto max-w-48"
-                          >
-                            <option value="PATIENT">Patient</option>
-                            <option value="OPERATOR">Doctor / Operator</option>
-                            <option value="ADMIN">Admin</option>
-                          </Select>
+                          <div className="flex items-center justify-end gap-2">
+                            <Select
+                              value={account.role}
+                              disabled={updatingUserId === account.id}
+                              onChange={(event) =>
+                                void updateUserRole(
+                                  account,
+                                  event.target.value as AdminUser["role"],
+                                )
+                              }
+                              aria-label={`Change role for ${account.name}`}
+                              className="max-w-48"
+                            >
+                              <option value="PATIENT">Patient</option>
+                              <option value="OPERATOR">Doctor / Operator</option>
+                              <option value="ADMIN">Admin</option>
+                            </Select>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant={account.isSuspended ? "outline" : "ghost"}
+                              disabled={
+                                updatingSuspensionUserId === account.id ||
+                                account.id === user?.id
+                              }
+                              onClick={() =>
+                                void updateUserSuspension(
+                                  account,
+                                  !account.isSuspended,
+                                )
+                              }
+                              className={
+                                account.isSuspended
+                                  ? "gap-1.5 border-emerald-300 text-emerald-700"
+                                  : "gap-1.5 text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-500/10"
+                              }
+                            >
+                              {account.isSuspended ? (
+                                <RotateCcw className="size-3.5" />
+                              ) : (
+                                <Ban className="size-3.5" />
+                              )}
+                              {account.isSuspended ? "Reactivate" : "Suspend"}
+                            </Button>
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))}

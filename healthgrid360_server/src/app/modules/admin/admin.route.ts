@@ -13,6 +13,7 @@ import {
   patchAdminDoctorSuspension,
   patchAdminDoctorVerification,
   patchAdminUserRole,
+  patchAdminUserSuspension,
 } from "./admin.controller.js";
 import {
   adminProfileUpdateSchema,
@@ -24,6 +25,7 @@ import {
   transactionsQuerySchema,
   userDirectoryQuerySchema,
   userRoleUpdateSchema,
+  userSuspensionUpdateSchema,
 } from "./admin.validation.js";
 
 export const adminRouter = Router();
@@ -61,6 +63,13 @@ adminRouter.patch(
   requireRole("ADMIN"),
   validateRequest(userRoleUpdateSchema),
   catchAsync(patchAdminUserRole),
+);
+adminRouter.patch(
+  "/users/:id/suspension",
+  requireAuth,
+  requireRole("ADMIN"),
+  validateRequest(userSuspensionUpdateSchema),
+  catchAsync(patchAdminUserSuspension),
 );
 adminRouter.patch(
   "/doctors/:id/verify",
