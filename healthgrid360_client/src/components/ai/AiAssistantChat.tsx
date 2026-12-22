@@ -183,7 +183,7 @@ function createWelcomeMessage(): ChatMessage {
     id: "welcome-initial",
     kind: "welcome",
     role: "assistant",
-    text: "Hello — I'm the HealthGrid 360 AI Health Assistant. Describe your symptoms or pick a quick chip below for preliminary triage guidance and specialist recommendations.",
+    text: "Hello — I'm the CareSync AI Health Assistant. Describe your symptoms or pick a quick chip below for preliminary triage guidance and specialist recommendations.",
     timestamp: "Now",
   };
 }
@@ -227,7 +227,7 @@ function TriageTypingSkeleton() {
       exit={{ opacity: 0, y: -4 }}
       transition={{ duration: 0.2 }}
       role="status"
-      aria-label="Analyzing symptoms with HealthGrid 360 AI"
+      aria-label="Analyzing symptoms with CareSync AI"
       className="mr-auto flex w-full max-w-[92%] items-start gap-3 sm:max-w-[82%]"
     >
       <Avatar className="mt-0.5 size-8 shrink-0 border border-teal-200 bg-teal-50 dark:border-teal-400/25 dark:bg-teal-500/10">
@@ -720,7 +720,7 @@ function AiAssistantChatInner() {
             <div className="flex flex-wrap items-center gap-2">
               <Badge className="border border-teal-200 bg-teal-50 text-teal-800 dark:border-teal-400/25 dark:bg-teal-500/10 dark:text-teal-200">
                 <Sparkles className="size-3" aria-hidden="true" />
-                HealthGrid 360 AI Triage
+                CareSync AI Triage
               </Badge>
               <h1 className="text-lg font-semibold tracking-tight text-slate-900 dark:text-white sm:text-xl lg:w-full">
                 AI Health Assistant
@@ -750,7 +750,7 @@ function AiAssistantChatInner() {
               Medical Safety Disclaimer
             </AlertTitle>
             <AlertDescription className="text-[11px] leading-4 text-sky-900/80 dark:text-slate-300">
-              HealthGrid 360 AI Assistant provides preliminary triage guidance
+              CareSync AI Assistant provides preliminary triage guidance
               only and is not a substitute for professional diagnosis or
               emergency care.
             </AlertDescription>
@@ -813,7 +813,7 @@ function AiAssistantChatInner() {
             </Avatar>
             <div className="min-w-0">
               <CardTitle className="truncate text-sm font-semibold text-slate-900 dark:text-white">
-                HealthGrid 360 AI Assistant
+                CareSync AI Assistant
               </CardTitle>
               <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
                 <span
@@ -891,7 +891,7 @@ function AiAssistantChatInner() {
                   <div className="w-full space-y-1">
                     <TriageRecommendationCard result={message.result} />
                     <p className="pl-1 text-[10px] text-slate-500">
-                      HealthGrid 360 AI · {message.timestamp}
+                      CareSync AI · {message.timestamp}
                     </p>
                   </div>
                 ) : (
@@ -912,7 +912,7 @@ function AiAssistantChatInner() {
                       {message.text}
                     </div>
                     <p className="pl-1 text-[10px] text-slate-500">
-                      HealthGrid 360 AI · {message.timestamp}
+                      CareSync AI · {message.timestamp}
                     </p>
                   </div>
                 )}

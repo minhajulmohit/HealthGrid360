@@ -91,7 +91,7 @@ export function Footer() {
           <div className="sm:col-span-2 lg:col-span-1">
             <Link
               href="/"
-              aria-label="HealthGrid 360 home"
+              aria-label="CareSync home"
               className="inline-flex items-center gap-2 rounded-sm text-xl font-bold text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-4 focus-visible:ring-offset-slate-100 dark:text-slate-100 dark:focus-visible:ring-teal-400 dark:focus-visible:ring-offset-slate-900"
             >
               <HeartbeatLogo className="size-8 text-teal-400" />
@@ -145,7 +145,7 @@ export function Footer() {
                   href={href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label={`Visit HealthGrid 360 on ${label}`}
+                  aria-label={`Visit CareSync on ${label}`}
                   className="inline-flex size-9 items-center justify-center rounded-full border border-slate-300 text-slate-600 transition-colors hover:border-teal-500 hover:bg-teal-50 hover:text-teal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-100 dark:border-slate-700 dark:text-slate-400 dark:hover:border-teal-400 dark:hover:bg-teal-400/10 dark:hover:text-teal-300 dark:focus-visible:ring-teal-400 dark:focus-visible:ring-offset-slate-900"
                 >
                   <NIcon name={icon} size={16} />
@@ -156,14 +156,14 @@ export function Footer() {
         </div>
 
         <p className="mt-10 max-w-4xl text-xs leading-5 text-slate-600 dark:text-slate-400">
-          HealthGrid 360 and its AI-assisted tools provide general information
+          CareSync and its AI-assisted tools provide general information
           only and are not a substitute for professional medical advice,
           diagnosis, or treatment. For emergencies, contact your local
           emergency services.
         </p>
 
         <div className="mt-10 flex flex-col gap-3 border-t border-slate-300 pt-6 text-sm text-slate-600 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:text-slate-400">
-          <p>© 2026 HealthGrid 360. All rights reserved.</p>
+          <p>© 2026 CareSync. All rights reserved.</p>
         </div>
       </div>
     </footer>

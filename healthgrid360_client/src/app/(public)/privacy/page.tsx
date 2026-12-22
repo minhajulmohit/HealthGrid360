@@ -9,7 +9,7 @@ export default function PrivacyPage() {
         <ShieldCheck className="size-10 text-teal-600 dark:text-teal-300" aria-hidden="true" />
         <h1 className="mt-5 text-3xl font-bold text-slate-950 dark:text-white">Privacy Policy</h1>
         <p className="mt-4 text-sm leading-7 text-slate-600 dark:text-slate-300">
-          HealthGrid 360 protects account information, appointment records, and payment
+          CareSync protects account information, appointment records, and payment
           references. We use this information only to operate bookings, telehealth
           consultations, support, and required platform security functions.
         </p>

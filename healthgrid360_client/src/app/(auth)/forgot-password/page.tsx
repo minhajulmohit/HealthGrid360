@@ -26,7 +26,7 @@ export default function ForgotPasswordPage() {
         <Mail className="size-9 text-teal-600 dark:text-teal-300" aria-hidden="true" />
         <h1 className="mt-4 text-2xl font-bold text-slate-950 dark:text-white">Reset your password</h1>
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-          Enter the email used for your HealthGrid 360 account.
+          Enter the email used for your CareSync account.
         </p>
         <label className="mt-5 block text-sm font-medium text-slate-700 dark:text-slate-300" htmlFor="recovery-email">
           Email address

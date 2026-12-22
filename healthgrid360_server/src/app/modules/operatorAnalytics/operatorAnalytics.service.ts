@@ -669,7 +669,7 @@ export async function getOperatorAnalyticsData(
           ? doctorRating.rating
           : null,
       patientRatingCount: doctorRating?.reviewCount ?? 0,
-      averageCompletedFeeBdt: completedUsdAppointments.length
+      averageCompletedFeeUsd: completedUsdAppointments.length
         ? Math.round(
             (totalCompletedUsdFees / completedUsdAppointments.length) * 100,
           ) / 100

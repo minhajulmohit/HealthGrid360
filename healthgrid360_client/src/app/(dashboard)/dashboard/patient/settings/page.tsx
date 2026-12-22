@@ -557,7 +557,7 @@ export default function PatientSettingsPage() {
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <Badge className="mb-2 border border-teal-200 bg-teal-50 text-teal-800 dark:border-teal-400/25 dark:bg-teal-500/10 dark:text-teal-200">
-            HealthGrid 360 · Patient Portal
+            CareSync · Patient Portal
           </Badge>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
             Profile Settings

@@ -63,3 +63,8 @@ paymentRouter.get(
   validateRequest(paymentRedirectValidation),
   paymentCancelController,
 );
+paymentRouter.post(
+  "/fail",
+  validateRequest(paymentRedirectValidation),
+  paymentFailController,
+);

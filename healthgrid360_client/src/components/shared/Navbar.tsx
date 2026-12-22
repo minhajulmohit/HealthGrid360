@@ -383,7 +383,7 @@ export function Navbar() {
           <Link
             href="/"
             className="flex shrink-0 items-center gap-2 rounded-md text-lg font-bold tracking-tight text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            aria-label="HealthGrid360 home"
+            aria-label="CareSync home"
           >
             <HeartbeatLogo className="size-8 text-secondary" />
             <span>
@@ -423,7 +423,7 @@ export function Navbar() {
               <SheetHeader className="border-b border-border pr-14">
                 <SheetTitle className="flex items-center gap-2">
                   <HeartbeatLogo className="size-7 text-secondary" />
-                  HealthGrid360
+                  CareSync
                 </SheetTitle>
                 <SheetDescription>
                   Telehealth appointments, made simple.

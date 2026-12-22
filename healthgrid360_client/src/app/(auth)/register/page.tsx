@@ -224,7 +224,7 @@ export default function RegisterPage() {
       if (error) {
         throw new Error(error.message || "Could not sync your account photo.");
       }
-      toast.success("Your HealthGrid 360 account is ready.");
+      toast.success("Your CareSync account is ready.");
     } catch (error) {
       console.error("Syncing the registered profile photo failed", error);
       toast.warning(
@@ -372,7 +372,7 @@ export default function RegisterPage() {
             <div className="relative">
               <Link
                 href="/"
-                aria-label="HealthGrid 360 home"
+                aria-label="CareSync home"
                 className="inline-flex items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-4 focus-visible:ring-offset-teal-800"
               >
                 <span className="flex size-11 items-center justify-center rounded-2xl border border-white/20 bg-white/10 shadow-inner shadow-white/10">
@@ -770,7 +770,7 @@ export default function RegisterPage() {
                       htmlFor="acceptTerms"
                       className="text-xs leading-5 text-slate-600 dark:text-slate-400"
                     >
-                      I agree to the HealthGrid 360 Terms &amp; Conditions and
+                      I agree to the CareSync Terms &amp; Conditions and
                       Privacy Policy.
                     </label>
                   </div>

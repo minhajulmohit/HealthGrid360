@@ -458,14 +458,14 @@ export default function OperatorAnalyticsPage() {
       .map(({ currency, amount }) => `${currency} ${amount.toFixed(2)}`)
       .join(" · ") || "0";
     const lines = [
-      "HealthGrid 360 | Specialist Financial Report",
+      "CareSync | Specialist Financial Report",
       `Specialist: ${doctorName}`,
       `Period: ${dateRange.fromDate} to ${dateRange.toDate}`,
       "",
       `Gross paid revenue: ${revenueByCurrency}`,
       `Completed consultations: ${reportMetrics.completedConsultations}`,
       `Total appointment volume: ${reportMetrics.totalAppointmentVolume}`,
-      `Average completed USD fee: $${reportMetrics.averageCompletedFeeBdt.toFixed(2)} USD`,
+      `Average completed USD fee: $${reportMetrics.averageCompletedFeeUsd.toFixed(2)} USD`,
       `Average patient rating: ${reportMetrics.averagePatientRating === null ? "No ratings yet" : `${reportMetrics.averagePatientRating.toFixed(1)} / 5 (${reportMetrics.patientRatingCount} reviews)`}`,
       `Paid appointments awaiting completion: ${escrowByCurrency}`,
       `Upcoming booked appointments: ${reportMetrics.upcomingBookedSlots}`,
@@ -487,7 +487,7 @@ export default function OperatorAnalyticsPage() {
   function downloadInvoice(transaction: AnalyticsTransaction) {
     const document = new jsPDF();
     const lines = [
-      "HealthGrid 360 | Payment Receipt",
+      "CareSync | Payment Receipt",
       `Transaction ID: ${transaction.transactionId}`,
       `Patient: ${transaction.patientName}`,
       `Payment date: ${formatReportDate(transaction.createdAt)}`,
@@ -558,7 +558,7 @@ export default function OperatorAnalyticsPage() {
     {
       label: "Completed consultations",
       value: isLoading ? null : String(metrics?.completedConsultations ?? 0),
-      context: `Avg. ${money(metrics?.averageCompletedFeeBdt ?? 0)} / completed USD consultation`,
+      context: `Avg. ${money(metrics?.averageCompletedFeeUsd ?? 0)} / completed USD consultation`,
       icon: CheckCircle2,
       accent: "text-cyan-700 dark:text-cyan-300",
       iconColor: "text-cyan-700 dark:text-cyan-300",

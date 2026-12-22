@@ -850,12 +850,12 @@ export default function PatientOverviewPage() {
           </CardContent>
         </Card>
 
-        {/* 6. HealthGrid 360 AI Health Assistant Teaser Widget */}
+        {/* 6. CareSync AI Health Assistant Teaser Widget */}
         <Card className="flex flex-col justify-between rounded-3xl border border-slate-200 bg-gradient-to-br from-white via-teal-50/40 to-cyan-50/60 py-0 text-slate-900 backdrop-blur-xl dark:border-slate-800 dark:from-slate-900/80 dark:via-slate-900/60 dark:to-indigo-950/40 dark:text-slate-100">
           <CardHeader className="p-5 pb-3">
             <Badge className="mb-2 w-fit gap-1.5 border border-teal-200 bg-teal-50 text-teal-800 dark:border-teal-400/25 dark:bg-teal-500/10 dark:text-teal-200">
               <Sparkles className="size-3" aria-hidden="true" />
-              HealthGrid 360 AI Triage
+              CareSync AI Triage
             </Badge>
             <CardTitle className="text-base font-semibold">
               Need preliminary symptom guidance?

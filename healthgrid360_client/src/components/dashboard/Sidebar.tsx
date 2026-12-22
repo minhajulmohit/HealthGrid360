@@ -154,7 +154,7 @@ export function Sidebar({
         <Link
           href="/"
           onClick={onNavigate}
-          aria-label="HealthGrid 360 home"
+          aria-label="CareSync home"
           className="inline-flex items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400"
         >
           <HeartbeatLogo className="size-8 text-teal-600 dark:text-teal-300" />

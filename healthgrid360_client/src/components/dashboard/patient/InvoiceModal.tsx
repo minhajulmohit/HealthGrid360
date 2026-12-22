@@ -116,10 +116,10 @@ export function InvoiceModal({ payment, onClose }: InvoiceModalProps) {
                     <span className="flex size-8 items-center justify-center rounded-lg bg-teal-700 text-sm font-bold text-white">
                       H
                     </span>
-                    HealthGrid 360
+                    CareSync
                   </p>
                   <p className="mt-2 text-xs text-slate-500">
-                    HealthGrid 360 · Healthcare payment receipt
+                    CareSync · Healthcare payment receipt
                   </p>
                 </div>
                 <Badge

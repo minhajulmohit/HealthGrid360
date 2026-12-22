@@ -91,7 +91,7 @@ export function HowItWorks() {
             id="how-it-works-heading"
             className="mt-5 bg-gradient-to-r from-slate-950 via-teal-800 to-cyan-700 bg-clip-text text-3xl font-bold tracking-tight text-transparent sm:text-4xl lg:text-5xl dark:from-white dark:via-teal-200 dark:to-cyan-300"
           >
-            How HealthGrid 360 Works
+            How CareSync Works
           </h2>
           <p className="mt-4 text-base leading-7 text-slate-600 dark:text-slate-400">
             From finding the right doctor to getting expert care, your next

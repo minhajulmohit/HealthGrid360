@@ -140,7 +140,7 @@ export default function ContactPage() {
           <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
             <Badge className="border-teal-200 bg-teal-50 text-teal-800 dark:border-teal-400/20 dark:bg-teal-400/10 dark:text-teal-200">
               <Headset className="size-3.5" aria-hidden="true" />
-              Contact HealthGrid 360
+              Contact CareSync
             </Badge>
             <h1 className="mt-5 max-w-3xl text-4xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-5xl">
               How can we help?
@@ -412,7 +412,7 @@ export default function ContactPage() {
                   Bangladesh service area
                 </CardTitle>
                 <CardDescription className="text-slate-600 dark:text-slate-400">
-                  This map shows the country area, not a HealthGrid 360 office
+                  This map shows the country area, not a CareSync office
                   or medical center address.
                 </CardDescription>
               </CardHeader>
