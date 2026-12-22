@@ -132,7 +132,7 @@ export async function searchDoctors(query: DoctorSearchQuery) {
 
   const [doctors, total] = await Promise.all([
     DoctorModel.find(filter)
-      .select("-phoneNumber -bmdcCertificateUrl -rejectionReason -verificationStatus -isSuspended -__v")
+      .select("-phoneNumber -bmdcCertificateUrl -rejectionReason -isSuspended -__v")
       .populate("departmentId", "name slug")
       .sort(sort)
       .skip(skip)
@@ -177,7 +177,7 @@ export async function getTopRatedDoctors(limit = 8) {
     ...getApprovedDoctorFilter(),
     isVerified: true,
   })
-    .select("-phoneNumber -bmdcCertificateUrl -rejectionReason -verificationStatus -isSuspended -__v")
+    .select("-phoneNumber -bmdcCertificateUrl -rejectionReason -isSuspended -__v")
     .populate("departmentId", "name slug")
     .sort({ rating: -1, reviewCount: -1, name: 1 })
     .limit(limit)
@@ -213,7 +213,7 @@ export async function getTopRatedDoctors(limit = 8) {
 
 export async function getDoctorProfile(id: string) {
   const doctor = await DoctorModel.findById(id)
-    .select("-phoneNumber -bmdcCertificateUrl -rejectionReason -verificationStatus -isSuspended -__v")
+    .select("-phoneNumber -bmdcCertificateUrl -rejectionReason -isSuspended -__v")
     .populate("departmentId", "name slug")
     .lean();
   if (!doctor || !isApprovedDoctor(doctor) || doctor.isSuspended) {
