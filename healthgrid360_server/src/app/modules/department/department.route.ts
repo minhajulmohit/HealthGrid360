@@ -3,9 +3,15 @@ import { requireAuth, requireRole } from "../../middlewares/auth.js";
 import { validateRequest } from "../../middlewares/validateRequest.js";
 import {
   createDepartmentController,
+  deleteDepartmentController,
   listDepartmentsController,
+  updateDepartmentController,
 } from "./department.controller.js";
-import { createDepartmentValidation } from "./department.validation.js";
+import {
+  createDepartmentValidation,
+  deleteDepartmentValidation,
+  updateDepartmentValidation,
+} from "./department.validation.js";
 
 export const departmentRouter = Router();
 
@@ -16,4 +22,18 @@ departmentRouter.post(
   requireRole("ADMIN"),
   validateRequest(createDepartmentValidation),
   createDepartmentController,
+);
+departmentRouter.patch(
+  "/:id",
+  requireAuth,
+  requireRole("ADMIN"),
+  validateRequest(updateDepartmentValidation),
+  updateDepartmentController,
+);
+departmentRouter.delete(
+  "/:id",
+  requireAuth,
+  requireRole("ADMIN"),
+  validateRequest(deleteDepartmentValidation),
+  deleteDepartmentController,
 );

@@ -5,14 +5,22 @@ import { useRouter } from "next/navigation";
 import {
   Building2,
   LoaderCircle,
+  Pencil,
   Plus,
   RefreshCw,
   Search,
   Stethoscope,
+  Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Card,
   CardContent,
@@ -98,6 +106,14 @@ export default function AdminDepartmentsPage() {
   const [slug, setSlug] = useState("");
   const [description, setDescription] = useState("");
   const [isCreating, setIsCreating] = useState(false);
+
+  const [editing, setEditing] = useState<MedicalDepartment | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editSlug, setEditSlug] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+  const [deleting, setDeleting] = useState<MedicalDepartment | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
     if (sessionPending) return;
@@ -226,6 +242,92 @@ export default function AdminDepartmentsPage() {
     }
   }
 
+  function openEdit(department: MedicalDepartment) {
+    setEditing(department);
+    setEditName(department.name);
+    setEditSlug(department.slug);
+    setEditDescription(department.description ?? "");
+  }
+
+  async function handleUpdate(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editing) return;
+
+    const trimmedName = editName.trim();
+    if (trimmedName.length < 2) {
+      toast.error("Department name must be at least 2 characters.");
+      return;
+    }
+    const trimmedSlug = editSlug.trim().toLowerCase();
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(trimmedSlug)) {
+      toast.error(
+        "Slug can use lowercase letters, numbers, and single hyphens only.",
+      );
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      const response = await apiFetch(
+        `/api/departments/${encodeURIComponent(editing._id)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: trimmedName,
+            slug: trimmedSlug,
+            description: editDescription.trim(),
+          }),
+        },
+      );
+      if (!response.ok) {
+        throw new Error(
+          await getResponseError(response, "Unable to update department"),
+        );
+      }
+      toast.success(`${trimmedName} was updated.`);
+      setEditing(null);
+      await loadDepartments();
+    } catch (error) {
+      console.error("Updating department failed", error);
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Unable to update department.",
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  async function handleDelete() {
+    if (!deleting) return;
+    setIsDeleting(true);
+    try {
+      const response = await apiFetch(
+        `/api/departments/${encodeURIComponent(deleting._id)}`,
+        { method: "DELETE" },
+      );
+      if (!response.ok) {
+        throw new Error(
+          await getResponseError(response, "Unable to delete department"),
+        );
+      }
+      toast.success(`${deleting.name} was removed from the directory.`);
+      setDeleting(null);
+      await loadDepartments();
+    } catch (error) {
+      console.error("Deleting department failed", error);
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Unable to delete department.",
+      );
+    } finally {
+      setIsDeleting(false);
+    }
+  }
+
   if (sessionPending || !isAdmin) {
     return (
       <main
@@ -250,8 +352,8 @@ export default function AdminDepartmentsPage() {
             Clinics &amp; departments
           </h2>
           <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-400">
-            Add departments that appear in the public directory and can be
-            assigned to specialist profiles.
+            Add, edit, or remove departments that appear in the public directory
+            and can be assigned to specialist profiles.
           </p>
         </div>
         <Button
@@ -314,7 +416,8 @@ export default function AdminDepartmentsPage() {
               Add department
             </CardTitle>
             <CardDescription>
-              The slug is generated from the name when left empty.
+              The slug is generated from the name when left empty. Use the row
+              actions in the directory to edit or delete a department.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -434,6 +537,7 @@ export default function AdminDepartmentsPage() {
                   <TableHead className="min-w-40">Slug</TableHead>
                   <TableHead className="min-w-28">Specialists</TableHead>
                   <TableHead className="min-w-64">Description</TableHead>
+                  <TableHead className="w-24 text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -466,6 +570,33 @@ export default function AdminDepartmentsPage() {
                     <TableCell className="max-w-80 text-sm text-slate-600 dark:text-slate-400">
                       {department.description || "No description provided."}
                     </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Edit ${department.name}`}
+                          title="Edit department"
+                          onClick={() => openEdit(department)}
+                          disabled={isSaving || isDeleting}
+                        >
+                          <Pencil className="size-4" aria-hidden="true" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Delete ${department.name}`}
+                          title="Delete department"
+                          onClick={() => setDeleting(department)}
+                          disabled={isSaving || isDeleting}
+                          className="text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                        >
+                          <Trash2 className="size-4" aria-hidden="true" />
+                        </Button>
+                      </div>
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -473,6 +604,133 @@ export default function AdminDepartmentsPage() {
           )}
         </Card>
       </div>
+
+      <Dialog
+        open={editing !== null}
+        onOpenChange={(open) => {
+          if (!open && !isSaving) setEditing(null);
+        }}
+      >
+        <DialogContent className="max-w-lg">
+          {editing && (
+            <form onSubmit={handleUpdate} noValidate className="space-y-4">
+              <div className="space-y-1.5">
+                <DialogTitle>Edit department</DialogTitle>
+                <DialogDescription>
+                  Update how {editing.name} appears in the public directory and
+                  specialist profiles.
+                </DialogDescription>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-department-name">Department name</Label>
+                <Input
+                  id="edit-department-name"
+                  value={editName}
+                  onChange={(event) => setEditName(event.target.value)}
+                  maxLength={100}
+                  disabled={isSaving}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-department-slug">Slug</Label>
+                <Input
+                  id="edit-department-slug"
+                  value={editSlug}
+                  onChange={(event) => setEditSlug(event.target.value)}
+                  maxLength={120}
+                  disabled={isSaving}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-department-description">
+                  Description (optional)
+                </Label>
+                <Textarea
+                  id="edit-department-description"
+                  value={editDescription}
+                  onChange={(event) => setEditDescription(event.target.value)}
+                  rows={3}
+                  maxLength={1000}
+                  disabled={isSaving}
+                />
+              </div>
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setEditing(null)}
+                  disabled={isSaving}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={isSaving}
+                  className="gap-2 bg-teal-700 text-white hover:bg-teal-600"
+                >
+                  {isSaving ? (
+                    <LoaderCircle
+                      className="size-4 animate-spin"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Pencil className="size-4" aria-hidden="true" />
+                  )}
+                  {isSaving ? "Saving changes..." : "Save changes"}
+                </Button>
+              </div>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={deleting !== null}
+        onOpenChange={(open) => {
+          if (!open && !isDeleting) setDeleting(null);
+        }}
+      >
+        <DialogContent className="max-w-md">
+          {deleting && (
+            <div className="space-y-4">
+              <div className="space-y-1.5">
+                <DialogTitle>Delete department</DialogTitle>
+                <DialogDescription>
+                  Remove {deleting.name} from the public directory? Departments
+                  that still have verified specialists assigned cannot be
+                  deleted.
+                </DialogDescription>
+              </div>
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setDeleting(null)}
+                  disabled={isDeleting}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => void handleDelete()}
+                  disabled={isDeleting}
+                  className="gap-2 bg-rose-600 text-white hover:bg-rose-500"
+                >
+                  {isDeleting ? (
+                    <LoaderCircle
+                      className="size-4 animate-spin"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Trash2 className="size-4" aria-hidden="true" />
+                  )}
+                  {isDeleting ? "Deleting..." : "Delete department"}
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </main>
   );
 }

@@ -171,6 +171,8 @@ and a YouTube/Vimeo introduction are optional profile-score boosters.
 | --- | --- | --- | --- |
 | GET | `/api/departments` | Public | Return all active departments, including the seeded specialty catalog, with doctor counts. |
 | POST | `/api/departments` | Admin | Add a medical specialty. |
+| PATCH | `/api/departments/:id` | Admin | Update an active department's name, slug, description, or icon. |
+| DELETE | `/api/departments/:id` | Admin | Deactivate (soft-delete) a department. Rejects with `409` when verified specialists are still assigned to it. |
 
 ## Appointment Slots — `/api/slots`
 

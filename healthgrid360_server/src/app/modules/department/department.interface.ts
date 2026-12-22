@@ -16,3 +16,10 @@ export interface CreateDepartmentInput {
   description?: string;
   icon?: string;
 }
+
+export interface UpdateDepartmentInput {
+  name?: string;
+  slug?: string;
+  description?: string;
+  icon?: string;
+}

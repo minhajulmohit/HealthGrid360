@@ -7,6 +7,7 @@ HealthGrid360 is a full-stack, role-based healthcare booking and telehealth plat
 - Frontend: https://healthgrid360client.vercel.app
 - Backend API: https://healthgrid360server.vercel.app
 - API health: https://healthgrid360server.vercel.app/api/health
+- Source code: https://github.com/minhajulmohit/HealthGrid360
 
 ## Test credentials
 
@@ -62,7 +63,7 @@ The operator test account has an approved Cardiology specialist profile and one 
 - Global overview with total revenue, users, appointments, monthly revenue, top doctors, and specialty distribution.
 - Doctor verification: review pending applications, inspect credentials, approve or reject, toggle the public verified badge, suspend/reactivate doctors.
 - User management: search/filter users and change roles (including Admin) or suspend accounts.
-- Clinics & Departments: view the department directory and add new departments.
+- Clinics & Departments: view the department directory, add departments, and edit or delete existing ones.
 - Transaction audit for Stripe payments.
 - Support ticket inbox with unresolved count.
 - Platform settings and maintenance mode.

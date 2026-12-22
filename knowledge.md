@@ -15,7 +15,7 @@ It is an npm workspaces monorepo with two applications:
 
 - `app/(public)/` — home, doctors, departments, about, contact, legal, `/doctors/[id]`, `/profile`.
 - `app/(auth)/` — login, register, forgot-password, callback.
-- `app/(dashboard)/dashboard/{patient,operator,admin}/…` — role dashboards. Actual URLs use `/dashboard/<role>/…`; `src/lib/dashboard-routes.ts` maps old `/patient/...` style paths to the canonical ones. Admin includes `/dashboard/admin/departments` for viewing and adding departments.
+- `app/(dashboard)/dashboard/{patient,operator,admin}/…` — role dashboards. Actual URLs use `/dashboard/<role>/…`; `src/lib/dashboard-routes.ts` maps old `/patient/...` style paths to the canonical ones. Admin includes `/dashboard/admin/departments` for viewing, adding, editing, and deleting departments (delete is a soft delete via `isActive: false`, blocked while verified specialists are assigned).
 - `app/payment/{success,cancel,fail}/page.tsx` — Stripe return pages (use `components/payment/PaymentReturnPage.tsx`).
 - `app/api/ai-assistant/route.ts` — server route that forwards triage to the API and adds verified doctors from the recommended department.
 - `components/{ui,shared,features,dashboard,doctors,payment,home,ai,providers}` — UI by purpose.
