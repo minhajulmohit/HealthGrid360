@@ -8,6 +8,7 @@ import { AITriage } from "../ai/ai.model.js";
 import { getMyAppointments } from "../appointment/appointment.controller.js";
 import { AppointmentModel } from "../appointment/appointment.model.js";
 import { DoctorModel } from "../doctor/doctor.model.js";
+import { DepartmentModel } from "../department/department.model.js";
 import { PaymentModel } from "../payment/payment.model.js";
 import { getMyProfile, patchMyProfile } from "./user.controller.js";
 import { updateUserProfileSchema } from "./user.validation.js";
@@ -77,19 +78,37 @@ patientRouter.get(
     );
     const doctors = doctorIds.length
       ? await DoctorModel.find({ userId: { $in: doctorIds } })
-          .select("userId name avatarUrl specialty degrees clinicAffiliation location")
+          .select("userId name avatarUrl departmentId degrees clinicAffiliation location")
           .lean()
       : [];
     const doctorById = new Map(doctors.map((doc) => [doc.userId, doc]));
+    const departmentIds = [
+      ...new Set(
+        doctors
+          .map((doctor) => doctor.departmentId?.toString())
+          .filter((id): id is string => Boolean(id)),
+      ),
+    ];
+    const departments =
+      departmentIds.length > 0
+        ? await DepartmentModel.find({ _id: { $in: departmentIds } })
+            .select("_id name")
+            .lean()
+        : [];
+    const departmentById = new Map(
+      departments.map((department) => [
+        department._id.toString(),
+        department.name,
+      ]),
+    );
 
     let upcomingCount = 0;
     let completedCount = 0;
 
     const enrichedAppointments = appointments.map((appt) => {
       if (
-        appt.status === "PENDING" ||
-        appt.status === "CONFIRMED" ||
-        appt.status === "IN_PROGRESS"
+        appt.paymentStatus === "PAID" &&
+        (appt.status === "CONFIRMED" || appt.status === "IN_PROGRESS")
       ) {
         upcomingCount += 1;
       } else if (appt.status === "COMPLETED") {
@@ -97,11 +116,15 @@ patientRouter.get(
       }
 
       const doctor = doctorById.get(appt.doctorId);
+      const specialty =
+        doctor?.departmentId
+          ? departmentById.get(doctor.departmentId.toString()) || "Specialist"
+          : "Specialist";
       return {
         id: appt._id.toString(),
         doctorId: appt.doctorId,
         doctorName: doctor?.name || appt.doctorName || "Specialist",
-        specialty: doctor?.specialty || "General Medicine",
+        specialty,
         avatarUrl: doctor?.avatarUrl ?? null,
         degrees: doctor?.degrees || "",
         clinicAffiliation:
@@ -123,7 +146,10 @@ patientRouter.get(
 
     const nextUpcomingVisit =
       enrichedAppointments
-        .filter((appt) => appt.status === "CONFIRMED")
+        .filter(
+          (appt) =>
+            appt.paymentStatus === "PAID" && appt.status === "CONFIRMED",
+        )
         .sort((a, b) =>
           `${a.date}T${a.startTime}`.localeCompare(`${b.date}T${b.startTime}`),
         )[0] ?? null;
