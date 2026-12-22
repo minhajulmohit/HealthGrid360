@@ -556,6 +556,39 @@ export async function updateAppointmentStatus(
     );
   }
 
+  const scheduledStart = new Date(
+    `${appointment.date}T${appointment.startTime}:00+06:00`,
+  );
+  const scheduledEnd = new Date(
+    `${appointment.date}T${appointment.endTime}:00+06:00`,
+  );
+  if (
+    Number.isNaN(scheduledStart.getTime()) ||
+    Number.isNaN(scheduledEnd.getTime())
+  ) {
+    throw new AppError("Appointment schedule is invalid.", 409);
+  }
+
+  const now = new Date();
+  if (nextStatus === "IN_PROGRESS" && now.getTime() < scheduledStart.getTime()) {
+    throw new AppError(
+      "Consultation can only be started at or after the scheduled start time.",
+      409,
+    );
+  }
+  if (nextStatus === "IN_PROGRESS" && now.getTime() >= scheduledEnd.getTime()) {
+    throw new AppError(
+      "The consultation time has ended. Complete the appointment instead.",
+      409,
+    );
+  }
+  if (nextStatus === "COMPLETED" && now.getTime() < scheduledEnd.getTime()) {
+    throw new AppError(
+      "Consultation can only be completed after the scheduled end time.",
+      409,
+    );
+  }
+
   const updated = await AppointmentModel.findOneAndUpdate(
     {
       _id: appointment._id,

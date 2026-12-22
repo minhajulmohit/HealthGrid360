@@ -93,6 +93,11 @@ function allowedNextStatuses(status: AppointmentStatus): AppointmentStatus[] {
   return [status];
 }
 
+function getScheduledTime(date: string, time: string) {
+  const parsed = new Date(`${date}T${time}:00+06:00`);
+  return Number.isNaN(parsed.getTime()) ? null : parsed.getTime();
+}
+
 export function PatientQueueTable({
   appointments,
   updatingAppointmentId,
@@ -147,9 +152,32 @@ export function PatientQueueTable({
               : null,
           ].filter(Boolean);
           const nextStatuses = allowedNextStatuses(appointment.status);
+          const now = Date.now();
+          const scheduledStart = getScheduledTime(
+            appointment.date,
+            appointment.startTime,
+          );
+          const scheduledEnd = getScheduledTime(
+            appointment.date,
+            appointment.endTime,
+          );
+          const canStartBySchedule =
+            scheduledStart !== null &&
+            scheduledEnd !== null &&
+            now >= scheduledStart &&
+            now < scheduledEnd;
+          const canCompleteBySchedule =
+            scheduledEnd !== null && now >= scheduledEnd;
+          const statusOptions = nextStatuses.filter(
+            (status) =>
+              status === appointment.status ||
+              (status === "IN_PROGRESS" && canStartBySchedule) ||
+              (status === "COMPLETED" && canCompleteBySchedule),
+          );
           const canStart =
-            appointment.status === "PENDING" ||
-            appointment.status === "CONFIRMED";
+            canStartBySchedule &&
+            (appointment.status === "PENDING" ||
+              appointment.status === "CONFIRMED");
           const canPrescribe = appointment.status === "IN_PROGRESS";
           const canCancel =
             (appointment.status === "PENDING" ||
@@ -261,7 +289,7 @@ export function PatientQueueTable({
                   value={appointment.status}
                   disabled={
                     isUpdating ||
-                    nextStatuses.length === 1 ||
+                    statusOptions.length === 1 ||
                     appointment.status === "CANCELLED" ||
                     appointment.status === "COMPLETED"
                   }
@@ -279,7 +307,7 @@ export function PatientQueueTable({
                   }}
                   aria-label={statusSelectLabel}
                 >
-                  {nextStatuses.map((status) => (
+                  {statusOptions.map((status) => (
                     <option key={status} value={status}>
                       {getStatusLabel(status)}
                     </option>
