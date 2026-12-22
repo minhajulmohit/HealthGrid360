@@ -3,9 +3,6 @@ import { NextResponse, type NextRequest } from "next/server";
 const AUTH_PATHS = new Set(["/login", "/register"]);
 const PRIVATE_PATH_PREFIXES = [
   "/dashboard",
-  "/patient",
-  "/operator",
-  "/admin",
 ];
 
 function hasSessionCookie(request: NextRequest) {
@@ -44,11 +41,5 @@ export const config = {
     "/register",
     "/dashboard",
     "/dashboard/:path*",
-    "/patient",
-    "/patient/:path*",
-    "/operator",
-    "/operator/:path*",
-    "/admin",
-    "/admin/:path*",
   ],
 };
