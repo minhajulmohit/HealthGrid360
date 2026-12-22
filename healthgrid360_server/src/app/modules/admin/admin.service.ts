@@ -614,15 +614,22 @@ export async function getTransactions(
     query.page * query.limit,
   );
 
-  const [
-    volumeByCurrencyAgg,
-    volumeByProviderAgg,
-    totalTransactions,
-    paidCount,
-    unpaidCount,
-    failedCount,
-    stripeCount,
-  ] = await Promise.all([
+  const totalTransactions = uniquePayments.length;
+  const paidCount = uniquePayments.filter(
+    (payment) => payment.status === "PAID",
+  ).length;
+  const unpaidCount = uniquePayments.filter(
+    (payment) =>
+      payment.status === "UNPAID" || payment.status === "PENDING",
+  ).length;
+  const failedCount = uniquePayments.filter(
+    (payment) => payment.status === "FAILED",
+  ).length;
+  const stripeCount = uniquePayments.filter(
+    (payment) => payment.provider === "stripe",
+  ).length;
+
+  const [volumeByCurrencyAgg, volumeByProviderAgg] = await Promise.all([
     PaymentModel.aggregate([
       { $match: { ...baseDateFilter, status: "PAID" } },
       { $sort: { createdAt: -1 } },
@@ -661,14 +668,6 @@ export async function getTransactions(
       },
       { $sort: { "_id.provider": 1, "_id.currency": 1 } },
     ]),
-    PaymentModel.countDocuments(baseDateFilter),
-    PaymentModel.countDocuments({ ...baseDateFilter, status: "PAID" }),
-    PaymentModel.countDocuments({
-      ...baseDateFilter,
-      status: { $in: ["UNPAID", "PENDING"] },
-    }),
-    PaymentModel.countDocuments({ ...baseDateFilter, status: "FAILED" }),
-    PaymentModel.countDocuments({ ...baseDateFilter, provider: "stripe" }),
   ]);
 
   const patientIds = [

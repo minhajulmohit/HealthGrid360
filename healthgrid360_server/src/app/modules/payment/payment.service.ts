@@ -155,16 +155,32 @@ async function stripeInitiate(appointmentId: string, patientId: string) {
   if (!response.ok || typeof data.id !== "string" || typeof data.url !== "string") {
     throw new AppError("Stripe did not issue a checkout session.", 502);
   }
-  await Payment.create({
+  const existingPendingPayment = await Payment.findOne({
     appointmentId,
-    patientId,
     provider: "stripe",
-    providerTransactionId: transactionId,
-    amount,
-    currency,
-    status: "PENDING",
-    providerPayload: { stripeSessionId: data.id },
-  });
+    status: { $in: ["UNPAID", "PENDING"] },
+  }).sort({ createdAt: -1 });
+  if (existingPendingPayment) {
+    existingPendingPayment.providerTransactionId = transactionId;
+    existingPendingPayment.stripeSessionId = data.id;
+    existingPendingPayment.amount = amount;
+    existingPendingPayment.currency = currency;
+    existingPendingPayment.status = "PENDING";
+    existingPendingPayment.providerPayload = { stripeSessionId: data.id };
+    await existingPendingPayment.save();
+  } else {
+    await Payment.create({
+      appointmentId,
+      patientId,
+      provider: "stripe",
+      providerTransactionId: transactionId,
+      stripeSessionId: data.id,
+      amount,
+      currency,
+      status: "PENDING",
+      providerPayload: { stripeSessionId: data.id },
+    });
+  }
   return { provider: "stripe", transactionId, gatewayUrl: data.url };
 }
 
