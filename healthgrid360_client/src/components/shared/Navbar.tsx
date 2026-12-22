@@ -28,6 +28,7 @@ import {
 import {
   Activity,
   CalendarDays,
+  ChartNoAxesCombined,
   ChevronDown,
   CreditCard,
   LayoutDashboard,
@@ -84,6 +85,7 @@ const ROLE_MENU_ITEMS = {
     { label: "Dashboard", href: "/dashboard/operator", Icon: LayoutDashboard },
     { label: "Patient Queue", href: "/dashboard/operator/queue", Icon: Users },
     { label: "Slot Management", href: "/dashboard/operator/slots", Icon: CalendarDays },
+    { label: "Analytics", href: "/dashboard/operator/analytics", Icon: ChartNoAxesCombined },
     { label: "Profile Settings", href: "/dashboard/operator/profile", Icon: Settings },
   ],
   ADMIN: [
