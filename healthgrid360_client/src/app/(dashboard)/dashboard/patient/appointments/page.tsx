@@ -135,15 +135,15 @@ type Appointment = z.infer<typeof appointmentSchema>;
 type AppointmentStatus = z.infer<typeof appointmentStatusSchema>;
 type TabFilter =
   | "ALL"
-  | "UPCOMING"
   | "UNPAID"
+  | "UPCOMING"
   | "COMPLETED"
   | "CANCELLED";
 
 const TAB_FILTERS: { value: TabFilter; label: string }[] = [
   { value: "ALL", label: "All Appointments" },
-  { value: "UPCOMING", label: "Upcoming" },
   { value: "UNPAID", label: "Unpaid" },
+  { value: "UPCOMING", label: "Upcoming" },
   { value: "COMPLETED", label: "Completed" },
   { value: "CANCELLED", label: "Cancelled" },
 ];
