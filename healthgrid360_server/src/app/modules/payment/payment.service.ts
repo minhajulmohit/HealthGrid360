@@ -159,11 +159,22 @@ export async function listPatientPayments(patientId: string) {
   const paymentRecords = await Payment.find({ patientId })
     .sort({ createdAt: -1 })
     .lean();
+  const unpaidAppointments = await AppointmentModel.find({
+    patientId,
+    status: { $in: ["PENDING", "CONFIRMED", "IN_PROGRESS"] },
+    paymentStatus: { $in: ["UNPAID", "PENDING"] },
+  })
+    .sort({ createdAt: -1 })
+    .lean();
+  const paymentAppointmentIds = new Set(
+    paymentRecords.map(({ appointmentId }) => appointmentId),
+  );
   const appointmentIds = [
     ...new Set(
-      paymentRecords
-        .map(({ appointmentId }) => appointmentId)
-        .filter((id) => mongoose.isValidObjectId(id)),
+      [
+        ...paymentRecords.map(({ appointmentId }) => appointmentId),
+        ...unpaidAppointments.map((appointment) => String(appointment._id)),
+      ].filter((id) => mongoose.isValidObjectId(id)),
     ),
   ];
   const appointments =
@@ -272,6 +283,59 @@ export async function listPatientPayments(patientId: string) {
         : null,
     };
   });
+
+  for (const appointment of unpaidAppointments) {
+    const appointmentId = String(appointment._id);
+    if (paymentAppointmentIds.has(appointmentId)) continue;
+
+    const doctor = doctorsById.get(appointment.doctorId);
+    const doctorUser = doctorUsersById.get(appointment.doctorId);
+    const department = doctor
+        ? departmentsById.get(doctor.departmentId.toString())
+        : undefined;
+    const unpaidStatus =
+        appointment.paymentStatus === "PENDING" ? "PENDING" : "UNPAID";
+
+    payments.push({
+        id: `appointment-${appointmentId}`,
+        appointmentId,
+        transactionId: `UNPAID-${appointmentId.slice(-8).toUpperCase()}`,
+        provider: "stripe",
+        amount: appointment.fee,
+        currency: appointment.currency,
+        status: unpaidStatus,
+        createdAt: appointment.createdAt,
+        serviceCharge: 0,
+        patient: patient
+          ? { name: patient.name, avatarUrl: patient.image ?? null }
+          : null,
+        appointment: {
+          date: appointment.date,
+          startTime: appointment.startTime,
+          endTime: appointment.endTime,
+          fee: appointment.fee,
+          currency: appointment.currency,
+          mode: appointment.mode,
+          clinicAffiliation: appointment.clinicAffiliation,
+          doctor: {
+            name: doctor?.name || appointment.doctorName,
+            avatarUrl: doctor?.avatarUrl || doctorUser?.image || null,
+            specialty: department?.name || null,
+            bmdcNumber: doctor?.bmdcNumber || null,
+            clinicAffiliation:
+              doctor?.clinicAffiliation ||
+              appointment.clinicAffiliation ||
+              null,
+            location: doctor?.location || null,
+          },
+        },
+    });
+  }
+
+  payments.sort(
+    (left, right) =>
+        new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime(),
+  );
 
   return {
     payments,

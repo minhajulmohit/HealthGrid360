@@ -124,19 +124,19 @@ function BookingRedirectSkeleton({ gatewayLabel }: { gatewayLabel: string }) {
       aria-label={`Creating secure ${gatewayLabel} checkout session`}
       className="space-y-4 py-2"
     >
-      <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-3">
-        <Skeleton className="h-4 w-44 bg-slate-800" />
-        <Skeleton className="h-3 w-64 bg-slate-800/80" />
+      <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/60">
+        <Skeleton className="h-4 w-44 bg-slate-200 dark:bg-slate-800" />
+        <Skeleton className="h-3 w-64 bg-slate-200 dark:bg-slate-800/80" />
         <div className="flex items-center justify-between pt-2">
-          <Skeleton className="h-6 w-28 rounded-full bg-slate-800" />
-          <Skeleton className="h-6 w-24 bg-slate-800" />
+          <Skeleton className="h-6 w-28 rounded-full bg-slate-200 dark:bg-slate-800" />
+          <Skeleton className="h-6 w-24 bg-slate-200 dark:bg-slate-800" />
         </div>
       </div>
       <div className="space-y-2">
-        <Skeleton className="h-4 w-36 bg-slate-800" />
-        <Skeleton className="h-24 w-full rounded-xl bg-slate-800/70" />
+        <Skeleton className="h-4 w-36 bg-slate-200 dark:bg-slate-800" />
+        <Skeleton className="h-24 w-full rounded-xl bg-slate-200 dark:bg-slate-800/70" />
       </div>
-      <div className="flex items-center justify-center gap-2 rounded-xl border border-indigo-500/25 bg-indigo-500/10 px-4 py-3 text-sm text-indigo-200">
+      <div className="flex items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-700 dark:border-indigo-500/25 dark:bg-indigo-500/10 dark:text-indigo-200">
         <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
         <span>Securing your slot &amp; redirecting to {gatewayLabel}…</span>
       </div>
@@ -279,14 +279,14 @@ function SlotBookingModalBody({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 backdrop-blur-xl">
+      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm backdrop-blur-xl dark:border-slate-800 dark:bg-slate-950/60 dark:shadow-none">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="truncate text-base font-semibold text-white">
+            <p className="truncate text-base font-semibold text-slate-900 dark:text-white">
               {doctor.name}
             </p>
             {doctor.specialty && (
-              <p className="mt-0.5 text-xs text-slate-400">
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                 {doctor.specialty}
               </p>
             )}
@@ -294,8 +294,8 @@ function SlotBookingModalBody({
           <Badge
             className={
               slot.mode === "ONLINE"
-                ? "shrink-0 border-cyan-400/25 bg-cyan-500/10 text-cyan-200"
-                : "shrink-0 border-emerald-400/25 bg-emerald-500/10 text-emerald-200"
+                  ? "shrink-0 border-cyan-200 bg-cyan-50 text-cyan-700 dark:border-cyan-400/25 dark:bg-cyan-500/10 dark:text-cyan-200"
+                  : "shrink-0 border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-500/10 dark:text-emerald-200"
             }
           >
             {slot.mode === "ONLINE" ? (
@@ -307,7 +307,7 @@ function SlotBookingModalBody({
           </Badge>
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-300">
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600 dark:text-slate-300">
           <span className="inline-flex items-center gap-1.5">
             <CalendarDays className="size-3.5 text-teal-400" aria-hidden="true" />
             {formatSlotDate(slot.date)}
@@ -318,11 +318,11 @@ function SlotBookingModalBody({
           </span>
         </div>
 
-        <div className="mt-4 flex items-center justify-between border-t border-slate-800/80 pt-3">
-          <span className="text-xs font-medium uppercase tracking-wider text-slate-400">
+        <div className="mt-4 flex items-center justify-between border-t border-slate-200 pt-3 dark:border-slate-800/80">
+          <span className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Consultation Fee ({slot.currency})
           </span>
-          <span className="text-xl font-semibold tabular-nums text-white">
+          <span className="text-xl font-semibold tabular-nums text-slate-900 dark:text-white">
             {formattedFee}
           </span>
         </div>
@@ -331,7 +331,7 @@ function SlotBookingModalBody({
 
       {!session ? (
         <div className="space-y-3 rounded-xl border border-amber-400/25 bg-amber-500/10 p-4">
-          <p className="text-sm text-amber-100">
+          <p className="text-sm text-amber-800 dark:text-amber-100">
             Sign in with a patient account to continue to payment.
           </p>
           <Button
@@ -352,22 +352,22 @@ function SlotBookingModalBody({
         <>
           {aiTriageSummary && (
             <div className="rounded-xl border border-cyan-500/25 bg-cyan-500/10 p-3">
-              <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-cyan-200">
+              <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-cyan-700 dark:text-cyan-200">
                 <Sparkles className="size-3.5" aria-hidden="true" />
                 Attached AI Triage Summary
               </p>
-              <p className="mt-1.5 text-xs leading-5 text-slate-200">
+              <p className="mt-1.5 text-xs leading-5 text-slate-700 dark:text-slate-200">
                 {aiTriageSummary}
               </p>
             </div>
           )}
 
           <div className="space-y-2">
-            <p className="text-sm font-medium text-slate-200">Payment method</p>
-            <div className="flex h-10 items-center rounded-lg border border-slate-800 bg-slate-950/70 px-3 text-sm text-slate-100">
+            <p className="text-sm font-medium text-slate-900 dark:text-slate-200">Payment method</p>
+            <div className="flex h-10 items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-800 dark:border-slate-800 dark:bg-slate-950/70 dark:text-slate-100">
               Stripe · USD ($)
             </div>
-            <p className="text-xs leading-5 text-slate-400">
+            <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">
               This slot is priced in USD. Stripe is the only payment gateway.
             </p>
           </div>
@@ -375,7 +375,7 @@ function SlotBookingModalBody({
           <div className="space-y-2">
             <label
               htmlFor="booking-symptoms-notes"
-              className="text-sm font-medium text-slate-200"
+              className="text-sm font-medium text-slate-900 dark:text-slate-200"
             >
               Patient Symptoms / Notes{" "}
               <span className="font-normal text-slate-500">(optional)</span>
@@ -386,7 +386,7 @@ function SlotBookingModalBody({
               onChange={(event) => setPatientNotes(event.target.value)}
               maxLength={2000}
               placeholder="Describe your symptoms, duration, medications, or reason for visiting..."
-              className="min-h-28 border-slate-800 bg-slate-950/70 text-slate-100 placeholder:text-slate-500 focus-visible:border-indigo-400 focus-visible:ring-indigo-400/30"
+              className="min-h-28 border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 focus-visible:border-indigo-500 focus-visible:ring-indigo-500/20 dark:border-slate-800 dark:bg-slate-950/70 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus-visible:border-indigo-400 dark:focus-visible:ring-indigo-400/30"
             />
             <p className="text-right text-[11px] tabular-nums text-slate-500">
               {patientNotes.length}/2000
@@ -438,7 +438,7 @@ export function SlotBookingModal({
         if (!isSubmitting) onOpenChange(nextOpen);
       }}
     >
-      <DialogContent className="border border-slate-800 bg-slate-900/90 text-slate-100 shadow-2xl shadow-black/60 backdrop-blur-xl sm:max-w-lg">
+      <DialogContent className="border border-slate-200 bg-white text-slate-900 shadow-2xl shadow-slate-400/30 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/95 dark:text-slate-100 dark:shadow-black/60 sm:max-w-lg">
         <div className="space-y-1.5">
           <div className="flex items-center gap-2">
             <Badge className="border-indigo-400/30 bg-indigo-500/15 text-[11px] font-medium text-indigo-200">
@@ -446,10 +446,10 @@ export function SlotBookingModal({
               Stripe Verified Checkout
             </Badge>
           </div>
-          <DialogTitle className="text-xl font-semibold tracking-tight text-white">
+          <DialogTitle className="text-xl font-semibold tracking-tight text-slate-950 dark:text-white">
             Confirm &amp; Pay Consultation
           </DialogTitle>
-          <DialogDescription className="text-sm text-slate-400">
+          <DialogDescription className="text-sm text-slate-600 dark:text-slate-400">
             Add your symptoms or notes below. Your slot is protected against
             double-booking before secure payment.
           </DialogDescription>
