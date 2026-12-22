@@ -31,6 +31,12 @@ const authIssuer = process.env.BETTER_AUTH_URL
   : undefined;
 
 export const auth = betterAuth({
+  ...(authIssuer
+    ? {
+        baseURL: authIssuer,
+        trustedOrigins: [authIssuer],
+      }
+    : {}),
   user: {
     additionalFields: {
       role: {
