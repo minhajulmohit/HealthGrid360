@@ -92,7 +92,7 @@ export function MaintenanceModeGuard({
           <HeartbeatLogo className="mx-auto size-12 text-teal-600 dark:text-teal-300" />
           <h1 className="mt-5 text-2xl font-semibold">
             {maintenanceMode
-              ? "CareSync is under maintenance"
+              ? "HealthGrid 360 is under maintenance"
               : "Platform availability could not be checked"}
           </h1>
           <p className="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-400">

@@ -9,7 +9,7 @@ export default function TermsPage() {
         <Scale className="size-10 text-teal-600 dark:text-teal-300" aria-hidden="true" />
         <h1 className="mt-5 text-3xl font-bold text-slate-950 dark:text-white">Terms of Service</h1>
         <p className="mt-4 text-sm leading-7 text-slate-600 dark:text-slate-300">
-          CareSync is a demonstration healthcare coordination platform. Users must
+          HealthGrid 360 is a demonstration healthcare coordination platform. Users must
           provide accurate information, follow specialist instructions, and use the
           service only for lawful healthcare appointment purposes.
         </p>

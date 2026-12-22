@@ -970,7 +970,7 @@ function PatientAppointmentsContent() {
           <div className="max-w-2xl">
             <Badge className="mb-3 border-teal-200 bg-teal-100/80 text-teal-800 dark:border-teal-300/20 dark:bg-teal-300/10 dark:text-teal-100">
               <CalendarDays className="size-3.5" aria-hidden="true" />
-              CareSync · Patient Care
+              HealthGrid 360 · Patient Care
             </Badge>
             <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
               My Appointments

@@ -10,7 +10,8 @@
     "start": "node dist/server.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "tsx --test test/api.integration.test.ts",
-    "seed:demo-doctors": "tsx src/scripts/seed-demo-doctors.ts"
+    "seed:demo-doctors": "tsx src/scripts/seed-demo-doctors.ts",
+    "seed:test-accounts": "tsx src/scripts/seed-test-accounts.ts"
   },
   "keywords": [],
   "type": "commonjs",

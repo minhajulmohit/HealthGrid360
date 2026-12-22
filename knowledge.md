@@ -2,7 +2,7 @@
 
 ## What this is
 
-HealthGrid360 (also called CareSync) is a healthcare platform: patients find doctors, book slots, pay with Stripe, and use AI triage; operators (doctors/clinic staff) manage slots, patient queues, consultations, and prescriptions; admins verify doctors, audit payments, and view analytics.
+HealthGrid360 (shown as "HealthGrid 360" in the UI) is a healthcare platform: patients find doctors, book slots, pay with Stripe, and use AI triage; operators (doctors/clinic staff) manage slots, patient queues, consultations, and prescriptions; admins verify doctors, audit payments, and view analytics.
 
 It is an npm workspaces monorepo with two applications:
 
@@ -15,7 +15,7 @@ It is an npm workspaces monorepo with two applications:
 
 - `app/(public)/` — home, doctors, departments, about, contact, legal, `/doctors/[id]`, `/profile`.
 - `app/(auth)/` — login, register, forgot-password, callback.
-- `app/(dashboard)/dashboard/{patient,operator,admin}/…` — role dashboards. Actual URLs use `/dashboard/<role>/…`; `src/lib/dashboard-routes.ts` maps old `/patient/...` style paths to the canonical ones.
+- `app/(dashboard)/dashboard/{patient,operator,admin}/…` — role dashboards. Actual URLs use `/dashboard/<role>/…`; `src/lib/dashboard-routes.ts` maps old `/patient/...` style paths to the canonical ones. Admin includes `/dashboard/admin/departments` for viewing and adding departments.
 - `app/payment/{success,cancel,fail}/page.tsx` — Stripe return pages (use `components/payment/PaymentReturnPage.tsx`).
 - `app/api/ai-assistant/route.ts` — server route that forwards triage to the API and adds verified doctors from the recommended department.
 - `components/{ui,shared,features,dashboard,doctors,payment,home,ai,providers}` — UI by purpose.
@@ -34,6 +34,7 @@ It is an npm workspaces monorepo with two applications:
 - `app/routes/index.ts` — central router. `/api/health` and `/api/system/maintenance-status` are public; all other routes pass `optionalAuth` and `maintenanceModeGate`.
 - `app/modules/<feature>/` — layered modules (`*.interface/model/validation/controller/service/route.ts`): `auth`, `user` (also `patient.route.ts` for wishlist), `doctor`, `slot`, `appointment` (plus `booking-collision.ts`), `department`, `payment` (+ `stripe.config.ts`), `ai`, `admin`, `notification`, `operatorAnalytics`, `supportTickets`, `upload`.
 - `scripts/seed-demo-doctors.ts` — demo doctor seed script.
+- `scripts/seed-test-accounts.ts` — creates/updates documented test accounts (Admin, Operator, Patient) with Better Auth password hashes; operator gets an approved Cardiology profile and one slot. Requires `ALLOW_TEST_SEED=1`.
 - `test/api.integration.test.ts` — node:test integration/unit tests, no database needed for most cases.
 - `API_SPEC.md` — API contract and architecture rules. Note: its route section says `/patient` and `/operator` URLs, but the implemented pages are under `/dashboard/<role>/...`.
 

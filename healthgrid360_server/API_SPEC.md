@@ -1,14 +1,14 @@
 # HealthGrid 360 API Specification
 
-This document records the Express.js API contract for the HealthGrid 360
-healthcare platform. The product may also be referred to as CareSync. Module
+This document records the Express.js API contract for the HealthGrid360
+healthcare platform. Module
 implementation status is described alongside each feature.
 
 ## Master Project Architecture
 
 ### Project and Technology
 
-- Product: CareSync / HealthGrid 360.
+- Product: HealthGrid360.
 - Monorepo: separate Next.js client and Express.js server applications.
   In this repository they are currently named `healthgrid360_client/` and
   `healthgrid360_server/`.

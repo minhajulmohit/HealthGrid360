@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "CareSync | Specialist Care Booking",
+  title: "HealthGrid 360 | Specialist Care Booking",
   description: "Find verified medical specialists, book consultations, and get AI-assisted triage guidance.",
   icons: {
     icon: "/icon.svg",

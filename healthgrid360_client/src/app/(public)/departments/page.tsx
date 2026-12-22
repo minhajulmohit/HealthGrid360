@@ -254,7 +254,7 @@ export default function DepartmentsPage() {
           <div className="relative max-w-3xl">
             <Badge className="mb-4 border-teal-200 bg-teal-50 text-teal-800 dark:border-teal-300/20 dark:bg-teal-300/10 dark:text-teal-100">
               <Building2 aria-hidden="true" />
-              CareSync directory
+              HealthGrid 360 directory
             </Badge>
             <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl lg:text-5xl">
               Explore Medical Departments &amp; Affiliated Clinics

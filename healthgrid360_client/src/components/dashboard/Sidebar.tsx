@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { z } from "zod";
 import {
   Activity,
+  Building2,
   CalendarDays,
   CreditCard,
   ChartNoAxesCombined,
@@ -75,6 +76,7 @@ const navigation = {
     { label: "Overview & Revenue", href: "/dashboard/admin", Icon: LayoutDashboard },
     { label: "User Management", href: "/dashboard/admin/users", Icon: Users },
     { label: "Doctor Verification", href: "/dashboard/admin/doctors", Icon: ShieldCheck },
+    { label: "Clinics & Departments", href: "/dashboard/admin/departments", Icon: Building2 },
     { label: "Transaction Audit", href: "/dashboard/admin/transactions", Icon: CreditCard },
     { label: "Ticket Inbox", href: "/dashboard/admin/tickets", Icon: Inbox },
     { label: "Profile & System Settings", href: "/dashboard/admin/settings", Icon: Settings },
@@ -154,7 +156,7 @@ export function Sidebar({
         <Link
           href="/"
           onClick={onNavigate}
-          aria-label="CareSync home"
+          aria-label="HealthGrid 360 home"
           className="inline-flex items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400"
         >
           <HeartbeatLogo className="size-8 text-teal-600 dark:text-teal-300" />

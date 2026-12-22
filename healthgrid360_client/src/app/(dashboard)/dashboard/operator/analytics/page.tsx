@@ -458,7 +458,7 @@ export default function OperatorAnalyticsPage() {
       .map(({ currency, amount }) => `${currency} ${amount.toFixed(2)}`)
       .join(" · ") || "0";
     const lines = [
-      "CareSync | Specialist Financial Report",
+      "HealthGrid 360 | Specialist Financial Report",
       `Specialist: ${doctorName}`,
       `Period: ${dateRange.fromDate} to ${dateRange.toDate}`,
       "",
@@ -487,7 +487,7 @@ export default function OperatorAnalyticsPage() {
   function downloadInvoice(transaction: AnalyticsTransaction) {
     const document = new jsPDF();
     const lines = [
-      "CareSync | Payment Receipt",
+      "HealthGrid 360 | Payment Receipt",
       `Transaction ID: ${transaction.transactionId}`,
       `Patient: ${transaction.patientName}`,
       `Payment date: ${formatReportDate(transaction.createdAt)}`,

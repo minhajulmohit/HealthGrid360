@@ -865,7 +865,7 @@ export default function PatientProfileSettingsPage() {
                           Accessibility preferences
                         </h3>
                         <p className="mt-1 text-sm text-muted-foreground">
-                          Choose how CareSync communicates with you.
+                          Choose how HealthGrid 360 communicates with you.
                         </p>
                       </div>
                       <Card className="rounded-xl border border-slate-800 bg-slate-950/50 py-0">

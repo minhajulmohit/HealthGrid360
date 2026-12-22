@@ -60,7 +60,7 @@ export function downloadPaymentInvoicePdf(payment: PatientPayment): void {
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10);
   doc.setTextColor(148, 163, 184); // slate-400
-  doc.text("CareSync Telehealth & Consultation Billing Receipt", margin, 72);
+  doc.text("HealthGrid 360 Telehealth & Consultation Billing Receipt", margin, 72);
   doc.text(`Official ${verifiedBy} Payment Invoice`, margin, 88);
 
   // Status Pill
@@ -257,7 +257,7 @@ export function downloadPaymentInvoicePdf(payment: PatientPayment): void {
   doc.setFontSize(8.5);
   doc.text(
     isPaid
-      ? `This invoice confirms payment received and verified via ${verifiedBy} for HealthGrid 360 / CareSync.`
+      ? `This invoice confirms payment received and verified via ${verifiedBy} for HealthGrid360.`
       : `Current status: ${payment.status}. This document is a billing record and not confirmation of settlement.`,
     margin,
     footerY + 18,

@@ -69,7 +69,7 @@ type ViewTransitionDocument = Document & {
 const NAV_LINKS = [
   { label: "Home", href: "/" },
   { label: "Find Specialists", href: "/doctors" },
-  { label: "Departments", href: "/departments" },
+  { label: "Clinics & Departments", href: "/departments" },
   { label: "How It Works", href: "/how-it-works" },
   { label: "AI Assistant", href: "/ai-assistant" },
 ];
@@ -383,7 +383,7 @@ export function Navbar() {
           <Link
             href="/"
             className="flex shrink-0 items-center gap-2 rounded-md text-lg font-bold tracking-tight text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            aria-label="CareSync home"
+            aria-label="HealthGrid 360 home"
           >
             <HeartbeatLogo className="size-8 text-secondary" />
             <span>
@@ -423,7 +423,7 @@ export function Navbar() {
               <SheetHeader className="border-b border-border pr-14">
                 <SheetTitle className="flex items-center gap-2">
                   <HeartbeatLogo className="size-7 text-secondary" />
-                  CareSync
+                  HealthGrid 360
                 </SheetTitle>
                 <SheetDescription>
                   Telehealth appointments, made simple.

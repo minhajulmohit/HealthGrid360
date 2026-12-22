@@ -206,7 +206,7 @@ export function PrescriptionModal({
               <header className="flex flex-col justify-between gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-start dark:border-slate-700">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-[0.16em] text-teal-700 dark:text-teal-300">
-                    CareSync · Digital prescription
+                    HealthGrid 360 · Digital prescription
                   </p>
                   <h3 className="mt-2 text-xl font-semibold">{issuedPrescription.diagnosis}</h3>
                 </div>

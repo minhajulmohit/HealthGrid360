@@ -124,7 +124,7 @@ export function DashboardHeader({
             <SheetHeader className="sr-only">
               <SheetTitle>Dashboard navigation</SheetTitle>
               <SheetDescription>
-                Navigate your CareSync dashboard.
+                Navigate your HealthGrid 360 dashboard.
               </SheetDescription>
             </SheetHeader>
             <Sidebar

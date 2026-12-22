@@ -115,7 +115,7 @@ export default function LoginPage() {
         return;
       }
 
-      toast.success("Welcome back to CareSync.");
+      toast.success("Welcome back to HealthGrid 360.");
       router.replace(dashboardPath);
     } catch (error) {
       console.error("Login failed", error);
@@ -191,7 +191,7 @@ export default function LoginPage() {
             <div className="relative">
               <Link
                 href="/"
-                aria-label="CareSync home"
+                aria-label="HealthGrid 360 home"
                 className="inline-flex items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-4 focus-visible:ring-offset-teal-800"
               >
                 <span className="flex size-11 items-center justify-center rounded-2xl border border-white/20 bg-white/10 shadow-inner shadow-white/10">
@@ -207,7 +207,7 @@ export default function LoginPage() {
                 Your care, connected
               </Badge>
               <h1 className="mt-5 max-w-md text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
-                Welcome Back to CareSync
+                Welcome Back to HealthGrid 360
               </h1>
               <p className="mt-4 max-w-md text-sm leading-6 text-teal-50/90 sm:text-base">
                 Continue your health journey with trusted specialists and

@@ -93,13 +93,13 @@ export default function AboutPage() {
           />
           <div className="relative mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
             <Badge className="border-teal-200 bg-teal-50 text-teal-800 dark:border-teal-400/20 dark:bg-teal-400/10 dark:text-teal-200">
-              About CareSync
+              About HealthGrid 360
             </Badge>
             <h1 className="mt-6 max-w-4xl text-4xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-5xl lg:text-6xl">
               Better connected care, centered on people.
             </h1>
             <p className="mt-6 max-w-2xl text-lg leading-8 text-slate-600 dark:text-slate-300">
-              CareSync brings patients and verified specialists together
+              HealthGrid 360 brings patients and verified specialists together
               through accessible appointments, telehealth, and carefully
               bounded AI-assisted guidance.
             </p>
@@ -168,7 +168,7 @@ export default function AboutPage() {
               </Badge>
               <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-400">
                 These role profiles describe the responsibilities represented
-                by the CareSync project team.
+                by the HealthGrid 360 project team.
               </p>
               <div className="mt-5 grid gap-4 md:grid-cols-3">
                 {teamProfiles.map((profile) => (
