@@ -5,7 +5,10 @@ import {
   calculateProfileScore,
   checkProfileCompleteness,
 } from "../user/profileCompleteness.js";
-import { createVerificationNotification } from "../notification/notification.service.js";
+import {
+  createDoctorApplicationNotifications,
+  createVerificationNotification,
+} from "../notification/notification.service.js";
 import type { CreateDoctorInput, Doctor, DoctorSearchQuery } from "./doctor.interface.js";
 import { Slot } from "../slot/slot.model.js";
 import { DoctorModel } from "./doctor.model.js";
@@ -458,9 +461,17 @@ export async function submitDoctorForVerification(userId: string) {
     return (await syncOperatorDoctorProfile(user, false)) || existing;
   }
 
+  const alreadyPending = existing?.verificationStatus === "PENDING";
   const doctor = await syncOperatorDoctorProfile(user, false, true);
   if (!doctor) {
     throw new AppError("Could not create the specialist verification profile.", 500);
+  }
+  if (!alreadyPending) {
+    await createDoctorApplicationNotifications({
+      doctorId: doctor.id,
+      doctorName: doctor.name,
+      eventKey: `doctor-application:${doctor.id}:${doctor.updatedAt.getTime()}`,
+    });
   }
   return doctor;
 }

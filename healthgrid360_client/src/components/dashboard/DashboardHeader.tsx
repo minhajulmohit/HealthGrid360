@@ -146,38 +146,44 @@ export function DashboardHeader({
           </h1>
         </div>
 
-        <form
-          role="search"
-          onSubmit={handleSearch}
-          className="hidden w-full max-w-xs items-center rounded-xl border border-slate-200 bg-white px-3 transition focus-within:border-teal-400 focus-within:ring-2 focus-within:ring-teal-500/10 dark:border-slate-800 dark:bg-slate-900/80 dark:focus-within:border-teal-500/50 md:flex"
-        >
-          <Search className="size-4 shrink-0 text-slate-400 dark:text-slate-500" aria-hidden="true" />
-          <input
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search doctors or city..."
-            aria-label="Search doctors by name or city"
-            className="h-10 min-w-0 flex-1 bg-transparent px-2 text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100 dark:placeholder:text-slate-500"
-          />
-          <kbd className="rounded border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-500 dark:border-slate-700">
-            Enter
-          </kbd>
-        </form>
+        {role !== "ADMIN" && (
+          <>
+            <form
+              role="search"
+              onSubmit={handleSearch}
+              className="hidden w-full max-w-xs items-center rounded-xl border border-slate-200 bg-white px-3 transition focus-within:border-teal-400 focus-within:ring-2 focus-within:ring-teal-500/10 dark:border-slate-800 dark:bg-slate-900/80 dark:focus-within:border-teal-500/50 md:flex"
+            >
+              <Search className="size-4 shrink-0 text-slate-400 dark:text-slate-500" aria-hidden="true" />
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search doctors or city..."
+                aria-label="Search doctors by name or city"
+                className="h-10 min-w-0 flex-1 bg-transparent px-2 text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100 dark:placeholder:text-slate-500"
+              />
+              <kbd className="rounded border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-500 dark:border-slate-700">
+                Enter
+              </kbd>
+            </form>
 
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label="Search doctors"
-          aria-expanded={mobileSearchOpen}
-          onClick={() => setMobileSearchOpen((open) => !open)}
-          className="size-10 shrink-0 rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white md:hidden"
-        >
-          <Search className="size-5" aria-hidden="true" />
-        </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Search doctors"
+              aria-expanded={mobileSearchOpen}
+              onClick={() => setMobileSearchOpen((open) => !open)}
+              className="size-10 shrink-0 rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white md:hidden"
+            >
+              <Search className="size-5" aria-hidden="true" />
+            </Button>
+          </>
+        )}
 
-        {(role === "OPERATOR" || role === "PATIENT") && <NotificationBell />}
+        {(role === "OPERATOR" || role === "PATIENT" || role === "ADMIN") && (
+          <NotificationBell />
+        )}
 
         <DropdownMenu>
           <DropdownMenuTrigger className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-white p-1.5 pr-2 text-left transition hover:border-teal-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:border-slate-800 dark:bg-slate-900/80 dark:hover:border-slate-700 dark:focus-visible:ring-teal-400">
@@ -241,7 +247,7 @@ export function DashboardHeader({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      {mobileSearchOpen && (
+      {role !== "ADMIN" && mobileSearchOpen && (
         <form
           role="search"
           onSubmit={handleSearch}

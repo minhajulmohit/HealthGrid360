@@ -5,8 +5,6 @@ export interface AdminDateRange {
 
 export interface AdminPlatformSettings {
   maintenanceMode: boolean;
-  doctorApplicationAlerts: boolean;
-  securityAuditAlerts: boolean;
 }
 
 export interface AdminProfileUpdate {

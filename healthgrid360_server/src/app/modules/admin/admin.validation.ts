@@ -56,8 +56,6 @@ export const doctorBadgeUpdateSchema = z.object({
 const adminPlatformSettingsSchema = z
   .object({
     maintenanceMode: z.boolean().optional(),
-    doctorApplicationAlerts: z.boolean().optional(),
-    securityAuditAlerts: z.boolean().optional(),
   })
   .strict();
 

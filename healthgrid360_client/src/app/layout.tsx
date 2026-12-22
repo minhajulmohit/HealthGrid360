@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import "./globals.css";
 import { Providers } from "./providers";
 import { Navbar } from "@/components/shared/Navbar";
+import { MaintenanceModeGuard } from "@/components/shared/MaintenanceModeGuard";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -29,10 +30,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <Providers>
-          <Suspense fallback={null}>
-            <Navbar />
+          <Suspense fallback={children}>
+            <MaintenanceModeGuard>
+              <Navbar />
+              {children}
+            </MaintenanceModeGuard>
           </Suspense>
-          {children}
         </Providers>
       </body>
     </html>

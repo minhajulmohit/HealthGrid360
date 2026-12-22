@@ -4,25 +4,29 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ChangeEvent,
   type FormEvent,
 } from "react";
 import {
+  Bell,
   BellRing,
-  Building2,
   Camera,
   Eye,
   EyeOff,
   KeyRound,
   LoaderCircle,
   MapPin,
+  Moon,
   Save,
   Settings2,
   ShieldCheck,
+  Sun,
   UserRound,
 } from "lucide-react";
 import { z } from "zod";
 import { toast } from "sonner";
+import { useTheme } from "next-themes";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -38,13 +42,12 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs";
+import { AdminNotificationsPanel } from "@/components/dashboard/admin/AdminNotificationsPanel";
 import { apiFetch } from "@/lib/api-client";
 import { authClient } from "@/lib/auth-client";
 
 const adminSettingsSchema = z.object({
   maintenanceMode: z.boolean().default(false),
-  doctorApplicationAlerts: z.boolean().default(true),
-  securityAuditAlerts: z.boolean().default(true),
 });
 
 const adminProfileSchema = z.object({
@@ -53,11 +56,8 @@ const adminProfileSchema = z.object({
   image: z.string().nullable().default(null),
   phoneNumber: z.string().nullable().default(null),
   officeLocation: z.string().nullable().default(null),
-  department: z.string().nullable().default(null),
   settings: adminSettingsSchema.default({
     maintenanceMode: false,
-    doctorApplicationAlerts: true,
-    securityAuditAlerts: true,
   }),
 });
 
@@ -74,13 +74,26 @@ const EMPTY_PROFILE: AdminProfile = {
   image: null,
   phoneNumber: null,
   officeLocation: null,
-  department: null,
   settings: {
     maintenanceMode: false,
-    doctorApplicationAlerts: true,
-    securityAuditAlerts: true,
   },
 };
+
+const settingsTabs = [
+  "personal",
+  "security",
+  "platform",
+  "notifications",
+] as const;
+type SettingsTab = (typeof settingsTabs)[number];
+
+const subscribeToNothing = () => () => {};
+const getClientMountedSnapshot = () => true;
+const getServerMountedSnapshot = () => false;
+
+function isSettingsTab(value: string): value is SettingsTab {
+  return settingsTabs.some((tab) => tab === value);
+}
 
 function getInitials(name: string) {
   return (
@@ -113,7 +126,14 @@ function getProfilePayload(body: unknown) {
 }
 
 export default function AdminSettingsPage() {
+  const { resolvedTheme, setTheme } = useTheme();
+  const themeReady = useSyncExternalStore(
+    subscribeToNothing,
+    getClientMountedSnapshot,
+    getServerMountedSnapshot,
+  );
   const [profile, setProfile] = useState<AdminProfile>(EMPTY_PROFILE);
+  const [activeTab, setActiveTab] = useState<SettingsTab>("personal");
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
@@ -130,6 +150,17 @@ export default function AdminSettingsPage() {
       confirm: false,
     });
   const avatarInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const selectNotificationsTab = () => {
+      if (window.location.hash === "#notifications") {
+        setActiveTab("notifications");
+      }
+    };
+    selectNotificationsTab();
+    window.addEventListener("hashchange", selectNotificationsTab);
+    return () => window.removeEventListener("hashchange", selectNotificationsTab);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -253,7 +284,6 @@ export default function AdminSettingsPage() {
           image: profile.image,
           phoneNumber: profile.phoneNumber?.trim() ?? "",
           officeLocation: profile.officeLocation?.trim() ?? "",
-          department: profile.department?.trim() ?? "",
           settings: profile.settings,
         }),
       });
@@ -403,10 +433,15 @@ export default function AdminSettingsPage() {
         </CardContent>
       </Card>
 
-      <Tabs defaultValue="personal">
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) => {
+          if (isSettingsTab(value)) setActiveTab(value);
+        }}
+      >
         <TabsList
           aria-label="Admin settings sections"
-          className="grid h-auto grid-cols-3 gap-1 rounded-2xl border-slate-200 bg-slate-100/80 p-1.5 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/60"
+          className="grid h-auto grid-cols-2 gap-1 rounded-2xl border-slate-200 bg-slate-100/80 p-1.5 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/60 sm:grid-cols-4"
         >
           <TabsTab value="personal" className="gap-2 text-slate-600 dark:text-slate-300">
             <UserRound className="size-4" aria-hidden="true" />
@@ -418,7 +453,11 @@ export default function AdminSettingsPage() {
           </TabsTab>
           <TabsTab value="platform" className="gap-2 text-slate-600 dark:text-slate-300">
             <Settings2 className="size-4" aria-hidden="true" />
-            Platform &amp; Alerts
+            Platform
+          </TabsTab>
+          <TabsTab value="notifications" className="gap-2 text-slate-600 dark:text-slate-300">
+            <Bell className="size-4" aria-hidden="true" />
+            Notifications
           </TabsTab>
         </TabsList>
 
@@ -492,26 +531,6 @@ export default function AdminSettingsPage() {
                       updateProfile("officeLocation", event.target.value)
                     }
                     placeholder="City, country"
-                    className="border-slate-300 bg-white pl-9 text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-100 dark:placeholder:text-slate-500"
-                  />
-                </div>
-              </div>
-              <div className="space-y-2 sm:col-span-2">
-                <Label htmlFor="admin-department" className="text-slate-700 dark:text-slate-300">
-                  Department
-                </Label>
-                <div className="relative">
-                  <Building2
-                    className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-500"
-                    aria-hidden="true"
-                  />
-                  <Input
-                    id="admin-department"
-                    value={profile.department ?? ""}
-                    onChange={(event) =>
-                      updateProfile("department", event.target.value)
-                    }
-                    placeholder="Administration"
                     className="border-slate-300 bg-white pl-9 text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-100 dark:placeholder:text-slate-500"
                   />
                 </div>
@@ -592,43 +611,62 @@ export default function AdminSettingsPage() {
           </Card>
         </TabsPanel>
 
-        <TabsPanel value="platform" className="mt-5">
+        <TabsPanel value="platform" className="mt-5 space-y-5">
           <Card className="border-slate-200 bg-white/80 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/60">
             <CardHeader>
               <CardTitle className="text-slate-900 dark:text-white">
-                Platform &amp; notification controls
+                Platform availability
               </CardTitle>
               <CardDescription className="text-slate-600 dark:text-slate-400">
-                Manage platform availability and administrator email alerts.
+                Maintenance mode blocks public and non-admin access. Administrators can still sign in and manage the platform.
               </CardDescription>
             </CardHeader>
             <CardContent className="divide-y divide-slate-200 dark:divide-slate-800">
               <SettingToggle
                 title="System Maintenance Mode"
-                description="Temporarily restrict platform access while maintenance is in progress."
+                description="Show a maintenance notice to visitors and block non-admin API access until disabled."
                 checked={profile.settings.maintenanceMode}
                 onCheckedChange={(checked) =>
                   updateSetting("maintenanceMode", checked)
                 }
               />
-              <SettingToggle
-                title="New Doctor Application Email Alerts"
-                description="Receive an email when a doctor submits an application for review."
-                checked={profile.settings.doctorApplicationAlerts}
-                onCheckedChange={(checked) =>
-                  updateSetting("doctorApplicationAlerts", checked)
-                }
-              />
-              <SettingToggle
-                title="Security Audit Alerts"
-                description="Receive notifications about important security and audit events."
-                checked={profile.settings.securityAuditAlerts}
-                onCheckedChange={(checked) =>
-                  updateSetting("securityAuditAlerts", checked)
-                }
-              />
             </CardContent>
           </Card>
+          <Card className="border-slate-200 bg-white/80 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/60">
+            <CardHeader>
+              <CardTitle className="text-slate-900 dark:text-white">
+                Appearance
+              </CardTitle>
+              <CardDescription className="text-slate-600 dark:text-slate-400">
+                Choose a theme for this browser. Your choice is saved automatically.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!themeReady}
+                aria-label={
+                  resolvedTheme === "dark"
+                    ? "Switch to light theme"
+                    : "Switch to dark theme"
+                }
+                onClick={() =>
+                  setTheme(resolvedTheme === "dark" ? "light" : "dark")
+                }
+              >
+                {resolvedTheme === "dark" ? (
+                  <Sun className="size-4" aria-hidden="true" />
+                ) : (
+                  <Moon className="size-4" aria-hidden="true" />
+                )}
+                Switch to {resolvedTheme === "dark" ? "light" : "dark"} theme
+              </Button>
+            </CardContent>
+          </Card>
+        </TabsPanel>
+        <TabsPanel value="notifications">
+          <AdminNotificationsPanel isActive={activeTab === "notifications"} />
         </TabsPanel>
       </Tabs>
 

@@ -1,7 +1,9 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { z } from "zod";
 import {
   Activity,
   CalendarDays,
@@ -24,11 +26,20 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { HeartbeatLogo } from "@/components/shared/HeartbeatLogo";
+import { apiFetch } from "@/lib/api-client";
 import {
   getCanonicalDashboardPath,
   DASHBOARD_HOME_PATHS,
   type DashboardRole,
 } from "@/lib/dashboard-routes";
+
+const unresolvedTicketResponseSchema = z.object({
+  tickets: z.array(
+    z.object({
+      status: z.enum(["OPEN", "IN_PROGRESS", "RESOLVED"]),
+    }),
+  ),
+});
 
 type DashboardUser = {
   name: string;
@@ -98,6 +109,44 @@ export function Sidebar({
   isSigningOut = false,
 }: SidebarProps) {
   const pathname = usePathname() ?? "/";
+  const [unresolvedTicketCount, setUnresolvedTicketCount] = useState(0);
+
+  useEffect(() => {
+    if (role !== "ADMIN") return;
+
+    let active = true;
+    const refreshCount = async () => {
+      try {
+        const response = await apiFetch("/api/support/tickets");
+        if (!response.ok) {
+          throw new Error(`Unable to load ticket count (HTTP ${response.status}).`);
+        }
+        const payload: unknown = await response.json();
+        const parsed = unresolvedTicketResponseSchema.safeParse(payload);
+        if (!parsed.success) {
+          throw new Error("The ticket inbox returned an invalid response.");
+        }
+        if (active) {
+          setUnresolvedTicketCount(
+            parsed.data.tickets.filter(
+              (ticket) => ticket.status !== "RESOLVED",
+            ).length,
+          );
+        }
+      } catch (error) {
+        if (active) {
+          console.error("Loading unresolved ticket count failed", error);
+        }
+      }
+    };
+
+    void refreshCount();
+    const timer = window.setInterval(() => void refreshCount(), 45_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [role]);
 
   return (
     <aside className="flex h-full flex-col border-r border-slate-200 bg-white/95 text-slate-900 backdrop-blur-xl dark:border-slate-800/80 dark:bg-slate-900/80 dark:text-slate-100">
@@ -154,7 +203,17 @@ export function Sidebar({
                 }`}
                 aria-hidden="true"
               />
-              {label}
+              <span className="min-w-0 flex-1">{label}</span>
+              {role === "ADMIN" &&
+                href === "/dashboard/admin/tickets" &&
+                unresolvedTicketCount > 0 && (
+                  <span
+                    aria-label={`${unresolvedTicketCount} unresolved tickets`}
+                    className="inline-flex min-w-5 items-center justify-center rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white"
+                  >
+                    {unresolvedTicketCount > 99 ? "99+" : unresolvedTicketCount}
+                  </span>
+                )}
             </Link>
           );
         })}

@@ -1,5 +1,10 @@
 import { Router } from "express";
 import mongoose from "mongoose";
+import { catchAsync } from "../utils/catchAsync.js";
+import { sendResponse } from "../utils/sendResponse.js";
+import { optionalAuth } from "../middlewares/auth.js";
+import { maintenanceModeGate } from "../middlewares/maintenanceMode.js";
+import { AdminSettingsModel } from "../modules/admin/admin-settings.model.js";
 import { adminRouter } from "../modules/admin/admin.route.js";
 import { aiRouter } from "../modules/ai/ai.route.js";
 import { appointmentRouter } from "../modules/appointment/appointment.route.js";
@@ -26,6 +31,19 @@ apiRouter.get("/health", (_request, response) => {
   });
 });
 
+apiRouter.get(
+  "/system/maintenance-status",
+  catchAsync(async (_request, response) => {
+    const settings = await AdminSettingsModel.findById("platform")
+      .select("maintenanceMode")
+      .lean();
+    return sendResponse(response, 200, {
+      maintenanceMode: settings?.maintenanceMode === true,
+    });
+  }),
+);
+
+apiRouter.use(optionalAuth, maintenanceModeGate);
 apiRouter.use("/auth", authRouter);
 apiRouter.use("/users", userRouter);
 apiRouter.use("/patient", patientRouter);

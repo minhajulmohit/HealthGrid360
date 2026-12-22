@@ -1,5 +1,8 @@
 export type NotificationType = "SUCCESS" | "INFO" | "WARNING" | "ERROR";
-export type NotificationCategory = "VERIFICATION" | "SYSTEM";
+export type NotificationCategory =
+  | "VERIFICATION"
+  | "SYSTEM"
+  | "DOCTOR_APPLICATION";
 
 export interface NotificationRecord {
   recipientUserId: string;
@@ -17,5 +20,11 @@ export interface NotificationRecord {
 export interface CreateVerificationNotificationInput {
   userId: string;
   doctorId: string;
+  eventKey: string;
+}
+
+export interface CreateDoctorApplicationNotificationInput {
+  doctorId: string;
+  doctorName: string;
   eventKey: string;
 }

@@ -19,8 +19,6 @@ import { AdminSettingsModel } from "./admin-settings.model.js";
 
 const DEFAULT_ADMIN_SETTINGS: AdminPlatformSettings = {
   maintenanceMode: false,
-  doctorApplicationAlerts: true,
-  securityAuditAlerts: true,
 };
 
 function getAdminSettings(
@@ -29,12 +27,6 @@ function getAdminSettings(
   return {
     maintenanceMode:
       settings?.maintenanceMode ?? DEFAULT_ADMIN_SETTINGS.maintenanceMode,
-    doctorApplicationAlerts:
-      settings?.doctorApplicationAlerts ??
-      DEFAULT_ADMIN_SETTINGS.doctorApplicationAlerts,
-    securityAuditAlerts:
-      settings?.securityAuditAlerts ??
-      DEFAULT_ADMIN_SETTINGS.securityAuditAlerts,
   };
 }
 

@@ -6,7 +6,8 @@ const notificationSchema = z.object({
   title: z.string(),
   message: z.string(),
   type: z.enum(["SUCCESS", "INFO", "WARNING", "ERROR"]),
-  category: z.enum(["VERIFICATION", "SYSTEM"]),
+  category: z.enum(["VERIFICATION", "SYSTEM", "DOCTOR_APPLICATION"]),
+  relatedEntityId: z.string().nullable().optional(),
   isRead: z.boolean(),
   createdAt: z.string(),
 });
@@ -39,8 +40,8 @@ async function getResponseError(response: Response, fallback: string) {
   return `${fallback} (HTTP ${response.status}).`;
 }
 
-export async function getUserNotifications() {
-  const response = await apiFetch("/api/notifications");
+export async function getUserNotifications(init: RequestInit = {}) {
+  const response = await apiFetch("/api/notifications", init);
   if (!response.ok) {
     throw new Error(
       await getResponseError(response, "Unable to load notifications"),

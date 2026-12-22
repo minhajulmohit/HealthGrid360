@@ -1,7 +1,7 @@
-import type { RequestHandler } from "express";
+import type { Request, RequestHandler } from "express";
 import type { createRemoteJWKSet as CreateRemoteJWKSet } from "jose";
 import { AppError } from "../utils/AppError.js";
-import type { UserRole } from "../interfaces/auth.js";
+import type { AuthContext, UserRole } from "../interfaces/auth.js";
 
 const validRoles = new Set<UserRole>(["PATIENT", "OPERATOR", "ADMIN"]);
 type RemoteJwks = ReturnType<typeof CreateRemoteJWKSet>;
@@ -30,17 +30,13 @@ async function getJwks(issuer: string) {
   return remoteJwks;
 }
 
-export const requireAuth: RequestHandler = async (
-  request,
-  _response,
-  next,
-) => {
-  const authorization = request.get("authorization") || "";
+async function authenticateRequest(
+  request: Request,
+): Promise<AuthContext | undefined> {
+  const authorization = request.headers.authorization || "";
   const match = /^Bearer\s+([^\s]+)$/i.exec(authorization);
-  if (!match) {
-    next(new AppError("Authentication required.", 401));
-    return;
-  }
+  if (!authorization) return undefined;
+  if (!match) throw new AppError("Authentication required.", 401);
 
   try {
     const jose = await import("jose");
@@ -61,7 +57,7 @@ export const requireAuth: RequestHandler = async (
       throw new AppError("Invalid access token.", 401);
     }
 
-    request.auth = {
+    return {
       userId: payload.sub,
       email: payload.email,
       doctorId:
@@ -74,18 +70,40 @@ export const requireAuth: RequestHandler = async (
           : null,
       role: payload.role as UserRole,
     };
-    next();
   } catch (error) {
     if (error instanceof AppError) {
-      next(error);
-      return;
+      throw error;
     }
     const jose = await import("jose");
     if (error instanceof jose.errors.JOSEError) {
-      next(new AppError("Invalid or expired access token.", 401));
-      return;
+      throw new AppError("Invalid or expired access token.", 401);
     }
-    next(new AppError("Authentication service is unavailable.", 503));
+    throw new AppError("Authentication service is unavailable.", 503);
+  }
+}
+
+export const optionalAuth: RequestHandler = async (request, _response, next) => {
+  try {
+    request.auth = await authenticateRequest(request);
+    next();
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const requireAuth: RequestHandler = async (request, _response, next) => {
+  if (request.auth) {
+    next();
+    return;
+  }
+
+  try {
+    const auth = await authenticateRequest(request);
+    if (!auth) throw new AppError("Authentication required.", 401);
+    request.auth = auth;
+    next();
+  } catch (error) {
+    next(error);
   }
 };
 

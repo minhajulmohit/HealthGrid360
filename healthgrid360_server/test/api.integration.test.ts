@@ -262,20 +262,21 @@ test("admin profile updates validate profile and platform settings", () => {
       name: "  Admin User  ",
       phoneNumber: "",
       officeLocation: "HQ",
-      department: "Operations",
       settings: {
         maintenanceMode: true,
-        doctorApplicationAlerts: false,
-        securityAuditAlerts: true,
       },
     },
   });
   const invalid = adminProfileUpdateSchema.safeParse({
     body: { settings: { maintenanceMode: "enabled" } },
   });
+  const removedAlertSetting = adminProfileUpdateSchema.safeParse({
+    body: { settings: { doctorApplicationAlerts: true } },
+  });
 
   assert.equal(valid.success, true);
   assert.equal(invalid.success, false);
+  assert.equal(removedAlertSetting.success, false);
   if (valid.success) {
     assert.equal(valid.data.body.name, "Admin User");
   }

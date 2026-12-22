@@ -47,13 +47,17 @@ export function NotificationBell() {
 
   const role = session?.user.role;
   const targetHref =
-    role === "PATIENT"
-      ? "/dashboard/patient/settings#notifications"
-      : "/dashboard/operator/profile#notifications";
+    role === "ADMIN"
+      ? "/dashboard/admin/settings#notifications"
+      : role === "PATIENT"
+        ? "/dashboard/patient/settings#notifications"
+        : "/dashboard/operator/profile#notifications";
   const targetPath =
-    role === "PATIENT"
-      ? "/dashboard/patient/settings"
-      : "/dashboard/operator/profile";
+    role === "ADMIN"
+      ? "/dashboard/admin/settings"
+      : role === "PATIENT"
+        ? "/dashboard/patient/settings"
+        : "/dashboard/operator/profile";
 
   useEffect(() => {
     if (isSessionPending || !session) return;

@@ -13,7 +13,7 @@ const notificationSchema = new Schema<NotificationRecord>(
     },
     category: {
       type: String,
-      enum: ["VERIFICATION", "SYSTEM"],
+      enum: ["VERIFICATION", "SYSTEM", "DOCTOR_APPLICATION"],
       required: true,
     },
     relatedEntityId: { type: String },

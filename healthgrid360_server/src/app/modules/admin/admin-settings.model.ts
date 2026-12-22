@@ -9,8 +9,6 @@ const adminSettingsSchema = new Schema<AdminSettingsDocument>(
   {
     _id: { type: String, required: true },
     maintenanceMode: { type: Boolean, default: false },
-    doctorApplicationAlerts: { type: Boolean, default: true },
-    securityAuditAlerts: { type: Boolean, default: true },
   },
   { collection: "adminSettings", versionKey: false },
 );
