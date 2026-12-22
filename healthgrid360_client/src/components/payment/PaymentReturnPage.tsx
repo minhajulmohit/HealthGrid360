@@ -63,12 +63,12 @@ function getStatusClasses(status: string) {
   switch (status) {
     case "PAID":
     case "CONFIRMED":
-      return "border-emerald-400/30 bg-emerald-400/10 text-emerald-200";
+      return "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-400/30 dark:bg-emerald-400/10 dark:text-emerald-200";
     case "FAILED":
     case "CANCELLED":
-      return "border-rose-400/30 bg-rose-400/10 text-rose-200";
+      return "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-400/30 dark:bg-rose-400/10 dark:text-rose-200";
     default:
-      return "border-amber-400/30 bg-amber-400/10 text-amber-200";
+      return "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-200";
   }
 }
 
@@ -173,35 +173,35 @@ function PaymentReturnPageContent({ outcome }: PaymentReturnPageProps) {
         ? "No successful charge was recorded for this checkout."
         : "Your payment could not be confirmed. Check the transaction status below or try again.";
   const iconClass = isVerifying
-    ? "text-sky-300"
+    ? "text-sky-600 dark:text-sky-300"
     : isPaid
-      ? "text-emerald-300"
+      ? "text-emerald-600 dark:text-emerald-300"
       : isCancelled
-        ? "text-amber-300"
-        : "text-rose-300";
+        ? "text-amber-600 dark:text-amber-300"
+        : "text-rose-600 dark:text-rose-300";
 
   return (
-    <main className="relative flex min-h-[calc(100vh-5rem)] items-center justify-center overflow-hidden bg-slate-950 px-4 py-12 text-slate-100">
+    <main className="relative flex min-h-[calc(100vh-5rem)] items-center justify-center overflow-hidden bg-slate-50 px-4 py-12 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(20,184,166,0.13),transparent_55%),radial-gradient(ellipse_at_bottom_right,rgba(59,130,246,0.12),transparent_45%)]"
       />
-      <section className="relative w-full max-w-2xl rounded-3xl border border-slate-800 bg-slate-900/70 p-6 shadow-2xl shadow-black/30 backdrop-blur-xl sm:p-9">
+      <section className="relative w-full max-w-2xl rounded-3xl border border-slate-200 bg-white/90 p-6 shadow-2xl shadow-slate-300/40 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/70 dark:shadow-black/30 sm:p-9">
         <div className="flex flex-col items-center text-center">
-          <div className="mb-5 flex size-16 items-center justify-center rounded-2xl border border-slate-700 bg-slate-950/70">
+          <div className="mb-5 flex size-16 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-950/70">
             <Icon
               className={`size-8 ${iconClass} ${isVerifying ? "animate-spin" : ""}`}
               aria-hidden="true"
             />
           </div>
-          <Badge className="mb-3 gap-1.5 border border-slate-700 bg-slate-800/80 text-slate-300">
+          <Badge className="mb-3 gap-1.5 border border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300">
             <ShieldCheck className="size-3.5" aria-hidden="true" />
             Secure payment status
           </Badge>
-          <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-3xl">
             {title}
           </h1>
-          <p className="mt-2 max-w-lg text-sm leading-6 text-slate-400">
+          <p className="mt-2 max-w-lg text-sm leading-6 text-slate-600 dark:text-slate-400">
             {description}
           </p>
         </div>
@@ -209,18 +209,18 @@ function PaymentReturnPageContent({ outcome }: PaymentReturnPageProps) {
         {visibleErrorMessage && (
           <div
             role="alert"
-            className="mt-6 rounded-xl border border-rose-400/25 bg-rose-400/10 px-4 py-3 text-sm leading-6 text-rose-100"
+            className="mt-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm leading-6 text-rose-800 dark:border-rose-400/25 dark:bg-rose-400/10 dark:text-rose-100"
           >
             {visibleErrorMessage}
           </div>
         )}
 
-        <dl className="mt-7 divide-y divide-slate-800 rounded-2xl border border-slate-800 bg-slate-950/45 px-4 sm:px-5">
+        <dl className="mt-7 divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-slate-50/80 px-4 dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-950/45 sm:px-5">
           <div className="flex flex-col gap-1 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
+            <dt className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-500">
               Transaction ID
             </dt>
-            <dd className="break-all font-mono text-sm text-slate-200">
+            <dd className="break-all font-mono text-sm text-slate-700 dark:text-slate-200">
               {payment?.transactionId ?? "Awaiting verification"}
             </dd>
           </div>
@@ -228,7 +228,7 @@ function PaymentReturnPageContent({ outcome }: PaymentReturnPageProps) {
             <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
               Doctor
             </dt>
-            <dd className="text-sm font-medium text-slate-100">
+            <dd className="text-sm font-medium text-slate-900 dark:text-slate-100">
               {payment?.doctorName ?? "Not available"}
             </dd>
           </div>
@@ -238,7 +238,7 @@ function PaymentReturnPageContent({ outcome }: PaymentReturnPageProps) {
                 ? "Amount paid"
                 : "Consultation amount"}
             </dt>
-            <dd className="text-sm font-semibold tabular-nums text-white">
+            <dd className="text-sm font-semibold tabular-nums text-slate-950 dark:text-white">
               {payment
                 ? formatCurrency(payment.amount, { currency: payment.currency })
                 : "Not verified"}
@@ -277,7 +277,7 @@ function PaymentReturnPageContent({ outcome }: PaymentReturnPageProps) {
               <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
                 Payment provider
               </dt>
-              <dd className="text-sm text-slate-300">
+              <dd className="text-sm text-slate-600 dark:text-slate-300">
                 {payment.paymentStatus === "PAID"
                   ? "Stripe-Verified"
                   : "Stripe"}
@@ -298,7 +298,7 @@ function PaymentReturnPageContent({ outcome }: PaymentReturnPageProps) {
             <Button
               variant="outline"
               onClick={() => window.location.reload()}
-              className="h-11 border-slate-700 bg-slate-900/70 text-slate-200 hover:bg-slate-800"
+              className="h-11 border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               Retry verification
             </Button>
@@ -311,10 +311,10 @@ function PaymentReturnPageContent({ outcome }: PaymentReturnPageProps) {
 
 function PaymentReturnFallback() {
   return (
-    <main className="flex min-h-[calc(100vh-5rem)] items-center justify-center bg-slate-950 px-4 py-12 text-slate-100">
-      <div className="flex items-center gap-3 rounded-2xl border border-slate-800 bg-slate-900/70 px-5 py-4 text-sm text-slate-300 backdrop-blur-xl">
+    <main className="flex min-h-[calc(100vh-5rem)] items-center justify-center bg-slate-50 px-4 py-12 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+      <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 text-sm text-slate-700 shadow-lg backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-300 dark:shadow-none">
         <LoaderCircle
-          className="size-5 animate-spin text-sky-300"
+          className="size-5 animate-spin text-sky-600 dark:text-sky-300"
           aria-hidden="true"
         />
         Loading payment details…
