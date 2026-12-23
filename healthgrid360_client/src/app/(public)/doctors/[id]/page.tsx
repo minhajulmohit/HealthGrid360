@@ -151,8 +151,8 @@ function formatTime(value: string) {
   }).format(new Date(2000, 0, 1, hours, minutes));
 }
 
-function formatFee(amount: number, _currency: "USD") {
-  return formatCurrency(amount, { currency: "USD" });
+function formatFee(amount: number, currency: "USD") {
+  return formatCurrency(amount, { currency });
 }
 
 function getInitials(name: string) {

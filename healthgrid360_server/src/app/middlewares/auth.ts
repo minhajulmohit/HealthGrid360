@@ -5,29 +5,45 @@ import type { AuthContext, UserRole } from "../interfaces/auth.js";
 
 const validRoles = new Set<UserRole>(["PATIENT", "OPERATOR", "ADMIN"]);
 type RemoteJwks = ReturnType<typeof CreateRemoteJWKSet>;
-let remoteJwks: RemoteJwks | undefined;
-let cachedIssuer = "";
+const remoteJwksByIssuer = new Map<string, RemoteJwks>();
 
-function getIssuer() {
-  const configuredUrl = process.env.BETTER_AUTH_URL || process.env.CLIENT_URL;
-  if (!configuredUrl) {
+/**
+ * Returns the trusted Better Auth origins. Better Auth runs on the frontend
+ * origin, so BETTER_AUTH_URL and CLIENT_URL are both accepted candidates.
+ * This keeps token verification working when either variable points at the
+ * frontend origin and the other is missing or misconfigured.
+ */
+function getIssuers(): string[] {
+  const configuredUrls = [process.env.BETTER_AUTH_URL, process.env.CLIENT_URL]
+    .map((value) => value?.trim())
+    .filter((value): value is string => Boolean(value));
+  if (configuredUrls.length === 0) {
     throw new AppError("Authentication issuer is not configured.", 503);
   }
 
-  const url = new URL(configuredUrl);
-  if (url.protocol !== "http:" && url.protocol !== "https:") {
-    throw new AppError("Authentication issuer must use HTTP or HTTPS.", 503);
+  const origins = new Set<string>();
+  for (const configuredUrl of configuredUrls) {
+    let url: URL;
+    try {
+      url = new URL(configuredUrl);
+    } catch {
+      throw new AppError("Authentication issuer must be a valid URL.", 503);
+    }
+    if (url.protocol !== "http:" && url.protocol !== "https:") {
+      throw new AppError("Authentication issuer must use HTTP or HTTPS.", 503);
+    }
+    origins.add(url.origin);
   }
-  return url.origin;
+  return [...origins];
 }
 
 async function getJwks(issuer: string) {
-  if (!remoteJwks || cachedIssuer !== issuer) {
-    const { createRemoteJWKSet } = await import("jose");
-    remoteJwks = createRemoteJWKSet(new URL("/api/auth/jwks", issuer));
-    cachedIssuer = issuer;
-  }
-  return remoteJwks;
+  const cached = remoteJwksByIssuer.get(issuer);
+  if (cached) return cached;
+  const { createRemoteJWKSet } = await import("jose");
+  const jwks = createRemoteJWKSet(new URL("/api/auth/jwks", issuer));
+  remoteJwksByIssuer.set(issuer, jwks);
+  return jwks;
 }
 
 async function authenticateRequest(
@@ -40,12 +56,45 @@ async function authenticateRequest(
 
   try {
     const jose = await import("jose");
-    const issuer = getIssuer();
-    const { payload } = await jose.jwtVerify(match[1], await getJwks(issuer), {
-      issuer,
-      audience: issuer,
-      algorithms: ["EdDSA"],
-    });
+    const issuers = getIssuers();
+
+    let tokenIssuer = "";
+    try {
+      const decoded = jose.decodeJwt(match[1]);
+      if (typeof decoded.iss === "string") tokenIssuer = decoded.iss;
+    } catch {
+      // Malformed tokens are rejected by jwtVerify below.
+    }
+    const orderedIssuers = [
+      ...issuers.filter((issuer) => issuer === tokenIssuer),
+      ...issuers.filter((issuer) => issuer !== tokenIssuer),
+    ];
+
+    let payload: Record<string, unknown> | undefined;
+    let lastError: unknown;
+    for (const issuer of orderedIssuers) {
+      try {
+        const verified = await jose.jwtVerify(
+          match[1],
+          await getJwks(issuer),
+          {
+            issuer,
+            audience: issuer,
+            algorithms: ["EdDSA"],
+          },
+        );
+        payload = verified.payload;
+        break;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    if (!payload) {
+      if (lastError instanceof jose.errors.JOSEError) {
+        throw new AppError("Invalid or expired access token.", 401);
+      }
+      throw new AppError("Authentication service is unavailable.", 503);
+    }
 
     if (
       typeof payload.sub !== "string" ||
