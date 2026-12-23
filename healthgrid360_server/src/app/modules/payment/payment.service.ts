@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import mongoose from "mongoose";
 import { AppError } from "../../utils/AppError.js";
 import { AppointmentModel } from "../appointment/appointment.model.js";
@@ -85,7 +85,29 @@ function getString(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() ? value.trim() : undefined;
 }
 
-async function stripeInitiate(appointmentId: string, patientId: string) {
+type InitiatePaymentOptions = {
+  /**
+   * Stripe idempotency key. When set, a retried call returns the same Checkout
+   * Session and the same transaction id instead of creating a new payment.
+   */
+  idempotencyKey?: string;
+};
+
+function buildTransactionId(idempotencyKey?: string) {
+  if (!idempotencyKey) return `HG360-${randomUUID()}`;
+  const digest = createHash("sha256")
+    .update(idempotencyKey)
+    .digest("hex")
+    .slice(0, 32)
+    .toUpperCase();
+  return `HG360-${digest}`;
+}
+
+async function stripeInitiate(
+  appointmentId: string,
+  patientId: string,
+  options: InitiatePaymentOptions = {},
+) {
   const secret = process.env.STRIPE_SECRET_KEY;
   if (!secret) throw new AppError("Stripe credentials are not configured.", 503);
   const appointment = await findAppointment(appointmentId, patientId);
@@ -124,7 +146,8 @@ async function stripeInitiate(appointmentId: string, patientId: string) {
     throw new AppError("Stripe callback URLs are invalid.", 503);
   }
 
-  const transactionId = `HG360-${randomUUID()}`;
+  const idempotencyKey = options.idempotencyKey?.trim();
+  const transactionId = buildTransactionId(idempotencyKey);
   const sessionParam = "session_id={CHECKOUT_SESSION_ID}";
   const successReturnUrl = `${successUrl}${successUrl.includes("?") ? "&" : "?"}${sessionParam}&tran_id=${encodeURIComponent(transactionId)}`;
   const cancelReturnUrl = `${cancelUrl}${cancelUrl.includes("?") ? "&" : "?"}${sessionParam}`;
@@ -148,6 +171,7 @@ async function stripeInitiate(appointmentId: string, patientId: string) {
     headers: {
       authorization: `Bearer ${secret}`,
       "content-type": "application/x-www-form-urlencoded",
+      ...(idempotencyKey ? { "idempotency-key": idempotencyKey } : {}),
     },
     body: requestBody,
   });
@@ -189,11 +213,12 @@ export async function initiatePaymentWithProvider(
   patientId: string,
   provider: "stripe",
   currency: "USD",
+  options: InitiatePaymentOptions = {},
 ) {
   if (provider !== "stripe" || currency !== "USD") {
     throw new AppError("Only Stripe payments in USD are supported.", 400);
   }
-  return stripeInitiate(appointmentId, patientId);
+  return stripeInitiate(appointmentId, patientId, options);
 }
 
 function getConfiguredProvider(): "stripe" | null {
