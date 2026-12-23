@@ -381,23 +381,21 @@ test("public doctor search accepts top-rated and free-text filters", () => {
 });
 
 test("operator analytics requires operator authentication", async () => {
-  const [requiredPath, legacyPath] = await Promise.all([
-    fetch(
-      `${baseUrl}/api/analytics/operator?fromDate=2026-12-01&toDate=2026-12-18`,
-    ),
-    fetch(
-      `${baseUrl}/api/operator-analytics?fromDate=2026-12-01&toDate=2026-12-18`,
-    ),
-  ]);
-  const [requiredPayload, legacyPayload] = await Promise.all([
-    requiredPath.json(),
-    legacyPath.json(),
-  ]);
+  const response = await fetch(
+    `${baseUrl}/api/analytics/operator?fromDate=2026-12-01&toDate=2026-12-18`,
+  );
+  const payload = await response.json();
 
-  assert.equal(requiredPath.status, 401);
-  assert.equal(requiredPayload.message, "Authentication required.");
-  assert.equal(legacyPath.status, 401);
-  assert.equal(legacyPayload.message, "Authentication required.");
+  assert.equal(response.status, 401);
+  assert.equal(payload.message, "Authentication required.");
+});
+
+test("removed operator analytics alias returns 404", async () => {
+  const response = await fetch(
+    `${baseUrl}/api/operator-analytics?fromDate=2026-12-01&toDate=2026-12-18`,
+  );
+
+  assert.equal(response.status, 404);
 });
 
 test("operator appointment cancellation requires operator authentication", async () => {

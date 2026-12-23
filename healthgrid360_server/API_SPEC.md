@@ -288,7 +288,7 @@ records; this endpoint is not an emergency service.
 
 | Method | Path | Access | Behavior |
 | --- | --- | --- | --- |
-| GET | `/api/analytics/operator?fromDate=YYYY-MM-DD&toDate=YYYY-MM-DD` | Operator | Return the authenticated operator's appointment volume, paid revenue, existing patient rating aggregate, consultation trends, mode split, slot efficiency, payout estimates, retention, and five latest transactions. Core revenue, volume trends, and rating metrics are computed by one MongoDB aggregation pipeline. `/api/operator-analytics` remains a compatibility alias. |
+| GET | `/api/analytics/operator?fromDate=YYYY-MM-DD&toDate=YYYY-MM-DD` | Operator | Return the authenticated operator's appointment volume, paid revenue, existing patient rating aggregate, consultation trends, mode split, slot efficiency, payout estimates, retention, and five latest transactions. Core revenue, volume trends, and rating metrics are computed by one MongoDB aggregation pipeline. |
 
 ## Implementation Requirements
 

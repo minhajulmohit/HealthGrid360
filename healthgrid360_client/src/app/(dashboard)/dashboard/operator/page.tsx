@@ -110,7 +110,7 @@ async function loadTodayQueue() {
 
 async function loadTodayAnalytics(date: string): Promise<OperatorAnalytics> {
   const query = new URLSearchParams({ fromDate: date, toDate: date });
-  const response = await apiFetch(`/api/operator-analytics?${query}`);
+  const response = await apiFetch(`/api/analytics/operator?${query}`);
   const payload: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     throw new Error(`Could not load today's earnings (HTTP ${response.status}).`);
