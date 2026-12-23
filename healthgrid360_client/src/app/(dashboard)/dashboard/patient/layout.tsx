@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { requireDashboardRole } from "@/lib/dashboard-auth";
 
 export default async function PatientLayout({
@@ -5,6 +6,10 @@ export default async function PatientLayout({
 }: {
   children: React.ReactNode;
 }) {
-  await requireDashboardRole("PATIENT");
+  try {
+    await requireDashboardRole("PATIENT");
+  } catch {
+    redirect("/login");
+  }
   return children;
 }
