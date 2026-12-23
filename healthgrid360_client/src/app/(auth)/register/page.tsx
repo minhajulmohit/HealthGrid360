@@ -238,13 +238,15 @@ export default function RegisterPage() {
   }
 
   async function onSubmit(values: RegisterFormValues) {
-    if (!profilePhoto) {
-      setPhotoError("A profile photo is required to create your account.");
-      toast.error("Please add a profile photo to continue.");
-      return;
-    }
-
     if (accountCreated) {
+      if (!profilePhoto) {
+        router.push(
+          (registeredRole ?? values.role) === "PATIENT"
+            ? "/dashboard/patient"
+            : "/dashboard/operator",
+        );
+        return;
+      }
       try {
         await uploadProfilePhoto(profilePhoto, registeredRole ?? values.role);
       } catch (error) {
@@ -284,6 +286,16 @@ export default function RegisterPage() {
 
     if (signUpError) {
       toast.error(signUpError);
+      return;
+    }
+
+    if (!profilePhoto) {
+      toast.success("Your HealthGrid 360 account is ready.");
+      router.push(
+        values.role === "PATIENT"
+          ? "/dashboard/patient"
+          : "/dashboard/operator",
+      );
       return;
     }
 
@@ -510,14 +522,16 @@ export default function RegisterPage() {
                     htmlFor="profilePhoto"
                     className="mb-1.5 block text-sm font-medium text-slate-800 dark:text-slate-200"
                   >
-                    Profile photo <span className="text-rose-600">Required</span>
+                    Profile photo{" "}
+                    <span className="font-normal text-slate-500 dark:text-slate-400">
+                      (optional)
+                    </span>
                   </label>
                   <input
                     ref={photoInputRef}
                     id="profilePhoto"
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
-                    required
                     aria-invalid={Boolean(photoError)}
                     aria-describedby={
                       photoError ? "profilePhoto-error" : "profilePhoto-help"
@@ -542,13 +556,13 @@ export default function RegisterPage() {
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
-                        {profilePhoto?.name ?? "Add a photo of yourself"}
+                        {profilePhoto?.name ?? "Add a photo of yourself (optional)"}
                       </p>
                       <p
                         id="profilePhoto-help"
                         className="mt-1 text-xs text-slate-500 dark:text-slate-400"
                       >
-                        JPEG, PNG, or WebP. Maximum file size: 5 MB.
+                        Optional. JPEG, PNG, or WebP. Maximum file size: 5 MB.
                       </p>
                     </div>
                     <Button
