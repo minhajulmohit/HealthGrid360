@@ -109,6 +109,7 @@ export const auth = betterAuth({
     : {}),
   database: mongodbAdapter(db, {
     client,
+    transaction: false,
   }),
   plugins: [
     jwt({
