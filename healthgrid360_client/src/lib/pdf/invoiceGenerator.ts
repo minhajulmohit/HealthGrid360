@@ -1,6 +1,15 @@
 import { jsPDF } from "jspdf";
 import type { PatientPayment } from "@/lib/patient-payments";
-import { formatCurrency } from "@/lib/utils/formatCurrency";
+
+function formatCurrency(amount: number, currency: PatientPayment["currency"]): string {
+  const formattedAmount = new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(amount);
+  return `${formattedAmount} USD`;
+}
 
 function formatReadableDate(value: string): string {
   const date = new Date(value);
@@ -39,11 +48,7 @@ export function downloadPaymentInvoicePdf(payment: PatientPayment): void {
   const contentWidth = pageWidth - margin * 2;
   const appointment = payment.appointment;
   const doctor = appointment?.doctor;
-  const isSslCommerz = payment.provider === "sslcommerz";
-  const verifiedBy = isSslCommerz ? "SSLCommerz-Verified" : "Stripe-Verified";
-  const paymentMethodLabel = isSslCommerz
-    ? "SSLCommerz (Card / Mobile Banking)"
-    : "Stripe Checkout (Card)";
+  const verifiedBy = "Stripe-Verified";
 
   // Brand Header Band
   doc.setFillColor(15, 23, 42); // slate-900
@@ -89,7 +94,7 @@ export function downloadPaymentInvoicePdf(payment: PatientPayment): void {
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10.5);
   doc.text(formatReadableDate(payment.createdAt), margin + 210, y);
-  doc.text(paymentMethodLabel, margin + 355, y);
+  doc.text("Stripe Checkout (Card)", margin + 355, y);
 
   // Hairline Divider
   y += 22;
@@ -200,7 +205,7 @@ export function downloadPaymentInvoicePdf(payment: PatientPayment): void {
     y + 24,
   );
   doc.text(
-    formatCurrency(consultationFee, { currency: payment.currency }),
+    formatCurrency(consultationFee, payment.currency),
     pageWidth - margin - 16,
     y + 24,
     { align: "right" },
@@ -212,7 +217,7 @@ export function downloadPaymentInvoicePdf(payment: PatientPayment): void {
   doc.setTextColor(71, 85, 105);
   doc.text("Platform & Processing Fee", margin + 16, y + 22);
   doc.text(
-    formatCurrency(serviceFee, { currency: payment.currency }),
+    formatCurrency(serviceFee, payment.currency),
     pageWidth - margin - 16,
     y + 22,
     { align: "right" },
@@ -239,7 +244,7 @@ export function downloadPaymentInvoicePdf(payment: PatientPayment): void {
   doc.setFontSize(12);
   doc.text(isPaid ? "TOTAL PAID" : "TOTAL DUE", margin + 18, y + 27);
   doc.text(
-    formatCurrency(payment.amount, { currency: payment.currency }),
+    formatCurrency(payment.amount, payment.currency),
     pageWidth - margin - 18,
     y + 27,
     { align: "right" },

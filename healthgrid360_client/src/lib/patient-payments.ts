@@ -4,9 +4,9 @@ export const patientPaymentSchema = z.object({
   id: z.string(),
   appointmentId: z.string(),
   transactionId: z.string(),
-  provider: z.enum(["stripe", "sslcommerz"]),
+  provider: z.literal("stripe"),
   amount: z.number(),
-  currency: z.enum(["USD", "BDT"]),
+  currency: z.literal("USD"),
   status: z.enum([
     "UNPAID",
     "PENDING",
@@ -29,7 +29,7 @@ export const patientPaymentSchema = z.object({
       startTime: z.string(),
       endTime: z.string(),
       fee: z.number(),
-      currency: z.enum(["USD", "BDT"]),
+      currency: z.literal("USD"),
       mode: z.enum(["ONLINE", "IN_PERSON"]),
       clinicAffiliation: z.string().nullable(),
       doctor: z
@@ -57,7 +57,7 @@ export const patientPaymentsResponseSchema = z.object({
       }),
     ),
   }),
-  activeProvider: z.enum(["stripe", "sslcommerz"]).nullable(),
+  activeProvider: z.literal("stripe").nullable(),
 });
 
 export type PatientPayment = z.infer<typeof patientPaymentSchema>;

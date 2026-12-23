@@ -1,5 +1,5 @@
-export type CurrencyCode = "USD" | "BDT";
-export type PaymentGateway = "stripe" | "sslcommerz";
+export type CurrencyCode = "USD";
+export type PaymentGateway = "stripe";
 
 export interface FormatCurrencyOptions {
   currency?: CurrencyCode | string | null;
@@ -22,44 +22,33 @@ function toSafeAmount(amount: number | string | null | undefined): number {
 }
 
 /**
- * Resolves the target currency from the explicit currency or gateway.
- * Stripe settles in USD; SSLCommerz settles in BDT.
+ * Resolves the target currency from explicit currency or gateway preference.
+ * Defaults to 'USD' across the HealthGrid 360 platform.
  */
 export function resolveCurrency(
   options?: FormatCurrencyOptions,
 ): CurrencyCode {
-  const currency = options?.currency?.toString().trim().toUpperCase();
-  if (currency === "BDT" || currency === "TK" || currency === "৳") {
-    return "BDT";
-  }
-  if (currency === "USD" || currency === "$") {
-    return "USD";
-  }
-  const gateway = options?.gateway?.toString().trim().toLowerCase();
-  if (gateway === "sslcommerz") {
-    return "BDT";
-  }
+  void options;
   return "USD";
 }
 
 /**
  * Formats monetary amounts consistently across HealthGrid 360.
  * - USD / Stripe: "$50.00 USD"
- * - BDT / SSLCommerz: "৳4,500.00 BDT"
  */
 export function formatCurrency(
   amount: number | string | null | undefined,
   options?: FormatCurrencyOptions,
 ): string {
   const safeAmount = toSafeAmount(amount);
-  const resolvedCurrency = resolveCurrency(options);
-  const formattedAmount = new Intl.NumberFormat("en-US", {
+  void resolveCurrency(options);
+
+  const formattedUsd = new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(safeAmount);
 
-  if (resolvedCurrency === "BDT") {
-    return `৳${formattedAmount} BDT`;
-  }
-  return `$${formattedAmount} USD`;
+  return `${formattedUsd} USD`;
 }
