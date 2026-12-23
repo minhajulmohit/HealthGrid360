@@ -12,13 +12,13 @@ export const getOperatorAnalytics: RequestHandler = async (
   const query = request.validated?.query as
     | { fromDate?: string; toDate?: string }
     | undefined;
-  if (!query?.fromDate || !query.toDate) {
-    throw new AppError("Validated analytics date range is unavailable.", 500);
-  }
 
-  const analytics = await getOperatorAnalyticsData(request.auth.doctorId, {
-    fromDate: query.fromDate,
-    toDate: query.toDate,
-  });
+  const today = new Date().toISOString().slice(0, 10);
+  const range = {
+    fromDate: query?.fromDate ?? "1970-01-01",
+    toDate: query?.toDate ?? today,
+  };
+
+  const analytics = await getOperatorAnalyticsData(request.auth.doctorId, range);
   return sendResponse(response, 200, { analytics });
 };
