@@ -2,10 +2,11 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowRight,
   CheckCircle2,
+  Home,
   CircleAlert,
   CircleOff,
   LoaderCircle,
@@ -73,6 +74,7 @@ function getStatusClasses(status: string) {
 }
 
 function PaymentReturnPageContent({ outcome }: PaymentReturnPageProps) {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const sessionId = searchParams.get("session_id");
   const transactionId =
@@ -141,6 +143,12 @@ function PaymentReturnPageContent({ outcome }: PaymentReturnPageProps) {
       ? null
       : "The payment return did not include a transaction reference.");
   const isPaid = payment?.paymentStatus === "PAID";
+
+  useEffect(() => {
+    if (outcome !== "success" || !payment || isPaid) return;
+    const query = searchParams.toString();
+    router.replace(`/payment/fail${query ? `?${query}` : ""}`);
+  }, [isPaid, outcome, payment, router, searchParams]);
   const isCancelled =
     hasReference &&
     !isPaid &&
@@ -286,13 +294,21 @@ function PaymentReturnPageContent({ outcome }: PaymentReturnPageProps) {
           )}
         </dl>
 
-        <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:justify-center">
+        <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-center">
           <Button
             render={<Link href="/dashboard/patient" />}
             className="h-11 gap-2 bg-teal-500 px-5 font-semibold text-slate-950 hover:bg-teal-400"
           >
             Go to Dashboard
             <ArrowRight className="size-4" aria-hidden="true" />
+          </Button>
+          <Button
+            variant="outline"
+            render={<Link href="/" />}
+            className="h-11 gap-2 border-slate-300 bg-white px-5 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <Home className="size-4" aria-hidden="true" />
+            Back to Home
           </Button>
           {errorMessage && (
             <Button

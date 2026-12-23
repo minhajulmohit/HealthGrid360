@@ -6,13 +6,14 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
 import {
+  BotMessageSquare,
   CalendarCheck,
   Clock3,
   MapPin,
   MessageSquareText,
   Search,
   ShieldCheck,
-  Sparkles,
+  Smartphone,
   Stethoscope,
   Video,
 } from "lucide-react";
@@ -67,7 +68,7 @@ export function HeroSection() {
           className="max-w-2xl"
         >
           <div className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-white/80 px-4 py-2 text-sm font-medium text-teal-900 shadow-lg shadow-teal-950/5 backdrop-blur-md dark:border-white/25 dark:bg-white/10 dark:text-white dark:shadow-teal-950/10">
-            <Sparkles className="size-4 text-cyan-700 dark:text-cyan-200" aria-hidden="true" />
+            <Smartphone className="size-4 text-cyan-700 dark:text-cyan-200" aria-hidden="true" />
             <span>Next-Gen Telehealth &amp; AI-Powered Care</span>
           </div>
 
@@ -257,9 +258,10 @@ export function HeroSection() {
                 repeat: Number.POSITIVE_INFINITY,
                 ease: "easeInOut",
               }}
-              className="absolute bottom-3 left-8 rounded-full border border-white/60 bg-white px-3 py-2 text-xs font-bold text-slate-800 shadow-xl sm:left-14 sm:px-4 sm:text-sm"
+              className="absolute bottom-3 left-8 inline-flex items-center gap-1.5 rounded-full border border-white/60 bg-white px-3 py-2 text-xs font-bold text-slate-800 shadow-xl sm:left-14 sm:px-4 sm:text-sm"
             >
-              ✦ AI symptom guidance
+              <BotMessageSquare className="size-4 text-teal-700" aria-hidden="true" />
+              AI symptom guidance
             </motion.div>
           </motion.div>
         </motion.div>

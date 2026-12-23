@@ -4,21 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { z } from "zod";
-import {
-  Activity,
-  Building2,
-  CalendarDays,
-  CreditCard,
-  ChartNoAxesCombined,
-  Heart,
-  Inbox,
-  LayoutDashboard,
-  LogOut,
-  Settings,
-  ShieldCheck,
-  Users,
-  WalletCards,
-} from "lucide-react";
+import { LayoutDashboard, LogOut } from "lucide-react";
 import {
   Avatar,
   AvatarFallback,
@@ -31,6 +17,7 @@ import { apiFetch } from "@/lib/api-client";
 import {
   getCanonicalDashboardPath,
   DASHBOARD_HOME_PATHS,
+  DASHBOARD_NAVIGATION,
   type DashboardRole,
 } from "@/lib/dashboard-routes";
 
@@ -55,36 +42,6 @@ type SidebarProps = {
   onSignOut: () => void;
   isSigningOut?: boolean;
 };
-
-const navigation = {
-  PATIENT: [
-    { label: "Overview", href: "/dashboard/patient", Icon: LayoutDashboard },
-    { label: "My Appointments", href: "/dashboard/patient/appointments", Icon: CalendarDays },
-    { label: "Payment History", href: "/dashboard/patient/payments", Icon: WalletCards },
-    { label: "Saved Specialists", href: "/dashboard/patient/wishlist", Icon: Heart },
-    { label: "AI Health Triage", href: "/dashboard/patient/ai-assistant", Icon: Activity },
-    { label: "Profile Settings", href: "/dashboard/patient/settings", Icon: Settings },
-  ],
-  OPERATOR: [
-    { label: "Overview", href: "/dashboard/operator", Icon: LayoutDashboard },
-    { label: "Patient Queue", href: "/dashboard/operator/queue", Icon: Users },
-    { label: "Slot Management", href: "/dashboard/operator/slots", Icon: CalendarDays },
-    { label: "Analytics", href: "/dashboard/operator/analytics", Icon: ChartNoAxesCombined },
-    { label: "Profile Settings", href: "/dashboard/operator/profile", Icon: Settings },
-  ],
-  ADMIN: [
-    { label: "Overview & Revenue", href: "/dashboard/admin", Icon: LayoutDashboard },
-    { label: "User Management", href: "/dashboard/admin/users", Icon: Users },
-    { label: "Doctor Verification", href: "/dashboard/admin/doctors", Icon: ShieldCheck },
-    { label: "Clinics & Departments", href: "/dashboard/admin/departments", Icon: Building2 },
-    { label: "Transaction Audit", href: "/dashboard/admin/transactions", Icon: CreditCard },
-    { label: "Ticket Inbox", href: "/dashboard/admin/tickets", Icon: Inbox },
-    { label: "Profile & System Settings", href: "/dashboard/admin/settings", Icon: Settings },
-  ],
-} satisfies Record<
-  DashboardRole,
-  Array<{ label: string; href: string; Icon: typeof LayoutDashboard }>
->;
 
 function getInitials(name: string) {
   return (
@@ -178,7 +135,7 @@ export function Sidebar({
         aria-label={`${role.toLowerCase()} dashboard`}
         className="flex-1 space-y-1 overflow-y-auto px-3 py-5"
       >
-        {navigation[role].map(({ label, href, Icon }) => {
+        {DASHBOARD_NAVIGATION[role].map(({ label, href, Icon }) => {
           const active = isActivePath(
             getCanonicalDashboardPath(pathname),
             href,

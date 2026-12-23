@@ -25,21 +25,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import {
-  Activity,
-  CalendarDays,
-  ChartNoAxesCombined,
-  ChevronDown,
-  CreditCard,
-  LayoutDashboard,
-  LogOut,
-  Menu,
-  Moon,
-  Settings,
-  ShieldCheck,
-  Sun,
-  Users,
-} from "lucide-react";
+import { ChevronDown, LogOut, Menu, Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -55,6 +41,7 @@ import { HeartbeatLogo } from "@/components/shared/HeartbeatLogo";
 import { NavWaterRipple } from "@/components/shared/NavWaterRipple";
 import { signOut, useSession } from "@/lib/auth-client";
 import {
+  DASHBOARD_NAVIGATION,
   getRoleForDashboardPath,
   isDashboardRole,
   type DashboardRole,
@@ -73,35 +60,6 @@ const NAV_LINKS = [
   { label: "How It Works", href: "/how-it-works" },
   { label: "AI Assistant", href: "/ai-assistant" },
 ];
-
-const ROLE_MENU_ITEMS = {
-  PATIENT: [
-    { label: "Dashboard", href: "/dashboard/patient", Icon: LayoutDashboard },
-    { label: "My Appointments", href: "/dashboard/patient/appointments", Icon: CalendarDays },
-    { label: "AI Assistant", href: "/dashboard/patient/ai-assistant", Icon: Activity },
-    { label: "Profile Settings", href: "/dashboard/patient/settings", Icon: Settings },
-  ],
-  OPERATOR: [
-    { label: "Dashboard", href: "/dashboard/operator", Icon: LayoutDashboard },
-    { label: "Patient Queue", href: "/dashboard/operator/queue", Icon: Users },
-    { label: "Slot Management", href: "/dashboard/operator/slots", Icon: CalendarDays },
-    { label: "Analytics", href: "/dashboard/operator/analytics", Icon: ChartNoAxesCombined },
-    { label: "Profile Settings", href: "/dashboard/operator/profile", Icon: Settings },
-  ],
-  ADMIN: [
-    { label: "Overview & Revenue", href: "/dashboard/admin", Icon: LayoutDashboard },
-    { label: "Doctor Verification", href: "/dashboard/admin/doctors", Icon: ShieldCheck },
-    { label: "Transaction Audit", href: "/dashboard/admin/transactions", Icon: CreditCard },
-    { label: "Profile & System Settings", href: "/dashboard/admin/settings", Icon: Settings },
-  ],
-} satisfies Record<
-  DashboardRole,
-  Array<{
-    label: string;
-    href: string;
-    Icon: typeof LayoutDashboard;
-  }>
->;
 
 const subscribeToNothing = () => () => {};
 const getClientMountedSnapshot = () => true;
@@ -183,7 +141,7 @@ export function Navbar() {
   const user = session?.user;
   const role = isDashboardRole(user?.role) ? user.role : null;
   const isDark = resolvedTheme === "dark";
-  const menuItems = role ? ROLE_MENU_ITEMS[role] : [];
+  const menuItems = role ? DASHBOARD_NAVIGATION[role] : [];
 
   if (getRoleForDashboardPath(pathname)) {
     return null;

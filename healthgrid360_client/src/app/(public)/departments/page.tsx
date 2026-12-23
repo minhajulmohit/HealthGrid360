@@ -6,12 +6,14 @@ import {
   Activity,
   ArrowRight,
   Baby,
-  Bone,
+  Brain,
   Building2,
-  Heart,
+  Eye,
+  HeartPulse,
+  Hospital,
   MapPin,
+  Scan,
   Search,
-  Stethoscope,
   UsersRound,
   Video,
   X,
@@ -31,6 +33,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiFetchError, apiFetchPublic } from "@/lib/api-client";
 import { departmentListResponseSchema } from "@/lib/departments";
+import { getSpecialtyVisual } from "@/lib/specialty-icons";
 import {
   publicDoctorsResponseSchema,
   type PublicDoctor,
@@ -89,13 +92,21 @@ const departmentDescriptions: Record<string, string> = {
   urology: "Specialist care for urinary tract and men's reproductive health.",
 };
 
-const departmentIcons: Record<string, LucideIcon> = {
-  cardiology: Heart,
-  dermatology: Activity,
-  neurology: Activity,
-  orthopedics: Bone,
-  pediatrics: Baby,
-};
+const clinicIconRules: Array<{ pattern: RegExp; Icon: LucideIcon }> = [
+  { pattern: /heart|cardiac/i, Icon: HeartPulse },
+  { pattern: /neuro|brain/i, Icon: Brain },
+  { pattern: /eye|vision/i, Icon: Eye },
+  { pattern: /child|shishu|pediatric|mother|maa/i, Icon: Baby },
+  { pattern: /diagnostic|imaging|radiology|scan|laser/i, Icon: Scan },
+  { pattern: /hospital|medical|clinic|health/i, Icon: Hospital },
+];
+
+function getClinicIcon(name: string): LucideIcon {
+  return (
+    clinicIconRules.find(({ pattern }) => pattern.test(name))?.Icon ??
+    Building2
+  );
+}
 
 function getErrorMessage(error: unknown) {
   if (error instanceof ApiFetchError) return error.message;
@@ -333,7 +344,7 @@ export default function DepartmentsPage() {
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {filteredDepartments.map((department) => {
-                const Icon = departmentIcons[department.slug] ?? Stethoscope;
+                const { Icon, color } = getSpecialtyVisual(department.slug);
                 const description =
                   department.description?.trim() ||
                   departmentDescriptions[department.slug] ||
@@ -347,8 +358,8 @@ export default function DepartmentsPage() {
                   >
                     <CardHeader className="p-5 pb-3">
                       <div className="flex items-start justify-between gap-3">
-                        <div className="flex size-12 items-center justify-center rounded-xl border border-teal-200 bg-teal-50 text-teal-800 dark:border-teal-400/20 dark:bg-teal-400/10 dark:text-teal-200">
-                          <Icon className="size-6" aria-hidden="true" />
+                        <div className="flex size-12 items-center justify-center rounded-xl border border-teal-200 bg-teal-50 dark:border-teal-400/20 dark:bg-teal-400/10">
+                          <Icon className={`size-6 ${color}`} aria-hidden="true" />
                         </div>
                         <Badge className="border-cyan-200 bg-cyan-50 text-cyan-800 dark:border-cyan-400/20 dark:bg-cyan-400/10 dark:text-cyan-200">
                           Specialist care
@@ -448,14 +459,18 @@ export default function DepartmentsPage() {
             </Card>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {clinics.map((clinic) => (
+              {clinics.map((clinic) => {
+                const ClinicIcon = getClinicIcon(
+                  `${clinic.name} ${clinic.location}`,
+                );
+                return (
                 <Card
                   key={clinic.name}
                   className="rounded-2xl border border-slate-200 bg-white/80 py-0 text-slate-900 shadow-sm backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-100"
                 >
                   <CardContent className="p-5">
                     <div className="flex size-11 items-center justify-center rounded-xl border border-teal-200 bg-teal-50 text-teal-800 dark:border-teal-400/20 dark:bg-teal-400/10 dark:text-teal-200">
-                      <Building2 className="size-5" aria-hidden="true" />
+                      <ClinicIcon className="size-5" aria-hidden="true" />
                     </div>
                     <h3 className="mt-4 font-semibold">{clinic.name}</h3>
                     {clinic.location && (
@@ -484,7 +499,8 @@ export default function DepartmentsPage() {
                     </div>
                   </CardContent>
                 </Card>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>

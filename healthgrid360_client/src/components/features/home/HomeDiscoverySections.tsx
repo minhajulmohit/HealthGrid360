@@ -5,16 +5,9 @@ import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   ArrowRight,
-  Baby,
-  Brain,
   CalendarCheck,
-  Bone,
-  HeartPulse,
-  ScanFace,
   ShieldCheck,
   Sparkles,
-  Stethoscope,
-  type LucideIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -29,6 +22,7 @@ import {
   departmentListResponseSchema,
   type MedicalDepartment,
 } from "@/lib/departments";
+import { getSpecialtyVisual } from "@/lib/specialty-icons";
 
 const features = [
   {
@@ -53,30 +47,6 @@ const features = [
     tone: "text-violet-800 bg-violet-50 border-violet-200 dark:text-violet-200 dark:bg-violet-400/10 dark:border-violet-400/20",
   },
 ];
-
-const specialtyVisuals: Record<
-  string,
-  { Icon: LucideIcon; color: string }
-> = {
-  cardiology: { Icon: HeartPulse, color: "text-rose-500 dark:text-rose-300" },
-  dermatology: {
-    Icon: ScanFace,
-    color: "text-emerald-600 dark:text-emerald-300",
-  },
-  "general-medicine": {
-    Icon: Stethoscope,
-    color: "text-teal-600 dark:text-teal-300",
-  },
-  neurology: {
-    Icon: Brain,
-    color: "text-violet-600 dark:text-violet-300",
-  },
-  orthopedics: {
-    Icon: Bone,
-    color: "text-amber-600 dark:text-amber-300",
-  },
-  pediatrics: { Icon: Baby, color: "text-sky-600 dark:text-sky-300" },
-};
 
 function getSpecialtyErrorMessage(error: unknown) {
   if (error instanceof ApiFetchError) return error.message;
@@ -252,11 +222,7 @@ export function SpecialtyGrid() {
         ) : (
           <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {specialties.map((specialty, index) => {
-              const visual = specialtyVisuals[specialty.slug] ?? {
-                Icon: Stethoscope,
-                color: "text-teal-600 dark:text-teal-300",
-              };
-              const { Icon, color } = visual;
+              const { Icon, color } = getSpecialtyVisual(specialty.slug);
 
               return (
             <motion.div

@@ -59,7 +59,6 @@ const pageTitles: Record<string, string> = {
   "/dashboard/patient/payments": "Payment history",
   "/dashboard/patient/profile": "Profile settings",
   "/dashboard/patient/settings": "Profile settings",
-  "/dashboard/patient/ai-triage": "AI health triage",
   "/dashboard/patient/ai-assistant": "AI health assistant",
   "/dashboard/operator": "Operator overview",
   "/dashboard/operator/analytics": "Operator analytics",

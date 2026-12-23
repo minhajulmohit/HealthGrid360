@@ -209,8 +209,8 @@ export async function bookAppointmentWithStripe(
         appointmentId: appointment._id.toString(),
         transactionId,
       },
-      success_url: `${clientUrl}/dashboard/patient/appointments?status=success&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${clientUrl}/dashboard/patient/appointments?status=cancelled`,
+      success_url: `${clientUrl}/payment/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${clientUrl}/payment/cancel?session_id={CHECKOUT_SESSION_ID}`,
     });
 
     if (!session.url) {
