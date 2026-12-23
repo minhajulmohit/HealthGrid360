@@ -2,6 +2,7 @@
 // Temporal saves every activity input and result in workflow history, so the
 // wrappers pass only IDs and booking fields: no email, token or password hash.
 import mongoose from 'mongoose';
+import { ApplicationFailure } from '@temporalio/activity';
 import {
   createAppointment as createAppointmentRecord,
 } from '../healthgrid360_server/src/app/modules/appointment/appointment.service.ts';
@@ -20,6 +21,19 @@ function appointmentSummary(record) {
     fee: record.fee,
     currency: record.currency,
   };
+}
+
+// Sends server validation errors back to the caller with their HTTP status
+// instead of retrying a request that will not succeed.
+function toActivityError(error) {
+  if (error?.name === 'AppError') {
+    return ApplicationFailure.nonRetryable(
+      error.message,
+      'AppError',
+      typeof error.statusCode === 'number' ? [error.statusCode] : [],
+    );
+  }
+  return error;
 }
 
 // Returns the patient's still-active appointment for this slot, if one exists.
@@ -55,13 +69,17 @@ export async function createAppointment({ patientId, appointment, idempotencyKey
         return { ...appointmentSummary(concurrent), reused: true, idempotencyKey };
       }
     }
-    throw error;
+    throw toActivityError(error);
   }
 }
 
 // Step 2: checks that Stripe is configured on the server.
 export async function getActivePaymentMethod() {
-  return detectActivePaymentMethod();
+  try {
+    return detectActivePaymentMethod();
+  } catch (error) {
+    throw toActivityError(error);
+  }
 }
 
 // Step 3: creates the Stripe Checkout Session and the PENDING payment record.
@@ -74,7 +92,11 @@ export async function initiatePaymentWithProvider({
   if (!idempotencyKey) {
     throw new Error('initiatePaymentWithProvider needs an idempotency key.');
   }
-  return initiateStripePayment(appointmentId, patientId, 'stripe', 'USD', {
-    idempotencyKey,
-  });
+  try {
+    return await initiateStripePayment(appointmentId, patientId, 'stripe', 'USD', {
+      idempotencyKey,
+    });
+  } catch (error) {
+    throw toActivityError(error);
+  }
 }

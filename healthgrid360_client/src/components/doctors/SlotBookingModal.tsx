@@ -36,19 +36,9 @@ import {
   formatCurrency,
 } from "@/lib/utils/formatCurrency";
 
-const bookingResponseSchema = z.object({
-  appointment: z.object({
-    _id: z.string().optional(),
-    id: z.string().optional(),
-  }),
-});
-
-const paymentResponseSchema = z.object({
-  success: z.literal(true),
-  data: z.object({
-    gatewayUrl: z.string().url(),
-    transactionId: z.string().optional(),
-  }),
+const checkoutResponseSchema = z.object({
+  url: z.string().url(),
+  transactionId: z.string().optional(),
 });
 
 export interface BookingSlot {
@@ -168,9 +158,6 @@ function SlotBookingModalBody({
   const [patientNotes, setPatientNotes] = useState("");
   const [aiTriageSummary] = useState<string>(() => readSavedTriageSummary());
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [pendingAppointmentId, setPendingAppointmentId] = useState<string | null>(
-    null,
-  );
 
   const formattedFee = formatCurrency(slot.fee, { currency: slot.currency });
   const gatewayLabel = "Stripe Checkout";
@@ -197,60 +184,28 @@ function SlotBookingModalBody({
         throw new Error("This platform accepts USD appointments only.");
       }
 
-      let appointmentId = pendingAppointmentId;
-      if (!appointmentId) {
-        const appointmentResponse = await apiFetch("/api/appointments", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            slotId: slot._id,
-            doctorId: doctor.userId,
-            date: slot.date,
-            patientNotes: patientNotes.trim(),
-            symptomsLog: aiTriageSummary.trim() || undefined,
-          }),
-        });
-        if (!appointmentResponse.ok) {
-          throw new Error(await readResponseError(appointmentResponse));
-        }
-        const appointmentPayload: unknown = await appointmentResponse.json();
-        const parsedAppointment =
-          bookingResponseSchema.safeParse(appointmentPayload);
-        if (!parsedAppointment.success) {
-          throw new Error("The server did not return a valid appointment.");
-        }
-        appointmentId =
-          parsedAppointment.data.appointment.id ||
-          parsedAppointment.data.appointment._id ||
-          null;
-        if (!appointmentId) {
-          throw new Error("The server did not return an appointment id.");
-        }
-        setPendingAppointmentId(appointmentId);
+      const bookingResponse = await apiFetch("/api/appointments/book", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          slotId: slot._id,
+          doctorId: doctor.userId,
+          date: slot.date,
+          patientNotes: patientNotes.trim(),
+          symptomsLog: aiTriageSummary.trim() || undefined,
+        }),
+      });
+      if (!bookingResponse.ok) {
+        throw new Error(await readResponseError(bookingResponse));
       }
 
-      const paymentResponse = await apiFetch(
-        "/api/payments/stripe/create-checkout-session",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            appointmentId,
-            currency: "USD",
-          }),
-        },
-      );
-      if (!paymentResponse.ok) {
-        throw new Error(await readResponseError(paymentResponse));
-      }
-
-      const paymentPayload: unknown = await paymentResponse.json();
-      const parsedPayment = paymentResponseSchema.safeParse(paymentPayload);
-      if (!parsedPayment.success) {
+      const bookingPayload: unknown = await bookingResponse.json();
+      const parsedBooking = checkoutResponseSchema.safeParse(bookingPayload);
+      if (!parsedBooking.success) {
         throw new Error("The server did not return a valid payment checkout.");
       }
 
-      const checkoutUrl = new URL(parsedPayment.data.data.gatewayUrl);
+      const checkoutUrl = new URL(parsedBooking.data.url);
       if (checkoutUrl.protocol !== "https:") {
         throw new Error(`${gatewayLabel} checkout URL must use HTTPS.`);
       }

@@ -72,6 +72,7 @@ The operator test account has an approved Cardiology specialist profile and one 
 
 - Stripe Checkout payment flow with success, fail, and cancel return pages and a signature-verified webhook.
 - Payment records store transaction IDs, booking references, status, provider, and timestamps.
+- Durable booking flow with Temporal: the patient booking endpoint runs the `appointmentCheckoutWorkflow` workflow, which books the appointment and creates the Stripe Checkout Session as retry-safe steps with idempotency keys. When no Temporal server is configured, booking uses the direct server path instead.
 - Gemini-powered AI health assistant backend with triage guidance, department recommendation, verified specialist suggestions, and emergency disclaimers.
 
 ### Technical challenges implemented
@@ -80,11 +81,43 @@ The operator test account has an approved Cardiology specialist profile and one 
 2. Slot collision and double-booking prevention: active appointments with the same doctor, date, and start time are rejected with `409`.
 3. Role-based JWT middleware protecting `/api/appointments`, `/api/slots`, and `/api/admin/*` with `401`/`403`.
 4. Compound doctor search with department, min/max fee, location filters, sorting, and server-side `.skip()`/`.limit()` pagination.
+5. Durable booking with Temporal: appointment creation and Stripe Checkout run as one retry-safe workflow with idempotency keys (details below).
+
+## Temporal booking workflow
+
+The patient booking action in `SlotBookingModal` calls `POST /api/appointments/book`. That route runs the Temporal workflow `appointmentCheckoutWorkflow`:
+
+1. `createAppointment` - creates the PENDING appointment and reserves slot capacity. If the patient already has an active booking for that slot, the step reuses it instead of creating a second one.
+2. `getActivePaymentMethod` - checks that Stripe is configured.
+3. `initiatePaymentWithProvider` - creates the Stripe Checkout Session and the PENDING payment record. It sends a Stripe `Idempotency-Key` header, so a retry returns the same Checkout Session.
+
+The API uses Temporal only when `TEMPORAL_ADDRESS` is set. Without it, or if the Temporal server or worker is not reachable, the route automatically falls back to the direct server booking path, so live booking keeps working. Server-side validation errors from the workflow are returned to the patient with their HTTP status instead of being retried.
+
+Files:
+
+- `healthgrid360_server/src/app/modules/appointment/booking-workflow.ts` - Temporal client and workflow call from the API.
+- `temporal/workflows.mjs` - the workflow definition (`appointmentCheckoutWorkflow`).
+- `temporal/activities.mjs` - the activities that call the server service functions.
+- `temporal/worker.mjs` - the worker on task queue `healthgrid360-booking`.
+- `temporal/booking-safety.mjs` - idempotency keys and the appointment reuse rule.
+- `temporal/check.mjs` - tests that a failed step is retried and keys stay the same.
+- `temporal/README.md` - full workflow notes.
+
+To enable it locally:
+
+```bash
+npm run temporal:server   # local Temporal server on port 7233, Web UI on 8233
+npm run temporal:worker   # worker that runs the booking activities
+```
+
+Set `TEMPORAL_ADDRESS=localhost:7233` in `healthgrid360_server/.env`, then start the server. To run a booking by hand, use `npm run temporal:start -- <slotId> <patientId>`. Run the workflow tests with `npm run temporal:test`.
+
+To enable it on a deployed server, run the worker next to the API, set `TEMPORAL_ADDRESS` (for example a Temporal Cloud endpoint with `TEMPORAL_API_KEY`, `tls` enabled), `TEMPORAL_NAMESPACE`, and `TEMPORAL_TASK_QUEUE`, then redeploy. Without these values the deployed API uses the direct booking path.
 
 ## Tech stack
 
 - Frontend: Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, shadcn-style UI, Framer Motion, React Hook Form, Zod, Sonner, Recharts, Better Auth.
-- Backend: Node.js, Express 5, TypeScript, MongoDB with Mongoose, Zod, JWT verification with `jose`, Stripe, Gemini (`@google/genai`), ImgBB.
+- Backend: Node.js, Express 5, TypeScript, MongoDB with Mongoose, Zod, JWT verification with `jose`, Stripe, Gemini (`@google/genai`), ImgBB, Temporal TypeScript SDK.
 - Database: MongoDB (replica set required for appointment cancellation transactions).
 
 ## Repository structure
@@ -95,6 +128,7 @@ Both applications live in this single public repository as npm workspaces. The c
 HealthGrid360/
 ├── healthgrid360_client/   # Next.js frontend + Better Auth API routes
 ├── healthgrid360_server/   # Express REST API server
+├── temporal/               # Temporal workflow, worker, activities, tests
 ├── package.json            # Workspace scripts
 └── README.md
 ```
@@ -148,6 +182,10 @@ Server (`healthgrid360_server/.env`):
 | `STRIPE_SUCCESS_URL`, `STRIPE_CANCEL_URL` | Optional Stripe return URLs |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | AI health assistant |
 | `IMGBB_API_KEY` | Image upload for profile images |
+| `TEMPORAL_ADDRESS` | Temporal server address. Leave empty to use direct booking |
+| `TEMPORAL_NAMESPACE` | Temporal namespace, default `default` |
+| `TEMPORAL_TASK_QUEUE` | Temporal task queue, default `healthgrid360-booking` |
+| `TEMPORAL_API_KEY` | Temporal Cloud API key, optional (enables TLS) |
 
 ### 3. Start both applications
 
@@ -192,6 +230,10 @@ For a remote staging database, the demo doctor script also requires `ALLOW_REMOT
 | `npm run build --workspace=healthgrid360_server` | TypeScript build of the server |
 | `npm run typecheck --workspace=healthgrid360_server` | Server typecheck |
 | `npm test --workspace=healthgrid360_server` | Server integration tests |
+| `npm run temporal:server` | Local Temporal dev server and Web UI |
+| `npm run temporal:worker` | Temporal worker for booking activities |
+| `npm run temporal:test` | Temporal workflow tests |
+| `npm run temporal:start -- <slotId> <patientId>` | Run one booking workflow by hand |
 | `npm run lint --workspace=healthgrid360_client` | Client lint |
 
 ## Vercel deployment

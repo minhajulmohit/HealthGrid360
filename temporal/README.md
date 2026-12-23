@@ -103,27 +103,25 @@ run.
 
 ## Is it wired into the booking API?
 
-No, and that is the decision for now.
+Yes. The live booking action in `SlotBookingModal` sends one request to
+`POST /api/appointments/book`. The route calls `bookAppointmentWithStripe` in
+`healthgrid360_server/src/app/modules/appointment/appointment.service.ts`, which runs this
+workflow through `healthgrid360_server/src/app/modules/appointment/booking-workflow.ts`
+when `TEMPORAL_ADDRESS` is set.
 
-- The live route still calls `bookAppointmentWithStripe`, which books and starts Stripe in
-  one server transaction. That path already rolls back the slot lock and the appointment
-  when Stripe fails. Replacing it needs a production Temporal server, an always-on worker,
-  and a cut-over plan; the in-memory dev server loses history on restart, so it cannot own
-  live bookings.
-- The workflow stays a side-by-side copy that you run by hand. It changes no route, page or
-  handler behaviour, so an unpinned `npm run dev` cannot start a workflow by accident.
+- The workflow result is mapped to the existing response shape `{ url, transactionId, appointment }`,
+  so the patient is redirected to Stripe Checkout as before.
+- Server validation errors from an activity are sent back as `AppError` with their HTTP status
+  (for example `409`) and are not retried.
+- When `TEMPORAL_ADDRESS` is empty, or the Temporal server or worker is not reachable, the
+  route logs a warning and falls back to the direct server booking path. So live booking keeps
+  working while Temporal is off or down.
 
-To wire it in later, in this order: run a real Temporal server with persistence, deploy the
-worker next to the API, add a feature flag, send booking requests to the workflow behind that
-flag, and keep `bookAppointmentWithStripe` as the fallback until the workflow has run clean
-in production.
-
-## Scope
-
-The app does not use the workflow yet. No existing route, client page or server handler is
-changed. The workflow runs only when you start it with `temporal:start` or `temporal:test`,
-and the existing API handlers keep calling the same functions directly. The one server-side
-edit is the optional `options` argument on `initiatePaymentWithProvider`.
+To use the workflow in live booking, run a Temporal server with persistence (Temporal Cloud
+or a self-hosted server), run `npm run temporal:worker` next to the API, and set
+`TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `TEMPORAL_TASK_QUEUE`, and `TEMPORAL_API_KEY`
+(for Temporal Cloud) on the API server. The in-memory dev server from `temporal:server` loses
+history on restart, so use it only for local development.
 
 Learn to write your own workflow with Temporal's TypeScript tutorials:
 https://learn.temporal.io/getting_started/typescript/
