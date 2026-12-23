@@ -25,7 +25,7 @@ if (!mongoUri) {
 }
 
 const client = new MongoClient(mongoUri);
-const db = client.db(process.env.MONGODB_DATABASE || "HealthGrid360");
+const db = (await client.connect()).db(process.env.MONGODB_DATABASE || "HealthGrid360");
 const authIssuer = process.env.BETTER_AUTH_URL
   ? new URL(process.env.BETTER_AUTH_URL).origin
   : undefined;
