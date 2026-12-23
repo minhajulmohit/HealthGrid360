@@ -11,21 +11,11 @@
     "dev:client": "npm run dev --workspace=healthgrid360_client",
     "dev:server": "npm run dev --workspace=healthgrid360_server",
     "build": "npm run build --workspace=healthgrid360_client",
-    "start:server": "npm run start --workspace=healthgrid360_server",
-    "temporal:server": "node temporal/server.mjs",
-    "temporal:worker": "tsx temporal/worker.mjs",
-    "temporal:start": "tsx temporal/start.mjs",
-    "temporal:test": "node temporal/check.mjs"
+    "start:server": "npm run start --workspace=healthgrid360_server"
   },
   "devDependencies": {
-    "@temporalio/testing": "1.26.0",
     "concurrently": "^10.1.0",
     "prettier": "^3.10.3"
   },
-  "dependencies": {
-    "@temporalio/client": "1.26.0",
-    "@temporalio/envconfig": "1.26.0",
-    "@temporalio/worker": "1.26.0",
-    "@temporalio/workflow": "1.26.0"
-  }
+  "dependencies": {}
 }

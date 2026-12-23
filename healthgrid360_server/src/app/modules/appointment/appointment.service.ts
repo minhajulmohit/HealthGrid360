@@ -10,10 +10,6 @@ import type {
 } from "./appointment.interface.js";
 import { AppointmentModel } from "./appointment.model.js";
 import { assertNoActiveDoctorBooking } from "./booking-collision.js";
-import {
-  isTemporalBookingEnabled,
-  runBookingWorkflow,
-} from "./booking-workflow.js";
 import { Slot } from "../slot/slot.model.js";
 import { UserModel } from "../user/user.model.js";
 import { AITriage } from "../ai/ai.model.js";
@@ -53,18 +49,6 @@ export async function bookAppointmentWithStripe(
   input: CreateAppointmentInput,
   auth: AuthContext,
 ) {
-  if (isTemporalBookingEnabled()) {
-    try {
-      return await runBookingWorkflow(input, auth);
-    } catch (error) {
-      if (error instanceof AppError) throw error;
-      // Keep live bookings available when the Temporal server or worker is down.
-      console.warn(
-        "Temporal booking workflow unavailable; falling back to direct booking.",
-      );
-    }
-  }
-
   const slotId = new mongoose.Types.ObjectId(input.slotId);
   const slot = await Slot.findById(slotId);
   if (!slot) {
