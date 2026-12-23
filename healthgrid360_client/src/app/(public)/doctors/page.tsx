@@ -157,12 +157,12 @@ function DoctorCard({ doctor, index }: { doctor: PublicDoctor; index: number }) 
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2, delay: Math.min(index * 0.025, 0.2) }}
-      className="h-full"
+      className="h-full min-w-0"
     >
       <Card className="group h-full overflow-hidden rounded-2xl border border-slate-200 bg-white/80 py-0 text-slate-900 shadow-sm shadow-slate-900/5 backdrop-blur-xl transition duration-200 hover:-translate-y-0.5 hover:border-teal-500/40 hover:shadow-lg hover:shadow-teal-900/10 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-100 dark:shadow-slate-950/20 dark:hover:shadow-teal-950/20">
-        <CardHeader className="flex flex-row items-start justify-between gap-3 p-5 pb-3">
+        <CardHeader className="flex min-w-0 flex-row flex-wrap items-start justify-between gap-3 p-5 pb-3">
           <div className="flex min-w-0 items-center gap-3">
-            <Avatar size="lg" className="size-16 border border-slate-200 dark:border-slate-700">
+            <Avatar size="lg" className="size-16 shrink-0 border border-slate-200 dark:border-slate-700">
               {doctor.avatarUrl && (
                 <AvatarImage
                   src={doctor.avatarUrl}
@@ -204,8 +204,8 @@ function DoctorCard({ doctor, index }: { doctor: PublicDoctor; index: number }) 
         <CardContent className="space-y-4 px-5 pb-5">
           <div className="flex flex-wrap gap-2">
             {degreeSummary ? (
-              <Badge className="border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300">
-                {degreeSummary}
+              <Badge className="max-w-full border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300">
+                <span className="truncate">{degreeSummary}</span>
               </Badge>
             ) : (
               <span className="text-xs text-slate-500 dark:text-slate-400">
@@ -824,7 +824,7 @@ export default function DoctorsCatalogPage() {
           </div>
 
           {isLoading ? (
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {Array.from({ length: 6 }, (_, index) => (
                 <DoctorCardSkeleton key={index} />
               ))}
@@ -892,7 +892,7 @@ export default function DoctorsCatalogPage() {
                   Could not load more specialists: {loadError}
                 </p>
               )}
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 <AnimatePresence mode="popLayout">
                   {doctors.map((doctor, index) => (
                     <DoctorCard
