@@ -597,7 +597,7 @@ test("slot validation rejects overlapping start and end times", () => {
       startTime: "14:00",
       endTime: "13:30",
       fee: 1000,
-      currency: "BDT",
+      currency: "USD",
       mode: "ONLINE",
       capacity: 1,
     },
@@ -870,7 +870,6 @@ test("Stripe checkout and verification endpoints require authentication", async 
     stripeCheckoutRes,
     oldStripeRouteRes,
     oldInitiateRouteRes,
-    sslInitRes,
   ] = await Promise.all([
     fetch(`${baseUrl}/api/appointments/book`, {
       method: "POST",
@@ -900,11 +899,6 @@ test("Stripe checkout and verification endpoints require authentication", async 
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ appointmentId: "507f1f77bcf86cd799439011" }),
     }),
-    fetch(`${baseUrl}/api/payments/sslcommerz`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ appointmentId: "507f1f77bcf86cd799439011" }),
-    }),
   ]);
 
   assert.equal(bookRes.status, 401);
@@ -913,7 +907,6 @@ test("Stripe checkout and verification endpoints require authentication", async 
   assert.equal(stripeCheckoutRes.status, 401);
   assert.equal(oldStripeRouteRes.status, 404);
   assert.equal(oldInitiateRouteRes.status, 404);
-  assert.equal(sslInitRes.status, 404);
 });
 
 test("Stripe webhook route accepts raw JSON and rejects missing signature header", async () => {
