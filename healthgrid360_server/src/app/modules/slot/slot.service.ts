@@ -113,6 +113,22 @@ export async function listDoctorSlots(doctorId: string) {
     .lean();
 }
 
+export async function listSlotsForAuth(auth: AuthContext) {
+  if (auth.role === "OPERATOR") {
+    return Slot.find({ doctorId: auth.doctorId }).sort({ date: 1, startTime: 1 }).lean();
+  }
+  if (auth.role === "ADMIN") {
+    return Slot.find({}).sort({ date: 1, startTime: 1 }).limit(500).lean();
+  }
+  return Slot.find({
+    isAvailable: true,
+    currency: "USD",
+    $expr: { $lt: ["$bookedCount", "$capacity"] },
+  })
+    .sort({ date: 1, startTime: 1 })
+    .lean();
+}
+
 export async function createSlot(input: CreateSlotInput, auth: AuthContext) {
   await assertOperatorCanCreateSlots(auth.userId);
   assertSlotStartsInFuture(input.date, input.startTime);

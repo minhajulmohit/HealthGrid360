@@ -1108,7 +1108,7 @@ export default function AdminGlobalOverviewPage() {
                   Recent transaction audit
                 </CardTitle>
                 <CardDescription className="mt-1 text-slate-600 dark:text-slate-400">
-                  Latest patient payments across both gateways.
+                  Latest patient payments.
                 </CardDescription>
               </div>
               <Button

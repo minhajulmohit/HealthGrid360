@@ -4,6 +4,7 @@ import { requireActiveOperator } from "../../middlewares/operatorAccess.js";
 import { validateRequest } from "../../middlewares/validateRequest.js";
 import {
   getDoctorSlots,
+  getSlots,
   getSlotAccessStatus,
   patchSlot,
   patchSlotSchedule,
@@ -20,6 +21,12 @@ import {
 
 export const slotRouter = Router();
 
+slotRouter.get(
+  "/",
+  requireAuth,
+  requireRole("PATIENT", "OPERATOR", "ADMIN"),
+  getSlots,
+);
 slotRouter.get(
   "/access",
   requireAuth,

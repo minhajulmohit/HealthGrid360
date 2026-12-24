@@ -8,6 +8,7 @@ import {
   cancelOperatorAppointment,
   createAppointment,
   issueAppointmentPrescription,
+  listAllAppointments,
   listOperatorQueue,
   listPatientAppointments,
   rateCompletedAppointment,
@@ -51,6 +52,24 @@ export const getMyAppointments: RequestHandler = catchAsync(
       authenticated(request).userId,
     );
     return sendResponse(response, 200, { appointments });
+  },
+);
+
+export const getAppointments: RequestHandler = catchAsync(
+  async (request, response) => {
+    const auth = authenticated(request);
+    if (auth.role === "PATIENT") {
+      const appointments = await listPatientAppointments(auth.userId);
+      return sendResponse(response, 200, { appointments });
+    }
+    if (auth.role === "OPERATOR") {
+      const appointments = await listOperatorQueue(auth.doctorId);
+      return sendResponse(response, 200, { appointments });
+    }
+    const page = Math.max(1, Number(request.query.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(request.query.limit) || 50));
+    const result = await listAllAppointments(page, limit);
+    return sendResponse(response, 200, result);
   },
 );
 

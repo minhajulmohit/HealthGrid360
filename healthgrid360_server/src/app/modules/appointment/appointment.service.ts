@@ -450,6 +450,19 @@ export async function listPatientAppointments(patientId: string) {
   });
 }
 
+export async function listAllAppointments(page = 1, limit = 50) {
+  const skip = (page - 1) * limit;
+  const [appointments, total] = await Promise.all([
+    AppointmentModel.find({})
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    AppointmentModel.countDocuments({}),
+  ]);
+  return { appointments, total, page, limit };
+}
+
 export async function listOperatorQueue(doctorId: string) {
   const appointments = await AppointmentModel.find({ doctorId })
     .sort({ date: 1, startTime: 1 })

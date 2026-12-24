@@ -6,6 +6,7 @@ import {
   createSlot,
   deleteSlot,
   listDoctorSlots,
+  listSlotsForAuth,
   setSlotAvailability,
   updateSlotSchedule,
 } from "./slot.service.js";
@@ -24,6 +25,13 @@ function routeParam(request: Parameters<RequestHandler>[0], name: string) {
 export const getDoctorSlots: RequestHandler = catchAsync(
   async (request, response) => {
     const slots = await listDoctorSlots(routeParam(request, "doctorId"));
+    return sendResponse(response, 200, { slots });
+  },
+);
+
+export const getSlots: RequestHandler = catchAsync(
+  async (request, response) => {
+    const slots = await listSlotsForAuth(authenticated(request));
     return sendResponse(response, 200, { slots });
   },
 );

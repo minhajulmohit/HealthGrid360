@@ -3,6 +3,7 @@ import { requireAuth, requireRole } from "../../middlewares/auth.js";
 import { requireActiveOperator } from "../../middlewares/operatorAccess.js";
 import { validateRequest } from "../../middlewares/validateRequest.js";
 import {
+  getAppointments,
   getMyAppointments,
   getOperatorQueue,
   patchAppointmentAttendance,
@@ -26,6 +27,12 @@ import {
 
 export const appointmentRouter = Router();
 
+appointmentRouter.get(
+  "/",
+  requireAuth,
+  requireRole("PATIENT", "OPERATOR", "ADMIN"),
+  getAppointments,
+);
 appointmentRouter.post(
   "/",
   requireAuth,
