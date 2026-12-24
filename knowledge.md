@@ -58,10 +58,10 @@ No root `test` or `lint` script; call them with `--workspace`.
 ## Config and environment
 
 - `healthgrid360_server/.env`: `PORT`, `MONGODB_URI`, `MONGODB_DATABASE` (default `HealthGrid360`), `CLIENT_URL`, `BETTER_AUTH_URL`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_SUCCESS_URL`, `STRIPE_CANCEL_URL`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `IMGBB_API_KEY`. Templates: `healthgrid360_server/.env.example`.
-- `healthgrid360_client/.env.local` (or `.env`): `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `MONGODB_URI`/`MONGODB_URL`, `MONGODB_DATABASE`, `NEXT_PUBLIC_API_URL`, optional `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Template: `healthgrid360_client/.env.example`.
+- `healthgrid360_client/.env.local` (or `.env`): `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `MONGODB_URI`/`MONGODB_URL`, `MONGODB_DATABASE`, `NEXT_PUBLIC_API_BASE_URL`, optional `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Template: `healthgrid360_client/.env.example`.
 - Both apps must use the same `MONGODB_DATABASE` so Better Auth's `user` collection and feature collections share one database.
 - `BETTER_AUTH_URL` in the client and in the server (or the server's fallback `CLIENT_URL`) must resolve to the same origin; tokens are EdDSA-signed with 15-minute expiry and verified against `<issuer>/api/auth/jwks`.
-- `NEXT_PUBLIC_API_URL` in production falls back to `https://healthgrid360server.vercel.app` when unset or pointing at localhost (`client/src/lib/api-client.ts`).
+- `NEXT_PUBLIC_API_BASE_URL` in production falls back to `https://healthgrid360server.vercel.app` when unset or pointing at localhost (`client/src/lib/api-client.ts`).
 - Vercel deployment env vars are documented in the root `README.md`.
 
 ## Conventions and gotchas
@@ -75,7 +75,7 @@ No root `test` or `lint` script; call them with `--workspace`.
 - Booking collision: only one active (non-`CANCELLED`) appointment per doctor/date/start time; conflicts return `409`. Appointment cancellations use MongoDB transactions, so a replica-set MongoDB is required for local dev.
 - Maintenance mode: when `AdminSettingsModel` id `platform` has `maintenanceMode: true`, non-admin API calls receive `503` with code `MAINTENANCE_MODE`; `/auth` routes are exempt. The client has `MaintenanceModeGuard`.
 - Stripe webhook `/api/payments/webhook` must stay mounted before `express.json()`. Payment and AI endpoints return a clear service error (`503`) when credentials are missing.
-- `apiFetch` in the client requires paths starting with `/api/`, adds the bearer token from `authClient.token()`, and never allows a different origin than `NEXT_PUBLIC_API_URL`; use `apiFetchPublic` for unauthenticated calls.
+- `apiFetch` in the client requires paths starting with `/api/`, adds the bearer token from `authClient.token()`, and never allows a different origin than `NEXT_PUBLIC_API_BASE_URL`; use `apiFetchPublic` for unauthenticated calls.
 - Password rule on sign-up: at least 6 characters, at least one uppercase and one lowercase letter. Google OAuth is optional; both `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` must be set or neither.
 - Never put secrets in source or docs. Client env vars without `NEXT_PUBLIC_` stay server-only.
 - Root `.npmrc` sets `include=optional` (needed for `@tailwindcss/oxide` optional dependency).

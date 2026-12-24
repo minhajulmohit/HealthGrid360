@@ -1,7 +1,7 @@
 import { getApiAccessToken } from "@/lib/auth-client";
 
 function getApiBaseUrl() {
-  const configuredUrl = process.env.NEXT_PUBLIC_API_URL?.trim();
+  const configuredUrl = process.env.NEXT_PUBLIC_API_BASE_URL?.trim();
   if (process.env.NODE_ENV !== "production") {
     return configuredUrl || "http://localhost:5000";
   }
@@ -28,7 +28,7 @@ function getConnectionErrorMessage(origin: string) {
   const hint =
     process.env.NODE_ENV === "development"
       ? 'Run "npm run dev" from the project root to start both apps.'
-      : "Check that NEXT_PUBLIC_API_URL points to the deployed backend and that it is available.";
+      : "Check that NEXT_PUBLIC_API_BASE_URL points to the deployed backend and that it is available.";
 
   return `Could not connect to the backend at ${origin}. ${hint}`;
 }
@@ -57,7 +57,7 @@ export async function apiFetch(path: string, init: RequestInit = {}) {
     baseUrl = new URL(API_BASE_URL);
   } catch (error) {
     throw new ApiFetchError(
-      "The configured API URL is invalid. Check NEXT_PUBLIC_API_URL.",
+      "The configured API URL is invalid. Check NEXT_PUBLIC_API_BASE_URL.",
       "CONFIGURATION",
       { cause: error },
     );
@@ -120,7 +120,7 @@ export async function apiFetchPublic(path: string, init: RequestInit = {}) {
     baseUrl = new URL(API_BASE_URL);
   } catch (error) {
     throw new ApiFetchError(
-      "The configured API URL is invalid. Check NEXT_PUBLIC_API_URL.",
+      "The configured API URL is invalid. Check NEXT_PUBLIC_API_BASE_URL.",
       "CONFIGURATION",
       { cause: error },
     );

@@ -132,7 +132,7 @@ Client (`healthgrid360_client/.env`):
 | `BETTER_AUTH_URL` | Public app origin, e.g. `http://localhost:3000` |
 | `MONGODB_URI` or `MONGODB_URL` | MongoDB connection string |
 | `MONGODB_DATABASE` | Database name, default `HealthGrid360` |
-| `NEXT_PUBLIC_API_URL` | Backend API origin, e.g. `http://localhost:5000` |
+| `NEXT_PUBLIC_API_BASE_URL` | Backend API origin, e.g. `http://localhost:5000` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional Google sign-in (set both or neither) |
 
 Server (`healthgrid360_server/.env`):
@@ -198,7 +198,7 @@ For a remote staging database, the demo doctor script also requires `ALLOW_REMOT
 
 Configure the frontend Vercel project with:
 
-- `NEXT_PUBLIC_API_URL=https://healthgrid360server.vercel.app`
+- `NEXT_PUBLIC_API_BASE_URL=https://healthgrid360server.vercel.app`
 - `BETTER_AUTH_URL=https://healthgrid360client.vercel.app`
 - `BETTER_AUTH_SECRET=<stable-random-secret>`
 - `MONGODB_URI=<same-database-connection-string-as-the-backend>`
