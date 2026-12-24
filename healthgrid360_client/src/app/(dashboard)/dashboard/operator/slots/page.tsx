@@ -726,7 +726,23 @@ export default function SpecialistSlotManagementPage() {
   }
 
   async function toggleAvailability(slot: ConsultationSlot, checked: boolean) {
+    if (slot.bookedCount > 0) {
+      toast.warning(
+        "This slot is already booked and cannot be paused or edited.",
+      );
+      return;
+    }
+
+    if (updatingSlotId === slot.id) return;
+
+    const previousStatus = slot.isAvailable;
     setUpdatingSlotId(slot.id);
+    setSlots((current) =>
+      current.map((item) =>
+        item.id === slot.id ? { ...item, isAvailable: checked } : item,
+      ),
+    );
+
     try {
       const response = await apiFetch(
         `/api/slots/${encodeURIComponent(slot.id)}`,
@@ -741,16 +757,22 @@ export default function SpecialistSlotManagementPage() {
           await getApiError(response, "Could not update availability"),
         );
       }
-      toast.success(checked ? "Slot is available again." : "Slot paused.");
+      toast.success(checked ? "Slot activated" : "Slot paused");
     } catch (error) {
+      setSlots((current) =>
+        current.map((item) =>
+          item.id === slot.id
+            ? { ...item, isAvailable: previousStatus }
+            : item,
+        ),
+      );
       toast.error(
         error instanceof Error
           ? error.message
           : "Could not update slot availability.",
       );
-      return;
-    } finally {
       setUpdatingSlotId("");
+      return;
     }
 
     try {
@@ -759,6 +781,8 @@ export default function SpecialistSlotManagementPage() {
       const message =
         error instanceof Error ? error.message : "Could not refresh the slot list.";
       toast.error(`Availability updated, but the list could not be refreshed: ${message}`);
+    } finally {
+      setUpdatingSlotId("");
     }
   }
 
@@ -1100,11 +1124,7 @@ export default function SpecialistSlotManagementPage() {
                         <div className="flex items-center gap-2">
                           <Switch
                             checked={slot.isAvailable}
-                            disabled={
-                              slot.bookedCount > 0 ||
-                              isExpired ||
-                              updatingSlotId === slot.id
-                            }
+                            disabled={isExpired || updatingSlotId === slot.id}
                             onCheckedChange={(checked) =>
                               void toggleAvailability(slot, checked)
                             }

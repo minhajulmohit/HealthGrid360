@@ -87,6 +87,22 @@ async function getResponseMessage(response: Response, fallback: string) {
   return fallback;
 }
 
+function AuthLoadingScreen({ message }: { message: string }) {
+  return (
+    <main
+      role="status"
+      aria-live="polite"
+      className="flex min-h-[60vh] flex-1 flex-col items-center justify-center gap-4 bg-slate-50 px-4 text-slate-900 dark:bg-slate-950 dark:text-slate-100"
+    >
+      <LoaderCircle
+        className="size-8 animate-spin text-teal-600 dark:text-teal-400"
+        aria-hidden="true"
+      />
+      <p className="text-sm text-slate-500 dark:text-slate-400">{message}</p>
+    </main>
+  );
+}
+
 export default function RegisterPage() {
   const router = useRouter();
   const { data: session, isPending: isSessionPending } = useSession();
@@ -238,6 +254,8 @@ export default function RegisterPage() {
   }
 
   async function onSubmit(values: RegisterFormValues) {
+    if (isSessionPending || session || isSubmitting || isGoogleLoading) return;
+
     if (accountCreated) {
       if (!profilePhoto) {
         router.push(
@@ -311,6 +329,15 @@ export default function RegisterPage() {
   }
 
   async function onGoogleSignUp() {
+    if (
+      isSessionPending ||
+      session ||
+      isSubmitting ||
+      isGoogleLoading ||
+      accountCreated
+    )
+      return;
+
     if (!getValues("acceptTerms")) {
       const message = "You must agree to the terms to create an account.";
       setError("acceptTerms", { type: "manual", message });
@@ -336,6 +363,18 @@ export default function RegisterPage() {
     } finally {
       setIsGoogleLoading(false);
     }
+  }
+
+  if (isSessionPending || session) {
+    return (
+      <AuthLoadingScreen
+        message={
+          isSessionPending
+            ? "Checking your session..."
+            : "Redirecting to your dashboard..."
+        }
+      />
+    );
   }
 
   return (
@@ -801,7 +840,12 @@ export default function RegisterPage() {
 
                 <Button
                   type="submit"
-                  disabled={isSubmitting}
+                  disabled={
+                    isSubmitting ||
+                    isGoogleLoading ||
+                    isSessionPending ||
+                    Boolean(session)
+                  }
                   className="h-12 w-full gap-2 rounded-xl bg-gradient-to-r from-teal-700 to-cyan-600 text-sm font-semibold text-white shadow-lg shadow-teal-700/20 transition hover:-translate-y-0.5 hover:from-teal-800 hover:to-cyan-700 hover:shadow-teal-700/30 disabled:translate-y-0 disabled:shadow-none"
                 >
                   {isSubmitting ? (
@@ -831,7 +875,13 @@ export default function RegisterPage() {
                   type="button"
                   variant="outline"
                   onClick={onGoogleSignUp}
-                  disabled={isSubmitting || isGoogleLoading || accountCreated}
+                  disabled={
+                    isSubmitting ||
+                    isGoogleLoading ||
+                    isSessionPending ||
+                    Boolean(session) ||
+                    accountCreated
+                  }
                   className="h-12 w-full gap-3 rounded-xl border-slate-300 bg-white/70 text-sm font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950/40 dark:text-slate-100 dark:hover:bg-slate-800"
                 >
                   {isGoogleLoading ? (
