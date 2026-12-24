@@ -303,12 +303,18 @@ async function fetchDoctorSlots(
   return parseSlotResponse(payload, doctor);
 }
 
-function getSlotStatus(slot: ConsultationSlot): SlotStatus {
-  const { date: today, time: currentTime } = getDhakaDateTime();
+function isSlotExpired(
+  slot: ConsultationSlot,
+  now = getDhakaDateTime(),
+): boolean {
+  return (
+    slot.date < now.date ||
+    (slot.date === now.date && slot.endTime <= now.time)
+  );
+}
 
-  if (slot.date < today || (slot.date === today && slot.endTime <= currentTime)) {
-    return "EXPIRED";
-  }
+function getSlotStatus(slot: ConsultationSlot): SlotStatus {
+  if (isSlotExpired(slot)) return "EXPIRED";
   if (slot.bookedCount >= slot.capacity) return "BOOKED";
   if (!slot.isAvailable) return "UNAVAILABLE";
   return "AVAILABLE";
@@ -467,18 +473,29 @@ export default function SpecialistSlotManagementPage() {
       : "";
   }, [slotToEdit?.id, slots, watchedDate, watchedEndTime, watchedStartTime]);
 
-  const visibleSlots = useMemo(
-    () =>
-      slots.filter((slot) => {
+  const visibleSlots = useMemo(() => {
+    const now = getDhakaDateTime();
+    return slots
+      .filter((slot) => {
         const status = getSlotStatus(slot);
         return (
           (!filters.date || slot.date === filters.date) &&
           (filters.mode === "ALL" || slot.mode === filters.mode) &&
           (filters.status === "ALL" || status === filters.status)
         );
-      }),
-    [filters, slots],
-  );
+      })
+      .sort((left, right) => {
+        const leftExpired = isSlotExpired(left, now);
+        const rightExpired = isSlotExpired(right, now);
+        if (leftExpired !== rightExpired) return leftExpired ? 1 : -1;
+
+        const leftKey = `${left.date}T${left.startTime}`;
+        const rightKey = `${right.date}T${right.startTime}`;
+        return leftExpired
+          ? rightKey.localeCompare(leftKey)
+          : leftKey.localeCompare(rightKey);
+      });
+  }, [filters, slots]);
 
   const counts = useMemo(
     () =>
@@ -693,8 +710,21 @@ export default function SpecialistSlotManagementPage() {
     }
   }
 
+  function requestDeleteSlot(slot: ConsultationSlot) {
+    if (slot.bookedCount > 0) {
+      toast.warning("Booked or completed slots cannot be deleted.");
+      return;
+    }
+    setSlotToDelete(slot);
+  }
+
   async function deleteSlot() {
     if (!slotToDelete) return;
+    if (slotToDelete.bookedCount > 0) {
+      toast.warning("Booked or completed slots cannot be deleted.");
+      setSlotToDelete(null);
+      return;
+    }
 
     setIsDeleting(true);
     try {
@@ -706,7 +736,7 @@ export default function SpecialistSlotManagementPage() {
         throw new Error(await getApiError(response, "Could not delete slot"));
       }
       setSlotToDelete(null);
-      toast.success("Consultation slot deleted.");
+      toast.success("Slot deleted successfully");
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Could not delete this slot.",
@@ -726,6 +756,11 @@ export default function SpecialistSlotManagementPage() {
   }
 
   async function toggleAvailability(slot: ConsultationSlot, checked: boolean) {
+    if (isSlotExpired(slot)) {
+      toast.warning("Expired slots cannot be activated.");
+      return;
+    }
+
     if (slot.bookedCount > 0) {
       toast.warning(
         "This slot is already booked and cannot be paused or edited.",
@@ -1072,10 +1107,20 @@ export default function SpecialistSlotManagementPage() {
                   const status = getSlotStatus(slot);
                   const date = formatDate(slot.date);
                   const isExpired = status === "EXPIRED";
-                  const switchLabel = `Make ${formatDate(slot.date).date} ${formatTime(slot.startTime)} slot ${slot.isAvailable ? "unavailable" : "available"}`;
+                  const isSwitchOn = !isExpired && slot.isAvailable;
+                  const switchLabel = isExpired
+                    ? `Expired slot on ${date.date} at ${formatTime(slot.startTime)} cannot be activated`
+                    : `Make ${date.date} ${formatTime(slot.startTime)} slot ${slot.isAvailable ? "unavailable" : "available"}`;
 
                   return (
-                    <TableRow key={slot.id}>
+                    <TableRow
+                      key={slot.id}
+                      className={
+                        isExpired
+                          ? "bg-slate-50/70 opacity-60 dark:bg-slate-900/30"
+                          : undefined
+                      }
+                    >
                       <TableCell className="min-w-40">
                         <p className="font-medium text-slate-900 dark:text-slate-100">
                           {date.date}
@@ -1123,15 +1168,15 @@ export default function SpecialistSlotManagementPage() {
                       <TableCell>
                         <div className="flex items-center gap-2">
                           <Switch
-                            checked={slot.isAvailable}
-                            disabled={isExpired || updatingSlotId === slot.id}
+                            checked={isSwitchOn}
+                            disabled={updatingSlotId === slot.id}
                             onCheckedChange={(checked) =>
                               void toggleAvailability(slot, checked)
                             }
                             aria-label={switchLabel}
                           />
                           <span className="hidden text-xs text-slate-500 dark:text-slate-400 xl:inline">
-                            {slot.isAvailable ? "On" : "Off"}
+                            {isSwitchOn ? "On" : "Off"}
                           </span>
                         </div>
                       </TableCell>
@@ -1154,7 +1199,7 @@ export default function SpecialistSlotManagementPage() {
                             size="icon"
                             aria-label={`Delete slot on ${date.date} at ${formatTime(slot.startTime)}`}
                             disabled={isDeleting && slotToDelete?.id === slot.id}
-                            onClick={() => setSlotToDelete(slot)}
+                            onClick={() => requestDeleteSlot(slot)}
                             className="text-slate-500 hover:bg-rose-50 hover:text-rose-700 dark:text-slate-400 dark:hover:bg-rose-500/10 dark:hover:text-rose-300"
                           >
                             <Trash2 className="size-4" aria-hidden="true" />

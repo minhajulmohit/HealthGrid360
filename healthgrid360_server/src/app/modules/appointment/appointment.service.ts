@@ -31,6 +31,38 @@ function isDuplicateKeyError(error: unknown) {
   );
 }
 
+function getDhakaDateTime() {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Dhaka",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date());
+  const value = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value ?? "";
+
+  return {
+    date: `${value("year")}-${value("month")}-${value("day")}`,
+    time: `${value("hour")}:${value("minute")}`,
+  };
+}
+
+function assertSlotNotExpired(slot: { date: string; endTime: string }) {
+  const now = getDhakaDateTime();
+  if (
+    slot.date < now.date ||
+    (slot.date === now.date && slot.endTime <= now.time)
+  ) {
+    throw new AppError(
+      "Expired slots cannot be booked. Choose an upcoming slot.",
+      400,
+    );
+  }
+}
+
 async function releaseSlotCapacity(
   slotId: mongoose.Types.ObjectId,
   session?: mongoose.ClientSession,
@@ -54,6 +86,7 @@ export async function bookAppointmentWithStripe(
   if (!slot) {
     throw new AppError("Slot not found.", 404);
   }
+  assertSlotNotExpired(slot);
 
   // Validate optional client-supplied doctorId/date against the authoritative slot record.
   if (input.doctorId && input.doctorId !== slot.doctorId) {
@@ -268,6 +301,7 @@ export async function createAppointment(
   const slotId = new mongoose.Types.ObjectId(input.slotId);
   const candidateSlot = await Slot.findById(slotId);
   if (!candidateSlot) throw new AppError("Slot not found.", 404);
+  assertSlotNotExpired(candidateSlot);
   const existingForPatient = await AppointmentModel.findOne({
     patientId: auth.userId,
     slotId,
