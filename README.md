@@ -1,6 +1,6 @@
 # HealthGrid360
 
-HealthGrid360 is a full-stack, role-based healthcare booking and telehealth platform. Patients find verified specialists, book in-person or online consultation slots, pay securely with Stripe, and use an AI health assistant for preliminary triage. Doctors and clinic operators manage slots, patient queues, consultations, prescriptions, and earnings. Admins verify doctors, manage clinics and departments, audit transactions, and review platform analytics.
+HealthGrid360 is a full-stack, role-based healthcare booking and telehealth platform. Patients find verified specialists, book in-person or online consultation slots, pay securely in USD with Stripe, and use an AI health assistant for preliminary triage. Doctors and clinic operators manage slots, patient queues, consultations, prescriptions, and earnings. Admins verify doctors, manage clinics and departments, audit transactions, and review platform analytics.
 
 ## Live deployment
 
@@ -19,7 +19,7 @@ Use these accounts on the live site (and locally after running the test account 
 | Doctor / Operator | `demo.operator@healthgrid360.com` | `DemoOperator@1234` |
 | Patient | `demo.patient@healthgrid360.com` | `DemoPatient@1234` |
 
-The operator test account has an approved Cardiology specialist profile and one upcoming demo slot. Public sign-up creates Patient or Doctor/Operator accounts only; Admin accounts are created with the seed script.
+The operator test account has an approved Cardiology specialist profile. The test account seed also creates one demo slot for the next day at 10:00 AM (Asia/Dhaka). Public sign-up creates Patient or Doctor/Operator accounts only; Admin accounts are created with the seed script.
 
 ## Key features
 
@@ -70,9 +70,15 @@ The operator test account has an approved Cardiology specialist profile and one 
 
 ### Payments and AI
 
-- Stripe Checkout payment flow with success, fail, and cancel return pages and a signature-verified webhook.
+- Stripe Checkout payment flow in USD with success, fail, and cancel return pages, Stripe webhook signature verification, and Stripe payment verification callbacks.
 - Payment records store transaction IDs, booking references, status, provider, and timestamps.
 - Gemini-powered AI health assistant backend with triage guidance, department recommendation, verified specialist suggestions, and emergency disclaimers.
+
+### Optional features
+
+- Dark and light theme with saved preference.
+- Downloadable PDF payment invoices and consultation notes with jsPDF.
+- Saved specialists (wishlist) stored on the patient account.
 
 ### Technical challenges implemented
 
@@ -83,9 +89,11 @@ The operator test account has an approved Cardiology specialist profile and one 
 
 ## Tech stack
 
-- Frontend: Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, shadcn-style UI, Framer Motion, React Hook Form, Zod, Sonner, Recharts, Better Auth.
-- Backend: Node.js, Express 5, TypeScript, MongoDB with Mongoose, Zod, JWT verification with `jose`, Stripe, Gemini (`@google/genai`), ImgBB.
+- Frontend: Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, shadcn-style UI, Framer Motion, Embla Carousel, React Hook Form, Zod, Sonner, Recharts, jsPDF, next-themes, Better Auth.
+- Backend: Node.js, Express 5, TypeScript, MongoDB with Mongoose, Zod, JWT verification with `jose`, Better Auth (seed script), Multer, ImgBB, Stripe, Gemini (`@google/genai`).
 - Database: MongoDB (replica set required for appointment cancellation transactions).
+- Payments: Stripe Checkout in USD (`stripe`) with signature-verified webhooks and payment verification callbacks.
+- AI: Google Gemini through `@google/genai` for AI health triage and specialist suggestions.
 
 ## Repository structure
 
@@ -99,6 +107,24 @@ HealthGrid360/
 └── README.md
 ```
 
+## Core API endpoints
+
+All Express API routes are under `https://healthgrid360server.vercel.app/api` (or `http://localhost:5000/api` locally). Protected routes require a Better Auth bearer token.
+
+| Area | Main endpoints | Access |
+| --- | --- | --- |
+| Health and system | `GET /api/health`, `GET /api/system/maintenance-status` | Public |
+| Authentication | Better Auth routes under the frontend `/api/auth/*`; `GET /api/auth/me` on Express | Public auth routes; `/api/auth/me` authenticated |
+| Doctors | `GET /api/doctors`, `/api/doctors/public`, `/api/doctors/top-rated`, `/api/doctors/:id`; verification and admin mutations under `/api/doctors` | Public reads; role-protected writes |
+| Departments | `GET /api/departments`; `POST`, `PATCH`, `DELETE /api/departments` | Public reads; Admin writes |
+| Slots | `GET /api/slots/doctor/:doctorId`; `GET /api/slots`, `/api/slots/access`; `POST`, `PATCH`, `DELETE /api/slots` | Public doctor slots; Operator slot management |
+| Appointments | `POST /api/appointments`, `/api/appointments/book`; `GET /api/appointments`, `/api/appointments/my-appointments`, `/api/appointments/operator-queue`; `PATCH /api/appointments/:id/status`, `/:id/attendance`, `/:id/prescription`, `/:id/cancel`, `/:id/operator-cancel`; `POST /api/appointments/:id/rate` | Patient and Operator by route |
+| Payments | `POST /api/payments/stripe/create-checkout-session`; `GET /api/payments/verify`, `/verify-stripe`, `/success`, `/cancel`, `/my-payments`, `/methods`; `POST /api/payments/fail`, `/api/payments/webhook` | Patient, Admin, or public Stripe callbacks |
+| Patient features | `GET /api/patient/wishlist`, `/profile`, `/appointments`, `/dashboard-stats`; `POST /api/patient/wishlist`; `PATCH /api/patient/profile` | Patient |
+| AI and uploads | `POST /api/ai/triage`, frontend `/api/ai-assistant`, `POST /api/upload`, `GET /api/notifications` | Patient or authenticated by route |
+| Support tickets | `POST /api/support-tickets` (alias `/api/support/tickets`); `GET` and `PATCH /api/support/tickets` | Public POST; Admin read/update |
+| Admin and operator analytics | `GET /api/analytics/operator`; `/api/admin/profile`, `/users`, `/doctors`, `/analytics`, `/transactions` | Operator or Admin |
+
 ## Local setup
 
 ### Prerequisites
@@ -107,13 +133,20 @@ HealthGrid360/
 - npm
 - MongoDB connection string (Atlas or a local replica set)
 
-### 1. Install dependencies
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/minhajulmohit/HealthGrid360.git
+cd HealthGrid360
+```
+
+### 2. Install dependencies
 
 ```bash
 npm install
 ```
 
-### 2. Configure environment variables
+### 3. Configure environment variables
 
 Copy the templates and fill in values:
 
@@ -149,7 +182,7 @@ Server (`healthgrid360_server/.env`):
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | AI health assistant |
 | `IMGBB_API_KEY` | Image upload for profile images |
 
-### 3. Start both applications
+### 4. Start both applications
 
 ```bash
 npm run dev
@@ -165,9 +198,9 @@ npm run dev:server
 - Frontend: http://localhost:3000
 - API health: http://localhost:5000/api/health
 
-### 4. Optional data seeding
+### 5. Optional data seeding
 
-Seed the documented test accounts (Admin, Operator, Patient):
+Seed the documented test accounts (Admin, Operator, Patient), including the approved Operator profile and next-day demo slot:
 
 ```bash
 ALLOW_TEST_SEED=1 npm run seed:test-accounts --workspace=healthgrid360_server
