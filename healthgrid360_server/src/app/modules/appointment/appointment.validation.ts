@@ -1,5 +1,18 @@
 import { z } from "zod";
 
+function getDhakaToday() {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Dhaka",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const value = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value ?? "";
+
+  return `${value("year")}-${value("month")}-${value("day")}`;
+}
+
 export const createAppointmentValidation = z.object({
   body: z.object({
     slotId: z.string().regex(/^[a-f\d]{24}$/i),
@@ -52,14 +65,18 @@ export const appointmentPrescriptionValidation = z.object({
     advice: z.string().trim().max(4000),
     followUpDate: z
       .string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .trim()
+      .optional()
+      .transform((value) => value || undefined)
       .refine((value) => {
+        if (!value) return true;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
         const date = new Date(`${value}T00:00:00.000Z`);
         return (
           !Number.isNaN(date.getTime()) &&
-          date.toISOString().slice(0, 10) === value
+          date.toISOString().slice(0, 10) === value &&
+          value > getDhakaToday()
         );
-      })
-      .optional(),
+      }, "Please select a valid future follow-up date."),
   }),
 });

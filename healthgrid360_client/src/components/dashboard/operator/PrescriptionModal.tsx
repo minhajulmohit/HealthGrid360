@@ -10,7 +10,7 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
-import { useFieldArray, useForm } from "react-hook-form";
+import { useFieldArray, useForm, type FieldErrors } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Badge } from "@/components/ui/badge";
@@ -43,6 +43,21 @@ const medicationFormSchema = z.object({
     .max(365, "Duration cannot exceed one year."),
 });
 
+function getDhakaToday() {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Dhaka",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const value = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value ?? "";
+
+  return `${value("year")}-${value("month")}-${value("day")}`;
+}
+
+const followUpDateError = "Please select a valid future follow-up date.";
+
 const prescriptionFormSchema = z.object({
   diagnosis: z.string().trim().min(1, "Enter a clinical diagnosis.").max(2000),
   notes: z.string().trim().max(4000),
@@ -54,12 +69,14 @@ const prescriptionFormSchema = z.object({
     .optional()
     .refine((value) => {
       if (!value) return true;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
       const date = new Date(`${value}T00:00:00.000Z`);
       return (
         !Number.isNaN(date.getTime()) &&
-        date.toISOString().slice(0, 10) === value
+        date.toISOString().slice(0, 10) === value &&
+        value > getDhakaToday()
       );
-    }, "Choose a valid follow-up date."),
+    }, followUpDateError),
 });
 
 type PrescriptionFormInput = z.input<typeof prescriptionFormSchema>;
@@ -90,7 +107,10 @@ function getApiMessage(payload: unknown, fallback: string) {
     "message" in payload &&
     typeof payload.message === "string"
   ) {
-    return payload.message;
+    const message = payload.message
+      .replace(/^body\.followUpDate:\s*/i, "")
+      .trim();
+    return message || fallback;
   }
   return fallback;
 }
@@ -142,7 +162,10 @@ export function PrescriptionModal({
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(values),
+          body: JSON.stringify({
+            ...values,
+            followUpDate: values.followUpDate?.trim() || undefined,
+          }),
         },
       );
       const payload: unknown = await response.json().catch(() => null);
@@ -177,6 +200,11 @@ export function PrescriptionModal({
           : "Could not issue this prescription. Please try again.",
       );
     }
+  }
+
+  function showValidationToast(formErrors: FieldErrors<PrescriptionFormInput>) {
+    const followUpMessage = formErrors.followUpDate?.message;
+    if (followUpMessage) toast.error(followUpMessage);
   }
 
   const patientName =
@@ -341,7 +369,7 @@ export function PrescriptionModal({
             </div>
 
             <form
-              onSubmit={handleSubmit(issuePrescription)}
+              onSubmit={handleSubmit(issuePrescription, showValidationToast)}
               className="mt-5 space-y-4"
               noValidate
             >
