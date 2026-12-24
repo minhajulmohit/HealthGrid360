@@ -92,6 +92,49 @@ const appointmentSchema = new Schema<AppointmentDocument>(
   { timestamps: true, autoIndex: false },
 );
 
+appointmentSchema.pre("validate", function () {
+  if (
+    this.isModified("patientRating") &&
+    this.patientRating !== undefined &&
+    this.status !== "COMPLETED"
+  ) {
+    this.invalidate(
+      "patientRating",
+      "Only completed appointments can be rated.",
+    );
+  }
+});
+
+appointmentSchema.pre("findOneAndUpdate", async function () {
+  const update = this.getUpdate();
+  if (!update || Array.isArray(update)) return;
+
+  const updateRecord = update as Record<string, unknown>;
+  const set = (updateRecord.$set as Record<string, unknown> | undefined) ??
+    updateRecord;
+  if (set.patientRating === undefined && set.patientRatedAt === undefined) {
+    return;
+  }
+
+  if (set.status !== undefined) {
+    if (set.status !== "COMPLETED") {
+      throw new Error("Only completed appointments can be rated.");
+    }
+    return;
+  }
+
+  const filter = this.getFilter() as Record<string, unknown>;
+  if (filter.status === "COMPLETED") return;
+
+  const current = (await this.model
+    .findOne(this.getFilter())
+    .select("status")
+    .lean()) as { status?: string } | null;
+  if (current && current.status !== "COMPLETED") {
+    throw new Error("Only completed appointments can be rated.");
+  }
+});
+
 appointmentSchema.index({ patientId: 1, slotId: 1 }, { unique: true });
 appointmentSchema.index({ doctorId: 1, date: 1, slotId: 1 });
 appointmentSchema.index({ doctorId: 1, status: 1, date: 1, startTime: 1 });

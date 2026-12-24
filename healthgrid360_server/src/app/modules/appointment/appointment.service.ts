@@ -614,6 +614,9 @@ export async function updateAppointmentStatus(
   if (!updated) {
     throw new AppError("Appointment status changed; reload and try again.", 409);
   }
+  if (nextStatus === "COMPLETED") {
+    await recalculateDoctorRating(updated.doctorId);
+  }
   return updated;
 }
 
@@ -654,6 +657,57 @@ export async function setAppointmentAttendance(
   return appointment;
 }
 
+async function recalculateDoctorRating(doctorId: string) {
+  const [ratingSummary] = await AppointmentModel.aggregate<{
+    averageRating: number;
+    reviewCount: number;
+  }>([
+    {
+      $match: {
+        doctorId,
+        status: "COMPLETED",
+        patientRating: { $gte: 1, $lte: 5 },
+      },
+    },
+    {
+      $group: {
+        _id: null,
+        averageRating: { $avg: "$patientRating" },
+        reviewCount: { $sum: 1 },
+      },
+    },
+    {
+      $project: {
+        _id: 0,
+        averageRating: { $round: ["$averageRating", 2] },
+        reviewCount: 1,
+      },
+    },
+  ]);
+
+  const averageRating = ratingSummary?.averageRating ?? 0;
+  const reviewCount = ratingSummary?.reviewCount ?? 0;
+  const doctorUpdate = await DoctorModel.updateOne(
+    { userId: doctorId },
+    {
+      $set: {
+        averageRating,
+        rating: averageRating,
+        reviewCount,
+      },
+    },
+    { runValidators: true },
+  );
+  if (doctorUpdate.matchedCount !== 1) {
+    throw new AppError(
+      "Doctor profile could not be updated with the rating summary.",
+      500,
+    );
+  }
+
+  return { averageRating, reviewCount };
+}
+
 export async function rateCompletedAppointment(
   id: string,
   rating: number,
@@ -676,53 +730,7 @@ export async function rateCompletedAppointment(
     { new: true, runValidators: true },
   );
   if (updatedAppointment) {
-    const [ratingSummary] = await AppointmentModel.aggregate<{
-      averageRating: number;
-      reviewCount: number;
-    }>([
-      {
-        $match: {
-          doctorId: updatedAppointment.doctorId,
-          status: "COMPLETED",
-          patientRating: { $gte: 1, $lte: 5 },
-        },
-      },
-      {
-        $group: {
-          _id: null,
-          averageRating: { $avg: "$patientRating" },
-          reviewCount: { $sum: 1 },
-        },
-      },
-      {
-        $project: {
-          _id: 0,
-          averageRating: { $round: ["$averageRating", 2] },
-          reviewCount: 1,
-        },
-      },
-    ]);
-
-    const averageRating = ratingSummary?.averageRating ?? 0;
-    const reviewCount = ratingSummary?.reviewCount ?? 0;
-    const doctorUpdate = await DoctorModel.updateOne(
-      { userId: updatedAppointment.doctorId },
-      {
-        $set: {
-          averageRating,
-          rating: averageRating,
-          reviewCount,
-        },
-      },
-      { runValidators: true },
-    );
-    if (doctorUpdate.matchedCount !== 1) {
-      throw new AppError(
-        "Consultation was rated, but its doctor profile could not be updated.",
-        500,
-      );
-    }
-
+    await recalculateDoctorRating(updatedAppointment.doctorId);
     return updatedAppointment;
   }
 
@@ -812,6 +820,10 @@ async function cancelOwnedAppointment(
             current.paymentStatus === "UNPAID"
               ? { paymentStatus: "CANCELLED" }
               : {}),
+          },
+          $unset: {
+            patientRating: 1,
+            patientRatedAt: 1,
           },
         },
         { new: true, session, runValidators: true },
