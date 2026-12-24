@@ -22,7 +22,7 @@ supportTicketRouter.get(
 );
 supportTicketRouter.post(
   "/",
-  validateRequest(createSupportTicketSchema),
+  validateRequest(createSupportTicketSchema, { cleanErrorMessage: true }),
   catchAsync(postSupportTicket),
 );
 supportTicketRouter.patch(

@@ -3,10 +3,26 @@ import { z } from "zod";
 export const createSupportTicketSchema = z.object({
   body: z
     .object({
-      name: z.string().trim().min(2).max(120),
-      email: z.string().trim().email().max(254),
-      subject: z.string().trim().min(3).max(160),
-      message: z.string().trim().min(10).max(5000),
+      name: z
+        .string({ error: "Please enter your name." })
+        .trim()
+        .min(2, "Please enter your name.")
+        .max(120, "Name is too long."),
+      email: z
+        .string({ error: "Please enter your email address." })
+        .trim()
+        .email("Please enter a valid email address.")
+        .max(254, "Email address is too long."),
+      subject: z
+        .string({ error: "Please enter a subject." })
+        .trim()
+        .min(3, "Please enter a subject.")
+        .max(160, "Subject is too long."),
+      message: z
+        .string({ error: "Please enter your message." })
+        .trim()
+        .min(10, "Message must be at least 10 characters.")
+        .max(5000, "Message is too long."),
       website: z.string().max(500).optional(),
     })
     .strict(),

@@ -16,8 +16,13 @@ declare global {
   }
 }
 
+type ValidateRequestOptions = {
+  cleanErrorMessage?: boolean;
+};
+
 export function validateRequest(
   schema: ZodType<RequestParts>,
+  options: ValidateRequestOptions = {},
 ): RequestHandler {
   return (request, _response, next) => {
     const result = schema.safeParse({
@@ -27,14 +32,12 @@ export function validateRequest(
     });
 
     if (!result.success) {
-      next(
-        new AppError(
-          result.error.issues
+      const message = options.cleanErrorMessage
+        ? (result.error.issues[0]?.message ?? "Please check the form and try again.")
+        : result.error.issues
             .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
-            .join("; "),
-          400,
-        ),
-      );
+            .join("; ");
+      next(new AppError(message, 400));
       return;
     }
 

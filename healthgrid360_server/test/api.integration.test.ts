@@ -189,7 +189,7 @@ test("public support ticket submissions validate input and honeypot", async () =
   const invalidPayload = await invalidResponse.json();
 
   assert.equal(invalidResponse.status, 400);
-  assert.match(invalidPayload.message, /body\.name/);
+  assert.equal(invalidPayload.message, "Please enter your name.");
 
   const honeypotResponse = await fetch(`${baseUrl}/api/support-tickets`, {
     method: "POST",
